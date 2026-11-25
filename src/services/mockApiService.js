@@ -21,7 +21,8 @@
  * @typedef {Object} Scene
  * @property {string} id      Stable id, e.g. "sun" (also picks the line-art)
  * @property {string} title   Short caption, e.g. "Waving at the sun"
- * @property {string} text    One Grade 1–3 sentence
+ * @property {string} text    One Grade 1–3 sentence (English)
+ * @property {string} [textTl] The same sentence in Grade 1–3 Tagalog
  *
  * @typedef {Object} Stroke   Freehand crayon line, in 1000×750 canvas units
  * @property {string} color   Hex, e.g. "#8EE060"
@@ -46,10 +47,15 @@
  * @property {string[]} [transcript]          Paragraphs, as spoken
  * @property {Scene[]} [scenes]               The approved Grade 1–3 story
  * @property {Object<string,SceneArtwork>} [illustrations]  sceneId → artwork
+ * @property {StoryCover} [cover]            Custom look chosen in "Customize Cover"
+ *
+ * @typedef {Object} StoryCover
+ * @property {'terracotta'|'sage'|'honey'|'sky'|'berry'|null} theme
+ * @property {'mango'|'pagong'|'sun'|'boat'|'heart'|'star'|null} sticker
  *
  *  Suggested Supabase table:  stories (id uuid pk, title text, narrator_name text,
  *  prompt_id text, duration_seconds int, audio_url text, status text,
- *  transcript jsonb, scenes jsonb, illustrations jsonb, created_at timestamptz)
+ *  transcript jsonb, scenes jsonb, illustrations jsonb, cover jsonb, created_at timestamptz)
  */
 
 import { MANGO_TREE_STORY, SAMPLE_STORIES } from '../constants/sampleStories';
@@ -63,6 +69,23 @@ const makeId = () =>
 
 // In-memory stand-in for the Supabase `stories` table (resets on reload).
 const mockTable = new Map(SAMPLE_STORIES.map((story) => [story.id, clone(story)]));
+
+// Cover customizations survive reloads in localStorage until the backend exists.
+const COVERS_KEY = 'litale-story-covers';
+const readSavedCovers = () => {
+  try {
+    return JSON.parse(localStorage.getItem(COVERS_KEY) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+};
+const writeSavedCover = (storyId, value) => {
+  try {
+    localStorage.setItem(COVERS_KEY, JSON.stringify({ ...readSavedCovers(), [storyId]: value }));
+  } catch {
+    // private mode / blocked storage — the change still holds for this visit
+  }
+};
 
 /* ═══ 1 · Recording upload ══════════════════════════════════════════════════
  *
@@ -128,8 +151,9 @@ export async function transcribeAudio({ storyId, audioUrl = null }) {
  *
  *  Real: GPT-4o with a JSON-mode / structured-output prompt, e.g.
  *        "Retell this family story for a Grade 1–3 reader in exactly
- *         {sceneCount} short English sentences (≤ 12 words each). Use the
- *         storyteller's name ({narratorName}). Return { scenes: [{ id, title, text }] }
+ *         {sceneCount} short sentences (≤ 12 words each), once in simple
+ *         English and once in simple Tagalog. Use the storyteller's name
+ *         ({narratorName}). Return { scenes: [{ id, title, text, textTl }] }
  *         where id is a short lowercase slug and title is ≤ 4 words."
  *
  *  Request  POST /api/generate-story
@@ -140,7 +164,8 @@ export async function transcribeAudio({ storyId, audioUrl = null }) {
  *    { "readingLevel": "Grade 1–3",
  *      "scenes": [
  *        { "id": "sun", "title": "Waving at the sun",
- *          "text": "Every morning, Lola climbed the mango tree and waved at the sun." },
+ *          "text": "Every morning, Lola climbed the mango tree and waved at the sun.",
+ *          "textTl": "Tuwing umaga, umaakyat si Lola sa puno ng mangga at kumakaway sa araw." },
  *        …3 more
  *      ] }
  */
@@ -151,7 +176,7 @@ export async function generateGradeLevelStory({ storyId, transcript, narratorNam
 
 /* ═══ 4 · ElevenLabs — narration in Lola's voice ════════════════════════════
  *
- * synthesizeLolaVoice({ storyId, sceneId, text, voiceId })
+ * synthesizeLolaVoice({ storyId, sceneId, text, language, voiceId })
  *
  *  Real: ElevenLabs `text-to-speech/{voiceId}/with-timestamps` using the
  *        family's cloned voice. Convert the character-level `alignment` it
@@ -161,6 +186,7 @@ export async function generateGradeLevelStory({ storyId, transcript, narratorNam
  *  Request  POST /api/narrate
  *    { "storyId": "8f1c…", "sceneId": "sun",
  *      "text": "Every morning, Lola climbed the mango tree and waved at the sun.",
+ *      "language": "en" | "tl",
  *      "voiceId": "lola-voice-clone-id" }
  *
  *  Response 200
@@ -175,7 +201,7 @@ export async function generateGradeLevelStory({ storyId, transcript, narratorNam
  *  from `wordTimings`. While this mock returns nulls, it falls back to the
  *  browser's built-in voice (speechSynthesis) with an estimated word timer.
  */
-export async function synthesizeLolaVoice({ storyId, sceneId, text, voiceId = null }) {
+export async function synthesizeLolaVoice({ storyId, sceneId, text, language = 'en', voiceId = null }) {
   return { audioUrl: null, wordTimings: null };
 }
 
@@ -208,5 +234,34 @@ export async function saveStoryToTree(story) {
  */
 export async function listStoryTree() {
   await wait(300);
-  return clone([...mockTable.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+  const saved = readSavedCovers();
+  return clone(
+    [...mockTable.values()]
+      .map((story) => (saved[story.id] ? { ...story, ...saved[story.id] } : story))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  );
+}
+
+/* ═══ 6 · Supabase — customize a book cover ═════════════════════════════════
+ *
+ * updateStoryCover({ storyId, title, cover })
+ *
+ *  Also used to rename any book (omit `cover` to keep the current one).
+ *  Real: Supabase `update stories set title = …, cover = … where id = …`.
+ *
+ *  Request  PATCH /api/stories/:id
+ *    { "title": "Ang Puno ng Mangga ni Lola",
+ *      "cover": { "theme": "honey", "sticker": "mango" } }
+ *
+ *  Response 200 → the updated Story
+ */
+export async function updateStoryCover({ storyId, title, cover }) {
+  await wait(250);
+  const story = mockTable.get(storyId);
+  if (!story) throw new Error(`Story ${storyId} not found`);
+  const change = { title: title?.trim() || story.title, cover: cover === undefined ? story.cover ?? null : cover };
+  const updated = { ...story, ...change, updatedAt: new Date().toISOString() };
+  mockTable.set(storyId, updated);
+  writeSavedCover(storyId, change);
+  return clone(updated);
 }

@@ -6,10 +6,18 @@ const MAX_LENGTH = 100;
 export default function TypePanel({ sceneId, sceneNumber, text, caption, onChangeCaption }) {
   const inputId = `caption-${sceneId}`;
 
+  // Empty box → "I see ". Otherwise close the last sentence and start a new one.
   const addStarter = (starter) => {
-    const trimmed = caption.trimEnd();
-    onChangeCaption(`${trimmed}${trimmed ? ' ' : ''}${starter} `.slice(0, MAX_LENGTH));
-    document.getElementById(inputId)?.focus();
+    const trimmed = caption.trim();
+    const joiner = !trimmed ? '' : /[.!?]$/.test(trimmed) ? ' ' : '. ';
+    const next = `${trimmed}${joiner}${starter} `.slice(0, MAX_LENGTH);
+    onChangeCaption(next);
+    // Put the cursor at the end so the child can keep typing straight away.
+    requestAnimationFrame(() => {
+      const input = document.getElementById(inputId);
+      input?.focus();
+      input?.setSelectionRange(next.length, next.length);
+    });
   };
 
   return (
@@ -32,16 +40,16 @@ export default function TypePanel({ sceneId, sceneNumber, text, caption, onChang
           placeholder="I see…"
           autoComplete="off"
           spellCheck
-          className="mt-3 min-h-[76px] w-full rounded-2xl border-2 border-dashed border-litale-forest bg-litale-wash px-5 text-2xl font-medium text-litale-ink placeholder:text-litale-ink/40 focus:border-solid focus:bg-white focus:outline-none"
+          className="mt-3 min-h-[76px] w-full rounded-2xl border-2 border-dashed border-litale-forest bg-litale-wash px-5 text-2xl font-medium text-litale-ink placeholder:text-litale-ink/40 focus:border-solid focus:bg-litale-card focus:outline-none"
         />
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <span className="text-base text-litale-ink/70">Need a start?</span>
+          <span className="text-base font-medium text-litale-ink/80">Need a start?</span>
           {SENTENCE_STARTERS.map((starter) => (
             <button
               key={starter}
               type="button"
               onClick={() => addStarter(starter)}
-              className="min-h-[48px] rounded-full border-2 border-litale-forest bg-litale-butter px-5 text-lg font-semibold transition-colors duration-200 hover:bg-litale-butter-hover"
+              className="min-h-[48px] rounded-full border-[1.5px] border-litale-forest bg-litale-cream px-5 text-lg font-semibold text-litale-cream-ink transition-colors duration-200 hover:bg-litale-butter"
             >
               {starter}…
             </button>

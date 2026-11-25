@@ -1,12 +1,11 @@
 import Card from '../ui/Card';
-import PagongMascot from './PagongMascot';
-import SpeechBubble from './SpeechBubble';
+import PagongMascot from '../assets/PagongMascot';
 
-export default function MascotCard({ message, possibleMessages }) {
+/** Pagong (in the given mood) and a speech bubble, on a card. */
+export default function MascotCard({ message, possibleMessages, mood = 'welcome', className = '' }) {
   return (
-    <Card aria-label="Pagong the turtle" className="flex flex-col items-center">
-      <PagongMascot className="h-44 w-44 sm:h-48 sm:w-48" />
-      <SpeechBubble sizeTo={possibleMessages}>{message}</SpeechBubble>
+    <Card aria-label="Pagong the turtle" className={`flex flex-col items-center ${className}`}>
+      <PagongMascot mood={mood} speechBubble={message} bubbleSizeTo={possibleMessages} />
     </Card>
   );
 }

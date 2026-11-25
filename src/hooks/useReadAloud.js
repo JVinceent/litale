@@ -15,8 +15,14 @@ const estimateWordMs = (word) => {
   return (170 + letters * 48) / RATE + pause;
 };
 
-function pickWarmVoice() {
-  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang?.toLowerCase().startsWith('en'));
+// Tagalog prefers a Filipino voice when the device has one, else falls back to English.
+function pickWarmVoice(language = 'en') {
+  const all = window.speechSynthesis.getVoices();
+  if (language === 'tl') {
+    const filipino = all.find((v) => /^(fil|tl)/i.test(v.lang ?? ''));
+    if (filipino) return filipino;
+  }
+  const voices = all.filter((v) => v.lang?.toLowerCase().startsWith('en'));
   const warm = /(samantha|karen|moira|tessa|serena|aria|jenny|libby|sonia|zira|female)/i;
   return voices.find((v) => warm.test(v.name)) ?? voices.find((v) => v.default) ?? voices[0] ?? null;
 }
@@ -29,9 +35,11 @@ function pickWarmVoice() {
  *   2. window.speechSynthesis + word boundary events
  *   3. an estimated word timer (also used silently if there is no speech engine)
  *
- * Remount (key) the component using this hook when the story changes.
+ * Remount (key) the component using this hook when the story changes. When only
+ * the language changes, pass new `scenes` (same ids, translated text): the reader
+ * stays on the same page and, if it was playing, carries on in the new language.
  */
-export function useReadAloud(scenes, { storyId } = {}) {
+export function useReadAloud(scenes, { storyId, language = 'en' } = {}) {
   const sceneWords = useMemo(() => scenes.map((scene) => splitWords(scene.text)), [scenes]);
   const totalWords = sceneWords.reduce((sum, words) => sum + words.length, 0);
 
@@ -58,6 +66,20 @@ export function useReadAloud(scenes, { storyId } = {}) {
   };
 
   useEffect(() => stopOutput, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Language switched: restart the current page in the new words.
+  const scenesRef = useRef(scenes);
+  useEffect(() => {
+    if (scenesRef.current === scenes) return;
+    scenesRef.current = scenes;
+    if (isPlaying) {
+      playScene(sceneIndex, 0);
+    } else {
+      stopOutput();
+      setWordIndex(-1);
+      setIsFinished(false);
+    }
+  }, [scenes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const playScene = async (sIdx, startWord) => {
     stopOutput();
@@ -102,7 +124,7 @@ export function useReadAloud(scenes, { storyId } = {}) {
     // 1 · Backend narration with exact word timings
     let narration = narrationCache.current.get(scene.text);
     if (!narration) {
-      narration = await synthesizeLolaVoice({ storyId, sceneId: scene.id, text: scene.text });
+      narration = await synthesizeLolaVoice({ storyId, sceneId: scene.id, text: scene.text, language });
       narrationCache.current.set(scene.text, narration);
     }
     if (!isCurrent()) return;
@@ -147,10 +169,12 @@ export function useReadAloud(scenes, { storyId } = {}) {
 
     const utterance = new SpeechSynthesisUtterance(rest.join(' '));
     utterance.rate = RATE;
-    const voice = pickWarmVoice();
+    const voice = pickWarmVoice(language);
     if (voice) {
       utterance.voice = voice;
       utterance.lang = voice.lang;
+    } else if (language === 'tl') {
+      utterance.lang = 'fil-PH';
     }
 
     let gotBoundary = false;

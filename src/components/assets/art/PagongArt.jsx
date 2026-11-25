@@ -2,7 +2,7 @@
  * Pagong — Litale's calm turtle guide. Flat vector, front-facing, one flipper
  * raised in a gentle (static) wave. Purely decorative unless `title` is passed.
  */
-export default function PagongMascot({ className = '', title }) {
+export default function PagongArt({ className = '', title }) {
   const ink = '#1B2E20';
   const skin = '#A9D39E';
   const shell = '#3F8A4C';

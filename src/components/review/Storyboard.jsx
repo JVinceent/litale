@@ -20,12 +20,12 @@ export default function Storyboard({ scenes }) {
               key={scene.id}
               className="flex min-h-[200px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-litale-sage bg-litale-wash p-5 text-center"
             >
-              <span className="text-base font-semibold uppercase tracking-[0.14em] text-litale-forest-muted">
+              <span className="text-base font-semibold text-litale-forest-muted">
                 Scene {index + 1}
               </span>
               <span
                 aria-hidden="true"
-                className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-litale-forest"
+                className="flex h-16 w-16 items-center justify-center rounded-full bg-litale-card text-litale-forest"
               >
                 <Icon className="h-8 w-8" strokeWidth={2} />
               </span>
