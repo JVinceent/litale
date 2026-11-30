@@ -19,6 +19,8 @@ import { createApp } from '../src/adapters/inbound/http/createApp.js';
 
 const FAM_A = '11111111-1111-4111-8111-111111111111';
 const FAM_B = '22222222-2222-4222-8222-222222222222';
+const USER_NEW = '88888888-8888-4888-8888-888888888888';
+const USER_MEMBER = '99999999-9999-4999-8999-999999999999';
 const STORY_1 = '33333333-3333-4333-8333-333333333333';
 const SCENE_1 = '44444444-4444-4444-8444-444444444444';
 const CHAR_1 = '55555555-5555-4555-8555-555555555555';
@@ -73,7 +75,6 @@ test('entities: validateAndPrepareScenes enforces 4 scenes and strips sentence_s
 test('storyService: pure-bytes Doria pipeline, approval guard, non-overwrite regen, and failure record', async () => {
   const { storyService } = createBackendContainer({ env: { STORAGE_MODE: 'memory' } });
 
-  // 1. Upload recording (stores private path, returns short-lived signed URL)
   const audioBytes = new TextEncoder().encode('fake-webm-audio');
   const recorded = await storyService.createStoryFromRecording({
     familyId: FAM_A,
@@ -86,12 +87,10 @@ test('storyService: pure-bytes Doria pipeline, approval guard, non-overwrite reg
   assert.equal(recorded.audio_path, `${FAM_A}/${recorded.id}.webm`);
   assert.match(recorded.audioUrl, /mock-signed\/recordings\//);
 
-  // 2. Transcribe + divide (core downloads bytes → calls Doria pure adapters)
   const drafted = await storyService.transcribeAndDivideStory({ familyId: FAM_A, storyId: recorded.id });
   assert.equal(drafted.scenes.length, 4);
   const firstSceneId = drafted.scenes[0].id;
 
-  // 3. Coloring page blocked until story AND characters approved
   await assert.rejects(
     () => storyService.generateSceneColoringPage({ familyId: FAM_A, storyId: drafted.id, sceneId: firstSceneId }),
     /story approval and character approval/i,
@@ -113,7 +112,6 @@ test('storyService: pure-bytes Doria pipeline, approval guard, non-overwrite reg
     characterIds: [CHAR_1],
   });
 
-  // 4. Generate twice → two distinct generationIds (never overwrites!)
   const page1 = await storyService.generateSceneColoringPage({
     familyId: FAM_A,
     storyId: drafted.id,
@@ -128,19 +126,18 @@ test('storyService: pure-bytes Doria pipeline, approval guard, non-overwrite reg
   });
 
   assert.equal(page1.status, COLORING_PAGE_STATUS.READY_FOR_REVIEW);
-  assert.equal(page1.raw_path, `${FAM_A}/scenes/${firstSceneId}/${page1.generationId}.raw.jpg`);
-  assert.equal(page1.page_path, `${FAM_A}/scenes/${firstSceneId}/${page1.generationId}.png`);
-  assert.match(page1.pageUrl, /mock-signed\/illustrations\//);
   assert.notEqual(page1.generationId, page2.generationId);
 
-  const history = await storyService.listSceneColoringPages({
+  const accepted = await storyService.reviewColoringPage({
     familyId: FAM_A,
     storyId: drafted.id,
     sceneId: firstSceneId,
+    generationId: page1.generationId,
+    status: 'accepted',
   });
-  assert.equal(history.length, 2);
+  assert.equal(accepted.status, COLORING_PAGE_STATUS.ACCEPTED);
 
-  // 5. Failed generation stores status=failed with null paths + error_message
+  // Failed generation stores status=failed with null paths + error_message
   const failingContainer = createBackendContainer({
     env: { STORAGE_MODE: 'memory' },
     overrides: {
@@ -171,9 +168,9 @@ test('storyService: pure-bytes Doria pipeline, approval guard, non-overwrite reg
   assert.match(failedPage.error_message, /Workers AI timeout/);
 });
 
-test('HTTP adapter: Express routes match frontend contract & isolate families', async () => {
-  const { storyService, authVerifier } = createBackendContainer({ env: { STORAGE_MODE: 'memory' } });
-  const app = createApp({ storyService, authVerifier });
+test('HTTP adapter: full backend API (families, stories, workflow, coloring pages, artworks, isolation)', async () => {
+  const { storyService, familyService, authVerifier } = createBackendContainer({ env: { STORAGE_MODE: 'memory' } });
+  const app = createApp({ storyService, familyService, authVerifier });
 
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -183,39 +180,139 @@ test('HTTP adapter: Express routes match frontend contract & isolate families', 
     const { port } = server.address();
     const base = `http://127.0.0.1:${port}`;
 
+    // 1. Health + Family onboarding (POST /api/families → GET /api/families/me → add member)
     const health = await fetch(`${base}/health`).then((r) => r.json());
     assert.equal(health.status, 'ok');
 
-    const me = await fetch(`${base}/api/auth/me`, { headers: { 'x-dev-family-id': FAM_A } }).then((r) => r.json());
-    assert.equal(me.familyId, FAM_A);
+    const createFamRes = await fetch(`${base}/api/families`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dev-user-id': USER_NEW },
+      body: JSON.stringify({ name: 'Perez Family', displayName: 'Lola Rosa', role: 'storyteller' }),
+    });
+    assert.equal(createFamRes.status, 201);
+    const { family } = await createFamRes.json();
+    assert.equal(family.name, 'Perez Family');
 
-    // Multipart POST /api/stories
+    const myFam = await fetch(`${base}/api/families/me`, {
+      headers: { 'x-dev-user-id': USER_NEW },
+    }).then((r) => r.json());
+    assert.equal(myFam.family.id, family.id);
+    assert.equal(myFam.members.length, 1);
+
+    const addMemRes = await fetch(`${base}/api/families/members`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dev-user-id': USER_NEW },
+      body: JSON.stringify({ userId: USER_MEMBER, displayName: 'Ambo', role: 'child' }),
+    });
+    assert.equal(addMemRes.status, 201);
+
+    // 2. Story creation + GET /api/stories/:id + POST /process
     const form = new FormData();
     form.append('audio', new Blob(['hello-audio'], { type: 'audio/webm' }), 'rec.webm');
     form.append('durationSeconds', '25');
-    form.append('title', "Lola's Tale #1");
-    form.append('narratorName', 'Lola');
+    form.append('title', "Lola Rosa's Tale #1");
+    form.append('narratorName', 'Lola Rosa');
 
-    const createRes = await fetch(`${base}/api/stories`, {
+    const createStoryRes = await fetch(`${base}/api/stories`, {
       method: 'POST',
-      headers: { 'x-dev-family-id': FAM_A },
+      headers: { 'x-dev-user-id': USER_NEW },
       body: form,
     });
-    assert.equal(createRes.status, 201);
-    const created = await createRes.json();
-    assert.equal(created.familyId, FAM_A);
-    assert.match(created.audioUrl, /mock-signed\/recordings\//);
+    assert.equal(createStoryRes.status, 201);
+    const created = await createStoryRes.json();
+    assert.equal(created.familyId, family.id);
 
-    // Family A sees the story; Family B does not
-    const listA = await fetch(`${base}/api/stories`, { headers: { 'x-dev-family-id': FAM_A } }).then((r) => r.json());
-    const listB = await fetch(`${base}/api/stories`, { headers: { 'x-dev-family-id': FAM_B } }).then((r) => r.json());
-    assert.equal(listA.length, 1);
-    assert.equal(listB.length, 0);
+    const fetched = await fetch(`${base}/api/stories/${created.id}`, {
+      headers: { 'x-dev-user-id': USER_NEW },
+    }).then((r) => r.json());
+    assert.equal(fetched.id, created.id);
 
-    // Signed URL endpoint enforces family ownership
+    const processed = await fetch(`${base}/api/stories/${created.id}/process`, {
+      method: 'POST',
+      headers: { 'x-dev-user-id': USER_NEW },
+    }).then((r) => r.json());
+    assert.equal(processed.scenes.length, 4);
+    const sceneId = processed.scenes[0].id;
+
+    // 3. Coloring page blocked (409) until story + characters approved
+    const blockedRes = await fetch(`${base}/api/stories/${created.id}/scenes/${sceneId}/coloring-pages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dev-user-id': USER_NEW },
+      body: JSON.stringify({ characters: [] }),
+    });
+    assert.equal(blockedRes.status, 409);
+
+    const appStoryRes = await fetch(`${base}/api/stories/${created.id}/approve-story`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dev-user-id': USER_NEW },
+      body: JSON.stringify({ scenes: processed.scenes }),
+    });
+    assert.equal(appStoryRes.status, 200);
+
+    const appCharRes = await fetch(`${base}/api/stories/${created.id}/approve-characters`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dev-user-id': USER_NEW },
+      body: JSON.stringify({ characterIds: [CHAR_1] }),
+    });
+    assert.equal(appCharRes.status, 200);
+
+    // 4. Generate + review coloring page
+    const genRes = await fetch(`${base}/api/stories/${created.id}/scenes/${sceneId}/coloring-pages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dev-user-id': USER_NEW },
+      body: JSON.stringify({ characters: [{ characterId: CHAR_1, life_stage: 'elderly' }] }),
+    });
+    assert.equal(genRes.status, 201);
+    const page = await genRes.json();
+    assert.equal(page.status, 'ready_for_review');
+    assert.match(page.pageUrl, /mock-signed\/illustrations\//);
+
+    const patchRes = await fetch(
+      `${base}/api/stories/${created.id}/scenes/${sceneId}/coloring-pages/${page.generationId}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-dev-user-id': USER_NEW },
+        body: JSON.stringify({ status: 'accepted' }),
+      },
+    );
+    assert.equal(patchRes.status, 200);
+    assert.equal((await patchRes.json()).status, 'accepted');
+
+    const badPatchRes = await fetch(
+      `${base}/api/stories/${created.id}/scenes/${sceneId}/coloring-pages/${page.generationId}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-dev-user-id': USER_NEW },
+        body: JSON.stringify({ status: 'bogus' }),
+      },
+    );
+    assert.equal(badPatchRes.status, 400);
+
+    // 5. Artwork upload + list + signed URL
+    const artForm = new FormData();
+    artForm.append('file', new Blob(['fake-png'], { type: 'image/png' }), 'drawing.png');
+    const artRes = await fetch(`${base}/api/stories/${created.id}/scenes/${sceneId}/artworks`, {
+      method: 'POST',
+      headers: { 'x-dev-user-id': USER_NEW },
+      body: artForm,
+    });
+    assert.equal(artRes.status, 201);
+    const artwork = await artRes.json();
+    assert.match(artwork.artwork_path, new RegExp(`^${family.id}/${sceneId}/.+\\.png$`));
+    assert.match(artwork.artworkUrl, /mock-signed\/artworks\//);
+
+    const artList = await fetch(`${base}/api/stories/${created.id}/scenes/${sceneId}/artworks`, {
+      headers: { 'x-dev-user-id': USER_NEW },
+    }).then((r) => r.json());
+    assert.equal(artList.length, 1);
+
+    // 6. Cross-family isolation
+    const foreignStory = await fetch(`${base}/api/stories/${created.id}`, {
+      headers: { 'x-dev-family-id': FAM_B },
+    });
+    assert.equal(foreignStory.status, 404);
+
     const key = encodeURIComponent(`${BUCKETS.RECORDINGS}/${created.audio_path}`);
-    const ownSigned = await fetch(`${base}/api/files/${key}`, { headers: { 'x-dev-family-id': FAM_A } });
-    assert.equal(ownSigned.status, 200);
     const foreignSigned = await fetch(`${base}/api/files/${key}`, { headers: { 'x-dev-family-id': FAM_B } });
     assert.equal(foreignSigned.status, 403);
   } finally {

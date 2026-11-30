@@ -1,0 +1,62 @@
+# Litale Backend API Reference
+
+Base URL (local): `http://localhost:3000`
+Auth header (when `STORAGE_MODE=supabase`): `Authorization: Bearer <supabase-access-token>`
+*(When `STORAGE_MODE=memory`, auth defaults to dev user `"Lola"` and accepts optional `x-dev-user-id` / `x-dev-family-id` headers.)*
+
+All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**. DB tables store paths only; responses include short-lived signed URLs (`audioUrl`, `rawUrl`, `pageUrl`, `artworkUrl`, `url`).
+
+---
+
+## Health & Onboarding
+
+| Method & Path | Auth | Request | Response |
+|---|---|---|---|
+| `GET /health` | Public | — | `200` `{ status: "ok", service: "litale-backend" }` |
+| `POST /api/families` | JWT only *(no family needed yet)* | `{ name, displayName?, role?, voiceId? }` | `201` `{ family, member }` |
+
+## Auth & Family
+
+| Method & Path | Request | Response |
+|---|---|---|
+| `GET /api/auth/me` | — | `200` `{ id, familyId, name, voiceId }` |
+| `GET /api/families/me` | — | `200` `{ family, members }` |
+| `POST /api/families/members` | `{ userId, displayName, role?, voiceId? }` | `201` `FamilyMember` |
+
+`role`: `storyteller | guardian | child`
+
+## Stories & Workflow
+
+| Method & Path | Request | Response |
+|---|---|---|
+| `GET /api/stories` | — | `200` `Story[]` *(newest first, with signed `audioUrl`)* |
+| `POST /api/stories` | `multipart/form-data`: `audio` (file, optional), `durationSeconds`, `promptId?`, `title`, `narratorName` | `201` `Story` |
+| `GET /api/stories/:id` | — | `200` `Story` *(with 4 scenes once processed)* |
+| `PUT /api/stories/:id` | JSON `Story` patch (`title`, `scenes`, `illustrations`, `status`, etc.) | `200` `Story` |
+| `POST /api/stories/:id/process` | — *(runs `SpeechToText` → `SceneDivider`)* | `200` `Story` *(populated `transcript`, `word_timings`, 4 `scenes`)* |
+| `POST /api/stories/:id/approve-story` | `{ title?, scenes }` *(exact 4 scenes)* | `200` `Story` (`storyApproved: true`) |
+| `POST /api/stories/:id/approve-characters` | `{ characterIds: string[] }` | `200` `Story` (`charactersApproved: true`) |
+
+## Coloring Pages (Per Scene — Never Overwrites)
+
+| Method & Path | Request | Response |
+|---|---|---|
+| `POST /api/stories/:id/scenes/:sceneId/coloring-pages` | `{ characters?: [{ characterId, life_stage }], referencePaths?: string[] }` *(max 4 refs)* | `201` `ColoringPage` *(with signed `rawUrl`, `pageUrl`)* — returns **`409`** if story or characters not approved |
+| `GET /api/stories/:id/scenes/:sceneId/coloring-pages` | — | `200` `ColoringPage[]` *(version history, newest first)* |
+| `PATCH /api/stories/:id/scenes/:sceneId/coloring-pages/:generationId` | `{ status: "accepted" \| "rejected" }` | `200` `ColoringPage` |
+
+## Child Artworks & Private Signed URLs
+
+| Method & Path | Request | Response |
+|---|---|---|
+| `POST /api/stories/:id/scenes/:sceneId/artworks` | `multipart/form-data`: `file` (PNG) | `201` `{ id, familyId, sceneId, artwork_path, artworkUrl, createdAt }` |
+| `GET /api/stories/:id/scenes/:sceneId/artworks` | — | `200` `Artwork[]` *(with signed `artworkUrl`)* |
+| `POST /api/files` | `multipart/form-data`: `file`, `kind`, `storyId?`, `sceneId?` | `201` `{ bucket, key, path, url }` |
+| `GET /api/files/:encodedKey` | `encodedKey` = `encodeURIComponent("<bucket>/<familyId>/...")` | `200` `{ url }` *(returns **`403`** if path belongs to another family)* |
+
+## Common Error Codes
+- `400` — validation error (bad status, invalid role, >4 reference images, missing file)
+- `401` — missing or expired Supabase JWT
+- `403` — user has no family yet (call `POST /api/families`) or cross-family file access
+- `404` — story / scene / coloring page not found for caller's family
+- `409` — workflow rule violation (attempted coloring page generation before story + characters approved)

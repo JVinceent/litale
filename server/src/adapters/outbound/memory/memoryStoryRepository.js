@@ -6,6 +6,7 @@ const clone = (v) => structuredClone(v);
 export function createMemoryStoryRepository() {
   const stories = new Map();
   const coloringPages = new Map(); // storyId -> ColoringPage[]
+  const artworks = new Map(); // sceneId -> Artwork[]
 
   return {
     async listStories({ familyId }) {
@@ -44,6 +45,27 @@ export function createMemoryStoryRepository() {
     async listColoringPages({ storyId, sceneId }) {
       const list = coloringPages.get(storyId) ?? [];
       return clone(sceneId ? list.filter((p) => p.sceneId === sceneId) : list);
+    },
+
+    async updateColoringPageStatus({ storyId, sceneId, generationId, status }) {
+      const list = coloringPages.get(storyId) ?? [];
+      const target = list.find((p) => p.generationId === generationId && p.sceneId === sceneId);
+      if (!target) return null;
+      target.status = status;
+      return clone(target);
+    },
+
+    async saveArtwork(artwork) {
+      const list = artworks.get(artwork.sceneId) ?? [];
+      const copy = clone(artwork);
+      list.unshift(copy);
+      artworks.set(artwork.sceneId, list);
+      return clone(copy);
+    },
+
+    async listArtworks({ familyId, sceneId }) {
+      const list = artworks.get(sceneId) ?? [];
+      return clone(list.filter((a) => a.familyId === familyId));
     },
   };
 }

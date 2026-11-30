@@ -1,9 +1,12 @@
 import { createStoryService } from '../application/storyService.js';
+import { createFamilyService } from '../application/familyService.js';
 import { createMemoryStoryRepository } from '../adapters/outbound/memory/memoryStoryRepository.js';
+import { createMemoryFamilyRepository } from '../adapters/outbound/memory/memoryFamilyRepository.js';
 import { createMemoryFileStorage } from '../adapters/outbound/memory/memoryFileStorage.js';
 import { createMemoryAuthVerifier } from '../adapters/outbound/memory/memoryAuthVerifier.js';
 import { createSupabaseAdminClient } from '../adapters/outbound/supabase/supabaseClient.js';
 import { createSupabaseStoryRepository } from '../adapters/outbound/supabase/supabaseStoryRepository.js';
+import { createSupabaseFamilyRepository } from '../adapters/outbound/supabase/supabaseFamilyRepository.js';
 import { createSupabaseFileStorage } from '../adapters/outbound/supabase/supabaseFileStorage.js';
 import { createSupabaseAuthVerifier } from '../adapters/outbound/supabase/supabaseAuthVerifier.js';
 import {
@@ -28,6 +31,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
   const signedUrlTtlSeconds = Number(env.SIGNED_URL_TTL_SECONDS ?? 3600);
 
   let storyRepository;
+  let familyRepository;
   let fileStorage;
   let authVerifier;
 
@@ -37,16 +41,19 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
       serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
     });
     storyRepository = createSupabaseStoryRepository(supabase);
+    familyRepository = createSupabaseFamilyRepository(supabase);
     fileStorage = createSupabaseFileStorage(supabase);
     authVerifier = createSupabaseAuthVerifier(supabase);
   } else {
     storyRepository = createMemoryStoryRepository();
+    familyRepository = createMemoryFamilyRepository();
     fileStorage = createMemoryFileStorage({ baseUrl: env.PUBLIC_BASE_URL ?? `http://localhost:${port}` });
-    authVerifier = createMemoryAuthVerifier();
+    authVerifier = createMemoryAuthVerifier({ familyRepository });
   }
 
   const ports = {
     storyRepository,
+    familyRepository,
     fileStorage,
     authVerifier,
 
@@ -69,9 +76,14 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     signedUrlTtlSeconds,
   });
 
+  const familyService = createFamilyService({
+    familyRepository: ports.familyRepository,
+  });
+
   return {
     config: { storageMode, port, corsOrigin },
     storyService,
+    familyService,
     authVerifier: ports.authVerifier,
   };
 }

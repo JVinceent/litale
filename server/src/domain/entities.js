@@ -25,6 +25,31 @@ export const COLORING_PAGE_STATUS = Object.freeze({
   FAILED: 'failed',
 });
 
+export const FAMILY_ROLES = Object.freeze(['storyteller', 'guardian', 'child']);
+
+export const REVIEWABLE_COLORING_STATUSES = Object.freeze([
+  COLORING_PAGE_STATUS.ACCEPTED,
+  COLORING_PAGE_STATUS.REJECTED,
+]);
+
+export function validateColoringPageReviewStatus(status) {
+  if (!REVIEWABLE_COLORING_STATUSES.includes(status)) {
+    const err = new Error(`Invalid review status "${status}". Expected "accepted" or "rejected".`);
+    err.statusCode = 400;
+    throw err;
+  }
+  return status;
+}
+
+export function validateFamilyRole(role = 'storyteller') {
+  if (!FAMILY_ROLES.includes(role)) {
+    const err = new Error(`Invalid role "${role}". Expected one of: ${FAMILY_ROLES.join(', ')}.`);
+    err.statusCode = 400;
+    throw err;
+  }
+  return role;
+}
+
 export const REQUIRED_SCENE_COUNT = 4;
 export const MAX_REFERENCE_IMAGES = 4;
 

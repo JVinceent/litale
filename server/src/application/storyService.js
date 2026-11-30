@@ -9,6 +9,7 @@ import {
   makeUuid,
   mimeTypeToAudioExt,
   validateAndPrepareScenes,
+  validateColoringPageReviewStatus,
 } from '../domain/entities.js';
 import {
   BUCKETS,
@@ -92,6 +93,11 @@ export function createStoryService({
     async listFamilyStories({ familyId }) {
       const stories = await storyRepository.listStories({ familyId });
       return Promise.all(stories.map(hydrateStory));
+    },
+
+    async getStory({ familyId, storyId }) {
+      const story = await requireOwnedStory(familyId, storyId);
+      return hydrateStory(story);
     },
 
     async createStoryFromRecording({
@@ -301,6 +307,79 @@ export function createStoryService({
       await requireOwnedStory(familyId, storyId);
       const pages = await storyRepository.listColoringPages({ familyId, storyId, sceneId });
       return Promise.all(pages.map(hydrateColoringPage));
+    },
+
+    async reviewColoringPage({ familyId, storyId, sceneId, generationId, status }) {
+      await requireOwnedStory(familyId, storyId);
+      const validStatus = validateColoringPageReviewStatus(status);
+      const updated = await storyRepository.updateColoringPageStatus({
+        familyId,
+        storyId,
+        sceneId,
+        generationId,
+        status: validStatus,
+      });
+      if (!updated) {
+        const err = new Error(`Coloring page "${generationId}" not found.`);
+        err.statusCode = 404;
+        throw err;
+      }
+      return hydrateColoringPage(updated);
+    },
+
+    async saveSceneArtwork({ familyId, storyId, sceneId, bytes, mimeType = 'image/png' }) {
+      const story = await requireOwnedStory(familyId, storyId);
+      const scene = story.scenes?.find((s) => s.id === sceneId);
+      if (!scene) {
+        const err = new Error(`Scene "${sceneId}" not found on story "${storyId}".`);
+        err.statusCode = 404;
+        throw err;
+      }
+      if (!bytes || bytes.byteLength === 0) {
+        const err = new Error('Artwork image file is required.');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const artworkId = makeUuid();
+      const path = artworkPath({ familyId, sceneId, artworkId });
+      await fileStorage.uploadBytes({
+        bucket: BUCKETS.ARTWORKS,
+        path,
+        bytes,
+        contentType: mimeType || 'image/png',
+      });
+
+      const saved = await storyRepository.saveArtwork({
+        id: artworkId,
+        familyId,
+        sceneId,
+        artwork_path: path,
+        createdAt: new Date().toISOString(),
+      });
+
+      const artworkUrl = await fileStorage.createSignedUrl({
+        bucket: BUCKETS.ARTWORKS,
+        path: saved.artwork_path,
+        expiresInSeconds: signedUrlTtlSeconds,
+      });
+
+      return { ...saved, artworkUrl };
+    },
+
+    async listSceneArtworks({ familyId, storyId, sceneId }) {
+      await requireOwnedStory(familyId, storyId);
+      const items = await storyRepository.listArtworks({ familyId, sceneId });
+      return Promise.all(
+        items.map(async (item) => ({
+          ...item,
+          artworkUrl: await fileStorage.createSignedUrl({
+            bucket: BUCKETS.ARTWORKS,
+            path: item.artwork_path,
+            expiresInSeconds: signedUrlTtlSeconds,
+          }),
+        })),
+      );
     },
 
     async uploadScopedFile({ familyId, storyId = null, sceneId = null, kind = 'artwork', bytes, mimeType = 'image/png' }) {

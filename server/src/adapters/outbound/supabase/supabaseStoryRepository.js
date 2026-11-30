@@ -172,5 +172,58 @@ export function createSupabaseStoryRepository(supabase) {
       if (error) throw new Error(`Supabase listColoringPages failed: ${error.message}`);
       return (data ?? []).map(mapColoringPageRow);
     },
+
+    async updateColoringPageStatus({ familyId, storyId, sceneId, generationId, status }) {
+      const { data, error } = await supabase
+        .from('coloring_pages')
+        .update({ status })
+        .eq('generation_id', generationId)
+        .eq('scene_id', sceneId)
+        .eq('story_id', storyId)
+        .eq('family_id', familyId)
+        .select('*')
+        .maybeSingle();
+      if (error) throw new Error(`Supabase updateColoringPageStatus failed: ${error.message}`);
+      return data ? mapColoringPageRow(data) : null;
+    },
+
+    async saveArtwork(artwork) {
+      const { data, error } = await supabase
+        .from('artworks')
+        .insert({
+          id: artwork.id,
+          family_id: artwork.familyId,
+          scene_id: artwork.sceneId,
+          artwork_path: artwork.artwork_path,
+          created_at: artwork.createdAt ?? new Date().toISOString(),
+        })
+        .select('*')
+        .single();
+      if (error) throw new Error(`Supabase saveArtwork failed: ${error.message}`);
+      return {
+        id: data.id,
+        familyId: data.family_id,
+        sceneId: data.scene_id,
+        artwork_path: data.artwork_path,
+        createdAt: data.created_at,
+      };
+    },
+
+    async listArtworks({ familyId, sceneId }) {
+      const { data, error } = await supabase
+        .from('artworks')
+        .select('*')
+        .eq('family_id', familyId)
+        .eq('scene_id', sceneId)
+        .order('created_at', { ascending: false });
+      if (error) throw new Error(`Supabase listArtworks failed: ${error.message}`);
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        familyId: row.family_id,
+        sceneId: row.scene_id,
+        artwork_path: row.artwork_path,
+        createdAt: row.created_at,
+      }));
+    },
   };
 }

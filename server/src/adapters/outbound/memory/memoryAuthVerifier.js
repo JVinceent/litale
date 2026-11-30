@@ -7,15 +7,29 @@ const DEFAULT_DEV_USER = {
 
 /**
  * Dev AuthVerifier adapter (used when STORAGE_MODE=memory).
- * Allows optional `x-dev-family-id` header in tests to verify family isolation.
+ * Supports `x-dev-user-id` and `x-dev-family-id` headers in tests.
  */
-export function createMemoryAuthVerifier(defaultUser = DEFAULT_DEV_USER) {
+export function createMemoryAuthVerifier({ defaultUser = DEFAULT_DEV_USER, familyRepository = null } = {}) {
   return {
+    async verifyUserOnly(req) {
+      const userId = req?.headers?.['x-dev-user-id'] || defaultUser.id;
+      const name = req?.headers?.['x-dev-user-name'] || defaultUser.name;
+      return { id: userId, name };
+    },
+
     async verifyRequest(req) {
+      const userId = req?.headers?.['x-dev-user-id'] || defaultUser.id;
       const overrideFamily = req?.headers?.['x-dev-family-id'];
+      const membership =
+        !overrideFamily && familyRepository?.findMembershipByUserId
+          ? familyRepository.findMembershipByUserId(userId)
+          : null;
+
       return {
-        ...defaultUser,
-        familyId: overrideFamily || defaultUser.familyId,
+        id: userId,
+        familyId: overrideFamily || membership?.familyId || defaultUser.familyId,
+        name: membership?.displayName || defaultUser.name,
+        voiceId: membership?.voiceId ?? defaultUser.voiceId,
       };
     },
   };

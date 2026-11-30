@@ -3,6 +3,7 @@
  *
  * Owned by main backend (memory + Supabase adapters):
  *   - storyRepository
+ *   - familyRepository
  *   - fileStorage
  *   - authVerifier
  *
@@ -11,7 +12,7 @@
  *   - sceneDivider:          divide(transcript) -> Scenes
  *   - illustrationGenerator: generate(prompt, referenceImages) -> Uint8Array | { bytes, model?, seed? }
  *   - imageCleaner:          clean(imageBytes) -> Uint8Array (PNG bytes)
- *   - familyCharacters:      TBD by Doria (fake stub until defined)
+ *   - familyCharacters:      TBD by Doria (no character tables or endpoints here)
  */
 
 export const PORT_METHODS = Object.freeze({
@@ -22,9 +23,18 @@ export const PORT_METHODS = Object.freeze({
     'saveStory',
     'saveColoringPage',
     'listColoringPages',
+    'updateColoringPageStatus',
+    'saveArtwork',
+    'listArtworks',
+  ],
+  familyRepository: [
+    'createFamilyWithOwner',
+    'getFamilyById',
+    'listFamilyMembers',
+    'addFamilyMember',
   ],
   fileStorage: ['uploadBytes', 'downloadBytes', 'createSignedUrl'],
-  authVerifier: ['verifyRequest'],
+  authVerifier: ['verifyRequest', 'verifyUserOnly'],
 
   // Doria pure data/bytes ports
   speechToText: ['transcribe'],

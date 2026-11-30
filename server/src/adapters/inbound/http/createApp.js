@@ -12,10 +12,11 @@ const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next
 
 /**
  * Express HTTP Inbound Adapter (driving adapter).
- * Exposes ONLY main-repo owned routes (auth, stories, recordings, private file storage).
- * Character endpoints & AI routes are intentionally omitted until integrated with Doria.
+ * Exposes main-repo owned routes: auth, families, stories, workflow approvals,
+ * coloring page storage/review, artworks, and private signed URLs.
+ * Character CRUD routes are omitted until Doria defines FamilyCharacters.
  */
-export function createApp({ storyService, authVerifier, corsOrigin = '*' }) {
+export function createApp({ storyService, familyService, authVerifier, corsOrigin = '*' }) {
   assertPort('authVerifier', authVerifier);
 
   const app = express();
@@ -26,7 +27,23 @@ export function createApp({ storyService, authVerifier, corsOrigin = '*' }) {
     res.json({ status: 'ok', service: 'litale-backend' });
   });
 
-  // Family-scoped auth middleware for all /api/* routes
+  // ── Onboarding: JWT-only (does not require existing family membership yet) ──
+  app.post(
+    '/api/families',
+    asyncRoute(async (req, res) => {
+      const user = await authVerifier.verifyUserOnly(req);
+      const created = await familyService.createFamily({
+        userId: user.id,
+        familyName: req.body?.name,
+        displayName: req.body?.displayName || user.name,
+        role: req.body?.role || 'storyteller',
+        voiceId: req.body?.voiceId ?? null,
+      });
+      res.status(201).json(created);
+    }),
+  );
+
+  // ── Family-scoped auth middleware for all remaining /api/* routes ───────────
   app.use(
     '/api',
     asyncRoute(async (req, _res, next) => {
@@ -35,12 +52,34 @@ export function createApp({ storyService, authVerifier, corsOrigin = '*' }) {
     }),
   );
 
-  // ── Auth / Storyteller profile ──────────────────────────────
+  // ── Auth & Families ─────────────────────────────────────────────────────────
   app.get('/api/auth/me', (req, res) => {
     res.json(req.user);
   });
 
-  // ── Stories & Recordings (Family Story Tree) ────────────────
+  app.get(
+    '/api/families/me',
+    asyncRoute(async (req, res) => {
+      const data = await familyService.getMyFamily({ familyId: req.user.familyId });
+      res.json(data);
+    }),
+  );
+
+  app.post(
+    '/api/families/members',
+    asyncRoute(async (req, res) => {
+      const member = await familyService.addMember({
+        familyId: req.user.familyId,
+        userId: req.body?.userId,
+        displayName: req.body?.displayName,
+        role: req.body?.role || 'storyteller',
+        voiceId: req.body?.voiceId ?? null,
+      });
+      res.status(201).json(member);
+    }),
+  );
+
+  // ── Stories & Recordings ────────────────────────────────────────────────────
   app.get(
     '/api/stories',
     asyncRoute(async (req, res) => {
@@ -66,6 +105,17 @@ export function createApp({ storyService, authVerifier, corsOrigin = '*' }) {
     }),
   );
 
+  app.get(
+    '/api/stories/:id',
+    asyncRoute(async (req, res) => {
+      const story = await storyService.getStory({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+      });
+      res.json(story);
+    }),
+  );
+
   app.put(
     '/api/stories/:id',
     asyncRoute(async (req, res) => {
@@ -78,7 +128,113 @@ export function createApp({ storyService, authVerifier, corsOrigin = '*' }) {
     }),
   );
 
-  // ── Private File Storage (short-lived signed URLs) ──────────
+  // ── Story Workflow (SpeechToText → SceneDivider, Approvals) ─────────────────
+  app.post(
+    '/api/stories/:id/process',
+    asyncRoute(async (req, res) => {
+      const story = await storyService.transcribeAndDivideStory({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+      });
+      res.json(story);
+    }),
+  );
+
+  app.post(
+    '/api/stories/:id/approve-story',
+    asyncRoute(async (req, res) => {
+      const story = await storyService.approveStoryDraft({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+        title: req.body?.title,
+        scenes: req.body?.scenes,
+      });
+      res.json(story);
+    }),
+  );
+
+  app.post(
+    '/api/stories/:id/approve-characters',
+    asyncRoute(async (req, res) => {
+      const story = await storyService.approveStoryCharacters({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+        characterIds: req.body?.characterIds ?? [],
+      });
+      res.json(story);
+    }),
+  );
+
+  // ── Coloring Pages (per scene, append-only per generationId) ────────────────
+  app.post(
+    '/api/stories/:id/scenes/:sceneId/coloring-pages',
+    asyncRoute(async (req, res) => {
+      const page = await storyService.generateSceneColoringPage({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+        sceneId: req.params.sceneId,
+        characters: req.body?.characters ?? [],
+        referencePaths: req.body?.referencePaths ?? [],
+      });
+      res.status(201).json(page);
+    }),
+  );
+
+  app.get(
+    '/api/stories/:id/scenes/:sceneId/coloring-pages',
+    asyncRoute(async (req, res) => {
+      const pages = await storyService.listSceneColoringPages({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+        sceneId: req.params.sceneId,
+      });
+      res.json(pages);
+    }),
+  );
+
+  app.patch(
+    '/api/stories/:id/scenes/:sceneId/coloring-pages/:generationId',
+    asyncRoute(async (req, res) => {
+      const updated = await storyService.reviewColoringPage({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+        sceneId: req.params.sceneId,
+        generationId: req.params.generationId,
+        status: req.body?.status,
+      });
+      res.json(updated);
+    }),
+  );
+
+  // ── Child Artworks (private "artworks" bucket + signed URLs) ────────────────
+  app.post(
+    '/api/stories/:id/scenes/:sceneId/artworks',
+    upload.single('file'),
+    asyncRoute(async (req, res) => {
+      const saved = await storyService.saveSceneArtwork({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+        sceneId: req.params.sceneId,
+        bytes: req.file?.buffer,
+        mimeType: req.file?.mimetype || 'image/png',
+      });
+      res.status(201).json(saved);
+    }),
+  );
+
+  app.get(
+    '/api/stories/:id/scenes/:sceneId/artworks',
+    asyncRoute(async (req, res) => {
+      const items = await storyService.listSceneArtworks({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+        sceneId: req.params.sceneId,
+      });
+      res.json(items);
+    }),
+  );
+
+  // ── Private File Storage (short-lived signed URLs) ──────────────────────────
   app.post(
     '/api/files',
     upload.single('file'),
@@ -98,7 +254,6 @@ export function createApp({ storyService, authVerifier, corsOrigin = '*' }) {
     }),
   );
 
-  // Accepts encoded "<bucket>/<familyId>/..." key and returns a short-lived signed URL
   app.get(
     '/api/files/:key',
     asyncRoute(async (req, res) => {
