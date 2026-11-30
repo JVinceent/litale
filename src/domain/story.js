@@ -18,9 +18,18 @@ export const CHARACTER_LIFE_STAGES = Object.freeze([
   'child',
   'teen',
   'adult',
-  'middle-aged',
+  'middle_aged',
   'elderly',
 ]);
+
+export const CHARACTER_VIEWS = Object.freeze(['face', 'full_body']);
+
+export const COLORING_PAGE_STATUS = Object.freeze({
+  READY_FOR_REVIEW: 'ready_for_review',
+  ACCEPTED: 'accepted',
+  REJECTED: 'rejected',
+  FAILED: 'failed',
+});
 
 export const REQUIRED_SCENE_COUNT = 4;
 
@@ -45,18 +54,26 @@ export const REQUIRED_SCENE_COUNT = 4;
  * @property {number} [audio_start]      Seconds (when transcript has timestamps)
  * @property {number} [audio_end]        Seconds (when transcript has timestamps)
  *
- * @typedef {Object} ColoringPage  DRAFT (Doria · IllustrationGenerator / ImageCleaner)
+ * @typedef {Object} ColoringPage  (stored by main backend; paths in DB, signed URLs from API)
+ * @property {string} generationId
  * @property {string} sceneId
- * @property {string} imageUrl
+ * @property {'ready_for_review'|'accepted'|'rejected'|'failed'} status
+ * @property {string|null} raw_path
+ * @property {string|null} page_path
+ * @property {string|null} [imageUrl]       Short-lived signed URL for page_path
  * @property {number} width
  * @property {number} height
- * @property {boolean} [qualityPassed]
+ * @property {string} model
+ * @property {number} seed
+ * @property {Array<{ characterId: string, life_stage: string }>} characters
+ * @property {string} created_at
+ * @property {string|null} error_message
  *
  * @typedef {Object} FamilyCharacter  DRAFT (Doria · FamilyCharacters)
  * @property {string} id
  * @property {string} familyId
  * @property {string} name
- * @property {'infant'|'child'|'teen'|'adult'|'middle-aged'|'elderly'} lifeStage
+ * @property {'infant'|'child'|'teen'|'adult'|'middle_aged'|'elderly'} lifeStage
  * @property {string[]} referenceImages
  *
  * @typedef {Object} Stroke
@@ -190,11 +207,16 @@ export function applyApprovedCharacters(story, { characterIds = [] }) {
 }
 
 export function applyColoringPage(story, coloringPage) {
+  const existingHistory = story.coloringPageHistory?.[coloringPage.sceneId] ?? [];
   return {
     ...story,
     coloringPages: {
       ...(story.coloringPages ?? {}),
       [coloringPage.sceneId]: coloringPage,
+    },
+    coloringPageHistory: {
+      ...(story.coloringPageHistory ?? {}),
+      [coloringPage.sceneId]: [...existingHistory, coloringPage],
     },
   };
 }

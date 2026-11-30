@@ -151,13 +151,17 @@ test('use cases: Doria 5 fake ports + approval rule + single-scene regeneration'
     characterIds: extracted.map((c) => c.matchedCharacterId).filter(Boolean),
   });
 
-  // Now single-scene generation succeeds (1024x1024) and supports independent regeneration
+  // Now single-scene generation succeeds (1024x1024, new generationId per regen, never overwrites history)
   const withSunV1 = await useCases.generateSceneColoringPage({ story: readyForColoring, sceneId: 'sun' });
   assert.equal(withSunV1.coloringPages.sun.width, 1024);
-  assert.equal(withSunV1.coloringPages.sun.qualityPassed, true);
+  assert.equal(withSunV1.coloringPages.sun.status, 'ready_for_review');
+  assert.ok(withSunV1.coloringPages.sun.generationId);
+  assert.equal(withSunV1.coloringPageHistory.sun.length, 1);
 
   const withSunV2 = await useCases.generateSceneColoringPage({ story: withSunV1, sceneId: 'sun' });
-  assert.notEqual(withSunV2.coloringPages.sun.imageUrl, withSunV1.coloringPages.sun.imageUrl);
+  assert.notEqual(withSunV2.coloringPages.sun.generationId, withSunV1.coloringPages.sun.generationId);
+  assert.notEqual(withSunV2.coloringPages.sun.page_path, withSunV1.coloringPages.sun.page_path);
+  assert.equal(withSunV2.coloringPageHistory.sun.length, 2);
 });
 
 test('composition root in HTTP mode: owned ports call REST, Doria ports stay fake', async () => {

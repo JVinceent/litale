@@ -1,91 +1,95 @@
-# Litale — Frontend (Hexagonal Architecture)
+# Litale — Full-Stack Hexagonal Monorepo
 
 *Turning Family Stories into a Child's First Books.*
 
-React 18 + Vite + Tailwind CSS 3 + Lucide icons, structured with **Hexagonal Architecture (Ports & Adapters)** so UI and domain rules stay decoupled from the backend and Doria's AI/character services.
+Frontend (React 18 + Vite + Tailwind CSS 3) and Backend (Node.js ES modules + Express + Supabase) in one repository, both following **Hexagonal Architecture (Ports & Adapters)** so Doria's pure data/bytes AI adapters plug straight into the backend without touching storage or DB tables.
 
-## Run it
+## Quick Start
 
 ```bash
+# 1. Install deps (frontend + backend)
 npm install
-npm run dev      # http://localhost:5173 (mock + fake adapters by default)
-npm test         # runs domain, workflow-guard, and adapter contract tests
-npm run build    # production build in dist/
+npm --prefix server install
+
+# 2. Run tests & build
+npm run test:all
+npm run build
+
+# 3. Run frontend + backend locally (zero external keys needed in memory mode)
+npm run dev:server   # http://localhost:3000 (STORAGE_MODE=memory)
+npm run dev          # http://localhost:5173
 ```
 
-## Hexagonal Architecture
+To connect the frontend to your local backend, copy `.env.example` → `.env` and set `VITE_API_MODE=http`.
 
-Dependency rule: **Adapters → Application → Domain**.
-`src/domain/` and `src/application/` have zero React, DOM, or `fetch` imports.
+## Monorepo Hexagonal Layout
+
+Dependency rule on both sides: **Adapters → Application → Domain**.
 
 ```
-src/
-├── domain/                              # CORE — entities, workflow rules, port contracts
-│   ├── story.js                         # Story/Scene/Character types, approval guard (canGenerateColoringPages)
-│   └── ports.js                         # Owned ports + Doria's 5 ports
-├── application/                         # USE CASES — orchestrate domain + ports
-│   └── storyUseCases.js                 # Story workflow + character approval + single-scene coloring generation
-├── adapters/
-│   ├── inbound/                         # DRIVING ADAPTER (React UI boundary)
-│   │   └── AppServicesContext.jsx       # React Context + useAppServices()
-│   └── outbound/                        # DRIVEN ADAPTERS
-│       ├── mock/                        # Offline mocks for owned ports (stories, auth, fileStorage, voiceNarrator)
-│       ├── http/                        # REST fetch adapters for owned backend ports (stories, auth, fileStorage)
-│       ├── browser/                     # Real MediaRecorder adapter with graceful mock fallback
-│       └── fake/                        # Fake adapters ONLY for Doria-owned ports (sample data, draft shapes)
-├── config/
-│   └── container.js                     # COMPOSITION ROOT — wires env → adapters → use cases
-├── screens/                             # Step 1–4 screens (consume useAppServices())
-├── hooks/                               # useRecorder (AudioRecorderPort), useReadAloud (VoiceNarratorPort)
-├── components/                          # Pure UI components
-├── constants/                           # Steps, prompts, palettes, sample seed stories
-└── utils/formatTime.js
+litale/
+├── src/                                   # FRONTEND (React + Vite)
+│   ├── domain/                            # Entities, approval guard, port contracts
+│   ├── application/                       # Story use cases
+│   ├── adapters/
+│   │   ├── inbound/                       # AppServicesContext (React boundary)
+│   │   └── outbound/                      # mock/, http/, browser/ (MediaRecorder), fake/ (Doria UI stubs)
+│   └── config/container.js                # Frontend composition root
+│
+└── server/                                # BACKEND (Node.js ES modules)
+    ├── supabase/schema.sql                # Postgres tables + 3 private buckets + RLS (no character tables)
+    └── src/
+        ├── domain/
+        │   ├── entities.js                # UUID v4, LIFE_STAGES (middle_aged), 4-scene validator, ColoringPage
+        │   ├── storagePaths.js            # Exact private bucket paths + family ownership guard
+        │   └── ports.js                   # Owned ports + Doria pure data/bytes AI ports
+        ├── application/
+        │   └── storyService.js            # Core owns DB + storage + signed URLs; calls Doria pure adapters
+        ├── adapters/
+        │   ├── inbound/http/createApp.js  # Express API (auth, stories, recordings, private signed URLs)
+        │   └── outbound/
+        │       ├── memory/                # Zero-setup local dev & test adapters
+        │       ├── supabase/              # Postgres + Auth JWT + private Storage signed URLs
+        │       └── fake/                  # Fake Doria AI adapters (swap here when Doria merges)
+        └── config/container.js            # Backend composition root (STORAGE_MODE=memory|supabase)
 ```
 
-## Port Ownership Split
+## Agreed Contract with Doria
 
-### Owned by Main Repo (Mock + HTTP/Browser adapters)
-- `StoryRepositoryPort` — stories & recording metadata (`GET/POST /api/stories`, `PUT /api/stories/:id`)
-- `AuthPort` — accounts, sign-in, active `familyId` (`GET /api/auth/me`)
-- `FileStoragePort` — general file storage (`POST /api/files`, `GET /api/files/:key`) *(confirm final contract with Doria)*
-- `AudioRecorderPort` — browser `MediaRecorder` with automatic mock fallback
-- `VoiceNarratorPort` — narration playback hook (fake adapter for now; falls back to browser `speechSynthesis`)
+### 1. IDs (UUID v4 / Supabase `gen_random_uuid()`)
+- Main backend creates `familyId`, `storyId`, `sceneId`, `generationId`.
+- Doria's side creates `characterId`.
 
-### Owned by Doria (Separate Repo — Ports + Fake Adapters ONLY here)
-Do not implement real adapters, AI calls, prompts, or character DB tables in this repo until integrated:
-1. `SpeechToText` — story recording → `{ text, words: [{ word, start, end }] }` *(draft)*
-2. `SceneDivider` — transcript → `{ title, scenes: [4 scenes, positions 1–4] }` *(draft)*
-3. `FamilyCharacters` — character extraction + saved family characters (`infant | child | teen | adult | middle-aged | elderly`) + approval
-4. `IllustrationGenerator` — scene visual + character refs → 1024×1024 image per scene (regeneratable per scene)
-5. `ImageCleaner` — generated image → black-and-white coloring page
+### 2. Private Supabase Storage (DB keeps paths only; API issues short-lived signed URLs)
+| Bucket | Path Convention |
+|---|---|
+| `recordings` | `{familyId}/{storyId}.{ext}` |
+| `artworks` | `{familyId}/{sceneId}/{artworkId}.png` |
+| `illustrations` | `{familyId}/characters/{characterId}/{lifeStage}_{view}.png` |
+| `illustrations` | `{familyId}/scenes/{sceneId}/{generationId}.raw.jpg` |
+| `illustrations` | `{familyId}/scenes/{sceneId}/{generationId}.png` |
 
-**Workflow rule enforced in domain & use cases:** Final coloring pages can only be generated after **both** the story and its characters are approved (`canGenerateColoringPages(story)`).
+- `lifeStage`: `infant | child | teen | adult | middle_aged | elderly`
+- `view`: `face | full_body`
+- Regenerating a scene creates a new `generationId` — never overwrites an existing page.
 
-**Shared IDs to agree on with Doria:** `familyId`, `storyId`, `sceneId`, and `FileStoragePort`.
+### 3. Plugging In Doria's Adapters (`server/src/config/container.js`)
+Doria's ES modules plug into `server/src/config/container.js` behind these pure data/bytes ports (no DB/storage inside AI adapters):
+- `SpeechToText.transcribe(audio)` → `{ text, words: [{ word, start, end }] }`
+- `SceneDivider.divide(transcript)` → `{ title, scenes: [4 scenes] }` *(core strips `sentence_start`/`sentence_end` after validation)*
+- `IllustrationGenerator.generate(prompt, referenceImages)` → raw image bytes *(max 4 refs, `<512×512`)*
+- `ImageCleaner.clean(imageBytes)` → PNG bytes
+- `FamilyCharacters` → TBD by Doria (no character tables or endpoints created yet)
 
-## Connecting Your Main Backend
+**Workflow rule enforced in domain & backend service:** Coloring pages generate only after **both** story approval and character approval (`canGenerateColoringPages`).
 
-Copy `.env.example` to `.env`:
+## Switching Backend to Supabase
 
-```bash
-cp .env.example .env
-```
-
-- **Offline demo (default):** `VITE_API_MODE=mock`
-- **Live main backend:** `VITE_API_MODE=http` and `VITE_API_BASE_URL=http://localhost:3000`
-- **Microphone recording:** `VITE_RECORDER_MODE=auto` (uses real `MediaRecorder`, falls back to mock if unavailable/denied)
-
-| Owned Backend Endpoint | Request | Response |
-|---|---|---|
-| `GET /api/auth/me` *(optional)* | — | `{ id, familyId, name, voiceId }` |
-| `GET /api/stories?familyId=...` | — | `Story[]` (or `{ stories: Story[] }`) |
-| `POST /api/stories` | `multipart/form-data`: `audio` (optional), `familyId`, `durationSeconds`, `promptId`, `title`, `narratorName` | `201` `Story` |
-| `PUT /api/stories/:id` | JSON `Story` | `200` `Story` |
-| `POST /api/files` *(draft)* | `multipart/form-data`: `file`, `familyId`, `storyId?`, `sceneId?`, `kind` | `201` `{ key, url }` |
-| `GET /api/files/:key` *(draft)* | — | `{ url }` |
-
-To attach a Supabase/Firebase JWT to every request, pass `getAuthToken` into `createAppServices({ getAuthToken })` in `src/main.jsx`.
-
-## Design System & Accessibility
-
-Tokens live in `tailwind.config.js` under `colors.litale`. Built for ages 6–9 and 70+ with WCAG AA contrast, large touch targets, reduced-motion support, and `aria-live="polite"` feedback through Pagong.
+1. Run `server/supabase/schema.sql` in Supabase SQL Editor (creates tables, RLS, and 3 private buckets).
+2. Copy `server/.env.example` → `server/.env`, set:
+   ```env
+   STORAGE_MODE=supabase
+   SUPABASE_URL=https://<project>.supabase.co
+   SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
+   ```
+3. Restart `npm run dev:server`.

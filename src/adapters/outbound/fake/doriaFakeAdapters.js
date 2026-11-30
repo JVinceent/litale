@@ -172,17 +172,33 @@ export function createFakeIllustrationGenerator({ delayMs = 500 } = {}) {
 
 /** 5 · ImageCleaner fake adapter (raw image → black-and-white coloring page) */
 export function createFakeImageCleaner({ delayMs = 300 } = {}) {
+  let seedCounter = 100;
   return {
-    async cleanToColoringPage({ storyId = 'draft', sceneId, rawImageUrl }) {
+    async cleanToColoringPage({ familyId = 'local-family', storyId = 'draft', sceneId, rawImageUrl }) {
       await wait(delayMs);
+      seedCounter += 1;
+      const generationId =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `gen-${Date.now()}-${seedCounter}`;
+      const rawPath = `${familyId}/scenes/${sceneId}/${generationId}.raw.jpg`;
+      const pagePath = `${familyId}/scenes/${sceneId}/${generationId}.png`;
       return {
+        generationId,
         sceneId,
+        status: 'ready_for_review',
+        raw_path: rawPath,
+        page_path: pagePath,
         imageUrl: rawImageUrl
           ? rawImageUrl.replace('fake://illustrations/', 'fake://coloring-pages/')
-          : `fake://coloring-pages/${storyId}/${sceneId}.png`,
+          : `fake://coloring-pages/${storyId}/${sceneId}/${generationId}.png`,
         width: 1024,
         height: 1024,
-        qualityPassed: true,
+        model: 'fake-flux-klein-4b',
+        seed: seedCounter,
+        characters: [],
+        created_at: new Date().toISOString(),
+        error_message: null,
       };
     },
   };

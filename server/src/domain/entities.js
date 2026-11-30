@@ -1,0 +1,145 @@
+import crypto from 'node:crypto';
+
+export const STORY_STATUS = Object.freeze({
+  RECORDED: 'recorded',
+  REVIEWED: 'reviewed',
+  CHARACTERS_APPROVED: 'characters_approved',
+  ILLUSTRATED: 'illustrated',
+});
+
+export const LIFE_STAGES = Object.freeze([
+  'infant',
+  'child',
+  'teen',
+  'adult',
+  'middle_aged',
+  'elderly',
+]);
+
+export const CHARACTER_VIEWS = Object.freeze(['face', 'full_body']);
+
+export const COLORING_PAGE_STATUS = Object.freeze({
+  READY_FOR_REVIEW: 'ready_for_review',
+  ACCEPTED: 'accepted',
+  REJECTED: 'rejected',
+  FAILED: 'failed',
+});
+
+export const REQUIRED_SCENE_COUNT = 4;
+export const MAX_REFERENCE_IMAGES = 4;
+
+export function makeUuid() {
+  return crypto.randomUUID();
+}
+
+export function isStoryApproved(story) {
+  return Boolean(
+    story?.storyApproved ||
+      story?.status === STORY_STATUS.REVIEWED ||
+      story?.status === STORY_STATUS.CHARACTERS_APPROVED ||
+      story?.status === STORY_STATUS.ILLUSTRATED,
+  );
+}
+
+export function areCharactersApproved(story) {
+  return Boolean(
+    story?.charactersApproved ||
+      story?.status === STORY_STATUS.CHARACTERS_APPROVED ||
+      story?.status === STORY_STATUS.ILLUSTRATED,
+  );
+}
+
+/**
+ * Workflow rule: final coloring pages can only be generated after
+ * BOTH the story and its characters are approved.
+ */
+export function canGenerateColoringPages(story) {
+  return isStoryApproved(story) && areCharactersApproved(story);
+}
+
+/**
+ * Validates SceneDivider output and strips `sentence_start` / `sentence_end`
+ * (used for validation only, never stored in DB).
+ */
+export function validateAndPrepareScenes(divided) {
+  if (!divided || !Array.isArray(divided.scenes) || divided.scenes.length !== REQUIRED_SCENE_COUNT) {
+    throw new Error(`SceneDivider must return exactly ${REQUIRED_SCENE_COUNT} scenes.`);
+  }
+
+  const scenes = divided.scenes.map((raw, index) => {
+    const expectedPos = index + 1;
+    const position = raw.position ?? expectedPos;
+    if (position !== expectedPos) {
+      throw new Error(`Expected scene position ${expectedPos}, received ${position}.`);
+    }
+    if (
+      raw.sentence_start != null &&
+      raw.sentence_end != null &&
+      raw.sentence_start > raw.sentence_end
+    ) {
+      throw new Error(`Invalid sentence range on scene ${position}.`);
+    }
+    const text = (raw.text ?? '').trim();
+    if (!text) {
+      throw new Error(`Scene ${position} is missing readable text.`);
+    }
+
+    return {
+      id: raw.id ?? makeUuid(),
+      position,
+      title: raw.title ?? `Scene ${position}`,
+      text,
+      visual: (raw.visual ?? text).trim(),
+      audio_start: raw.audio_start ?? null,
+      audio_end: raw.audio_end ?? null,
+    };
+  });
+
+  return {
+    title: (divided.title ?? '').trim() || 'Untitled Tale',
+    scenes,
+  };
+}
+
+export function buildColoringPageRecord({
+  generationId = makeUuid(),
+  sceneId,
+  status,
+  rawPath = null,
+  pagePath = null,
+  width = 1024,
+  height = 1024,
+  model = 'unknown',
+  seed = 0,
+  characters = [],
+  createdAt = new Date().toISOString(),
+  errorMessage = null,
+}) {
+  const isFailed = status === COLORING_PAGE_STATUS.FAILED;
+  return {
+    generationId,
+    sceneId,
+    status,
+    raw_path: isFailed ? null : rawPath,
+    page_path: isFailed ? null : pagePath,
+    width,
+    height,
+    model,
+    seed,
+    characters: characters.map((c) => ({
+      characterId: c.characterId,
+      life_stage: c.life_stage ?? c.lifeStage,
+    })),
+    created_at: createdAt,
+    error_message: isFailed ? (errorMessage || 'Generation failed') : null,
+  };
+}
+
+export function mimeTypeToAudioExt(mimeType = '') {
+  const lower = mimeType.toLowerCase();
+  if (lower.includes('mp4') || lower.includes('m4a')) return 'm4a';
+  if (lower.includes('mpeg') || lower.includes('mp3')) return 'mp3';
+  if (lower.includes('wav')) return 'wav';
+  if (lower.includes('ogg')) return 'ogg';
+  return 'webm';
+}
