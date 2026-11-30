@@ -34,7 +34,7 @@ const hasWork = (art) =>
  *  - onDone({ scenes, illustrations }) => Promise
  *      Saves the artwork and moves on to Read.
  */
-export default function IllustrateScreen({ story, onDone }) {
+export default function IllustrateScreen({ story, voiceId = null, onDone }) {
   const scenes = story?.scenes ?? MANGO_TREE_STORY.scenes;
 
   const [mode, setMode] = useState(DEFAULT_ILLUSTRATE_MODE);
@@ -82,7 +82,16 @@ export default function IllustrateScreen({ story, onDone }) {
   const renderStage = () => {
     switch (mode) {
       case 'listen':
-        return <ListenPanel key={scene.id} sceneNumber={sceneNumber} text={scene.text} />;
+        return (
+          <ListenPanel
+            key={scene.id}
+            storyId={story?.id ?? null}
+            sceneId={scene.id}
+            voiceId={voiceId}
+            sceneNumber={sceneNumber}
+            text={scene.text}
+          />
+        );
       case 'type':
         return (
           <TypePanel

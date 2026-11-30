@@ -1,0 +1,189 @@
+import { MANGO_TREE_STORY } from '../../../constants/sampleStories.js';
+
+const wait = (ms) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
+const clone = (value) =>
+  typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value));
+
+/**
+ * ════════════════════════════════════════════════════════════════════════════
+ *  FAKE ADAPTERS FOR DORIA-OWNED PORTS (separate repo — do not implement here)
+ * ════════════════════════════════════════════════════════════════════════════
+ *  Returns sample data matching Doria's DRAFT data shapes until integration:
+ *   1. SpeechToText
+ *   2. SceneDivider
+ *   3. FamilyCharacters
+ *   4. IllustrationGenerator
+ *   5. ImageCleaner
+ */
+
+function buildFakeWordTimings(text) {
+  let cursor = 0;
+  return text
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => {
+      const start = Number(cursor.toFixed(2));
+      cursor += 0.42;
+      const end = Number(cursor.toFixed(2));
+      return { word, start, end };
+    });
+}
+
+const SAMPLE_SCENE_VISUALS = [
+  'Young Lola climbing a big mango tree in the morning sun, waving happily.',
+  'Lola peeking through green mango leaves and spotting bright yellow mangoes.',
+  'Lola and her little brother Ambo sitting in the shade sharing juicy mangoes.',
+  'Lola and Ambo laughing under the mango tree as Inay calls them for breakfast.',
+];
+
+/** 1 · SpeechToText fake adapter (DRAFT shape: { text, words: [{ word, start, end }] }) */
+export function createFakeSpeechToText({ delayMs = 600 } = {}) {
+  return {
+    async transcribe() {
+      await wait(delayMs);
+      const text = MANGO_TREE_STORY.transcript.join('\n\n');
+      return {
+        text,
+        words: buildFakeWordTimings(text),
+      };
+    },
+  };
+}
+
+/** 2 · SceneDivider fake adapter (DRAFT shape: { title, scenes: [4 scenes, positions 1–4] }) */
+export function createFakeSceneDivider({ delayMs = 600 } = {}) {
+  return {
+    async divideIntoScenes({ transcript } = {}) {
+      await wait(delayMs);
+      const hasTimestamps = Boolean(transcript?.words?.length);
+      const scenes = MANGO_TREE_STORY.scenes.map((scene, index) => {
+        const position = index + 1;
+        const base = {
+          id: scene.id,
+          title: scene.title,
+          position,
+          sentence_start: index,
+          sentence_end: index,
+          text: scene.text,
+          visual: SAMPLE_SCENE_VISUALS[index] ?? scene.text,
+        };
+        if (hasTimestamps) {
+          base.audio_start = index * 12;
+          base.audio_end = (index + 1) * 12;
+        }
+        return base;
+      });
+
+      return {
+        title: MANGO_TREE_STORY.title,
+        scenes,
+      };
+    },
+  };
+}
+
+/** 3 · FamilyCharacters fake adapter (in-memory sample characters & approvals) */
+export function createFakeFamilyCharacters({ delayMs = 300 } = {}) {
+  const characters = new Map([
+    [
+      'char-lola',
+      {
+        id: 'char-lola',
+        familyId: 'local-family',
+        name: 'Lola',
+        lifeStage: 'elderly',
+        referenceImages: [],
+      },
+    ],
+    [
+      'char-ambo',
+      {
+        id: 'char-ambo',
+        familyId: 'local-family',
+        name: 'Ambo',
+        lifeStage: 'child',
+        referenceImages: [],
+      },
+    ],
+    [
+      'char-inay',
+      {
+        id: 'char-inay',
+        familyId: 'local-family',
+        name: 'Inay',
+        lifeStage: 'adult',
+        referenceImages: [],
+      },
+    ],
+  ]);
+
+  return {
+    async extractFromStory() {
+      await wait(delayMs);
+      return [
+        { name: 'Lola', scenePositions: [1, 2, 3, 4], matchedCharacterId: 'char-lola' },
+        { name: 'Ambo', scenePositions: [3, 4], matchedCharacterId: 'char-ambo' },
+      ];
+    },
+
+    async listFamilyCharacters({ familyId } = {}) {
+      await wait(delayMs);
+      return clone([...characters.values()].filter((c) => !familyId || c.familyId === familyId));
+    },
+
+    async saveCharacter({ familyId = 'local-family', character }) {
+      await wait(delayMs);
+      const id = character.id ?? `char-${Date.now()}`;
+      const saved = {
+        id,
+        familyId,
+        name: character.name || 'Family Member',
+        lifeStage: character.lifeStage || 'adult',
+        referenceImages: character.referenceImages ?? [],
+      };
+      characters.set(id, saved);
+      return clone(saved);
+    },
+
+    async approveStoryCharacters({ characterIds = [] }) {
+      await wait(delayMs);
+      return { approved: true, characterIds: [...characterIds] };
+    },
+  };
+}
+
+/** 4 · IllustrationGenerator fake adapter (1024×1024 per scene, regeneratable per scene) */
+export function createFakeIllustrationGenerator({ delayMs = 500 } = {}) {
+  let version = 0;
+  return {
+    async generateSceneIllustration({ storyId = 'draft', sceneId }) {
+      await wait(delayMs);
+      version += 1;
+      return {
+        sceneId,
+        rawImageUrl: `fake://illustrations/${storyId}/${sceneId}-v${version}.png`,
+        width: 1024,
+        height: 1024,
+      };
+    },
+  };
+}
+
+/** 5 · ImageCleaner fake adapter (raw image → black-and-white coloring page) */
+export function createFakeImageCleaner({ delayMs = 300 } = {}) {
+  return {
+    async cleanToColoringPage({ storyId = 'draft', sceneId, rawImageUrl }) {
+      await wait(delayMs);
+      return {
+        sceneId,
+        imageUrl: rawImageUrl
+          ? rawImageUrl.replace('fake://illustrations/', 'fake://coloring-pages/')
+          : `fake://coloring-pages/${storyId}/${sceneId}.png`,
+        width: 1024,
+        height: 1024,
+        qualityPassed: true,
+      };
+    },
+  };
+}

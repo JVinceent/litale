@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { synthesizeLolaVoice } from '../services/mockApiService';
+import { useAppServices } from '../adapters/inbound/AppServicesContext';
 
 const RATE = 0.85; // warm, unhurried pace for early readers
 const SCENE_PAUSE_MS = 700; // little breath between pages
@@ -31,7 +31,8 @@ function pickWarmVoice() {
  *
  * Remount (key) the component using this hook when the story changes.
  */
-export function useReadAloud(scenes, { storyId } = {}) {
+export function useReadAloud(scenes, { storyId, voiceId = null } = {}) {
+  const { storyUseCases } = useAppServices();
   const sceneWords = useMemo(() => scenes.map((scene) => splitWords(scene.text)), [scenes]);
   const totalWords = sceneWords.reduce((sum, words) => sum + words.length, 0);
 
@@ -102,7 +103,11 @@ export function useReadAloud(scenes, { storyId } = {}) {
     // 1 · Backend narration with exact word timings
     let narration = narrationCache.current.get(scene.text);
     if (!narration) {
-      narration = await synthesizeLolaVoice({ storyId, sceneId: scene.id, text: scene.text });
+      try {
+        narration = await storyUseCases.narrateScene({ storyId, sceneId: scene.id, text: scene.text, voiceId });
+      } catch {
+        narration = { audioUrl: null, wordTimings: null };
+      }
       narrationCache.current.set(scene.text, narration);
     }
     if (!isCurrent()) return;

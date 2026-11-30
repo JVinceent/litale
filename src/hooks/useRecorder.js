@@ -1,18 +1,38 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAppServices } from '../adapters/inbound/AppServicesContext';
 
 /**
- * Mock recorder: tracks recording state and an elapsed-seconds timer.
- *
- * Phase 1 does not touch the microphone. To record real audio, start a
- * MediaRecorder in `start`, pause/resume it in `pause`/`resume`, and resolve
- * the collected Blob in `finish`. The returned API can stay exactly the same.
+ * Recording hook backed by AudioRecorderPort (real MediaRecorder with mock fallback).
  *
  * status: 'idle' | 'recording' | 'paused'
  */
 export function useRecorder() {
+  const { createRecorder } = useAppServices();
   const [status, setStatus] = useState('idle');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [recorderMode, setRecorderMode] = useState(null);
+  const [fallbackReason, setFallbackReason] = useState(null);
+
+  const statusRef = useRef('idle');
+  const elapsedRef = useRef(0);
+  const adapterRef = useRef(null);
   const intervalRef = useRef(null);
+
+  const getAdapter = useCallback(() => {
+    if (!adapterRef.current) adapterRef.current = createRecorder();
+    return adapterRef.current;
+  }, [createRecorder]);
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+
+  useEffect(() => {
+    elapsedRef.current = elapsedSeconds;
+  }, [elapsedSeconds]);
+
+  // Release mic stream if screen unmounts mid-recording.
+  useEffect(() => () => adapterRef.current?.reset(), []);
 
   // Tick once per second while recording.
   useEffect(() => {
@@ -24,35 +44,61 @@ export function useRecorder() {
   }, [status]);
 
   /** Begin a brand-new recording, discarding any previous one. */
-  const start = useCallback(() => {
+  const start = useCallback(async () => {
     setElapsedSeconds(0);
+    const result = await getAdapter().start();
+    setRecorderMode(result.mode);
+    setFallbackReason(result.fallbackReason ?? null);
+    setStatus('recording');
+    return result;
+  }, [getAdapter]);
+
+  const pause = useCallback(() => {
+    adapterRef.current?.pause();
+    setStatus('paused');
+  }, []);
+
+  const resume = useCallback(() => {
+    adapterRef.current?.resume();
     setStatus('recording');
   }, []);
 
-  const pause = useCallback(() => setStatus('paused'), []);
-  const resume = useCallback(() => setStatus('recording'), []);
-
-  /** Mic button behaviour: start → pause → resume → pause … */
-  const toggle = useCallback(() => {
-    setStatus((current) => (current === 'recording' ? 'paused' : 'recording'));
-  }, []);
+  /** Mic button behaviour: idle → start; recording → pause; paused → resume */
+  const toggle = useCallback(async () => {
+    if (statusRef.current === 'idle') {
+      await start();
+      return;
+    }
+    if (statusRef.current === 'recording') {
+      pause();
+    } else {
+      resume();
+    }
+  }, [start, pause, resume]);
 
   /**
-   * Stop recording and hand back what was captured.
-   * Returns { durationSeconds, audioBlob } — audioBlob is null in the mock.
+   * Stop recording and resolve captured audio.
+   * Returns Promise<{ durationSeconds, audioBlob }>.
    */
-  const finish = useCallback(() => {
+  const finish = useCallback(async () => {
+    const durationSeconds = elapsedRef.current;
     setStatus('idle');
-    return { durationSeconds: elapsedSeconds, audioBlob: null };
-  }, [elapsedSeconds]);
+    const audioBlob = adapterRef.current ? await adapterRef.current.stop() : null;
+    return { durationSeconds, audioBlob };
+  }, []);
 
   const reset = useCallback(() => {
+    adapterRef.current?.reset();
     setStatus('idle');
     setElapsedSeconds(0);
+    setRecorderMode(null);
+    setFallbackReason(null);
   }, []);
 
   return {
     status,
+    recorderMode,
+    fallbackReason,
     isRecording: status === 'recording',
     hasRecording: elapsedSeconds > 0,
     elapsedSeconds,

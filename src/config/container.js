@@ -1,0 +1,75 @@
+import { createStoryUseCases } from '../application/storyUseCases.js';
+import { createMockStoryRepository } from '../adapters/outbound/mock/mockStoryRepository.js';
+import { createMockAuthAdapter } from '../adapters/outbound/mock/mockAuthAdapter.js';
+import { createMockFileStorage } from '../adapters/outbound/mock/mockFileStorage.js';
+import { createMockVoiceNarrator } from '../adapters/outbound/mock/mockVoiceNarrator.js';
+import { createHttpClient } from '../adapters/outbound/http/httpClient.js';
+import { createHttpStoryRepository } from '../adapters/outbound/http/httpStoryRepository.js';
+import { createHttpAuthAdapter } from '../adapters/outbound/http/httpAuthAdapter.js';
+import { createHttpFileStorage } from '../adapters/outbound/http/httpFileStorage.js';
+import { createMediaRecorderAdapter } from '../adapters/outbound/browser/mediaRecorderAdapter.js';
+import {
+  createFakeFamilyCharacters,
+  createFakeIllustrationGenerator,
+  createFakeImageCleaner,
+  createFakeSceneDivider,
+  createFakeSpeechToText,
+} from '../adapters/outbound/fake/doriaFakeAdapters.js';
+
+function readEnv(env) {
+  return {
+    apiMode: env.VITE_API_MODE ?? 'mock',
+    apiBaseUrl: env.VITE_API_BASE_URL ?? '',
+    recorderMode: env.VITE_RECORDER_MODE ?? 'auto',
+  };
+}
+
+/**
+ * Composition root: wires outbound adapters into application use cases.
+ *
+ * - Owned backend ports (`storyRepository`, `auth`, `fileStorage`) switch mock ↔ http via `VITE_API_MODE`.
+ * - Doria-owned ports (`speechToText`, `sceneDivider`, `familyCharacters`,
+ *   `illustrationGenerator`, `imageCleaner`) stay on fake adapters until integration.
+ * - Optional `overrides` lets tests or future integrations swap any individual port cleanly.
+ */
+export function createAppServices({
+  env = import.meta.env ?? {},
+  getAuthToken = null,
+  fetchImpl,
+  overrides = {},
+} = {}) {
+  const config = readEnv(env);
+  const useHttp = config.apiMode === 'http';
+
+  const backendHttp = createHttpClient({
+    baseUrl: config.apiBaseUrl,
+    getAuthToken,
+    fetchImpl,
+  });
+
+  const ports = {
+    // Owned by main repo
+    storyRepository: useHttp ? createHttpStoryRepository(backendHttp) : createMockStoryRepository(),
+    auth: useHttp ? createHttpAuthAdapter(backendHttp) : createMockAuthAdapter(),
+    fileStorage: useHttp ? createHttpFileStorage(backendHttp) : createMockFileStorage(),
+    voiceNarrator: createMockVoiceNarrator(),
+
+    // Owned by Doria (fake adapters only until integration)
+    speechToText: createFakeSpeechToText(),
+    sceneDivider: createFakeSceneDivider(),
+    familyCharacters: createFakeFamilyCharacters(),
+    illustrationGenerator: createFakeIllustrationGenerator(),
+    imageCleaner: createFakeImageCleaner(),
+
+    ...overrides,
+  };
+
+  const storyUseCases = createStoryUseCases(ports);
+  const createRecorder = () => createMediaRecorderAdapter({ mode: config.recorderMode });
+
+  return {
+    config,
+    storyUseCases,
+    createRecorder,
+  };
+}
