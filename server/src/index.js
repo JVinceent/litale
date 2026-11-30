@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createBackendContainer } from './config/container.js';
 import { createApp } from './adapters/inbound/http/createApp.js';
 
-if (existsSync('.env') && typeof process.loadEnvFile === 'function') {
-  process.loadEnvFile('.env');
+const envPath = fileURLToPath(new URL('../.env', import.meta.url));
+if (existsSync(envPath) && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile(envPath);
 }
 
 const { config, storyService, familyService, authVerifier } = createBackendContainer({ env: process.env });
