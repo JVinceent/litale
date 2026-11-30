@@ -2,11 +2,12 @@ import Eyebrow from '../components/ui/Eyebrow';
 import StorybookCard from '../components/read/StorybookCard';
 import AudioControlBar from '../components/read/AudioControlBar';
 import FamilyStoryTree from '../components/read/FamilyStoryTree';
+import { isReadableStory } from '../domain/story';
 import { useReadAloud } from '../hooks/useReadAloud';
 
 /** The open book + read-aloud bar. Keyed by story id so playback resets per book. */
-function StoryReader({ story }) {
-  const reader = useReadAloud(story.scenes, { storyId: story.id });
+function StoryReader({ story, voiceId }) {
+  const reader = useReadAloud(story.scenes, { storyId: story.id, voiceId });
   const { sceneIndex } = reader;
   const scene = story.scenes[sceneIndex];
 
@@ -43,8 +44,8 @@ function StoryReader({ story }) {
  *  - onSelectStory(story): open a different book from the tree
  *  - onAddTale(): start a brand-new tale at Record
  */
-export default function ReadScreen({ stories, isLoading = false, activeStoryId, onSelectStory, onAddTale }) {
-  const readable = stories.filter((story) => story.scenes?.length);
+export default function ReadScreen({ stories, isLoading = false, activeStoryId, voiceId = null, onSelectStory, onAddTale }) {
+  const readable = stories.filter(isReadableStory);
   const story = readable.find((s) => s.id === activeStoryId) ?? readable[0] ?? null;
 
   return (
@@ -56,7 +57,7 @@ export default function ReadScreen({ stories, isLoading = false, activeStoryId, 
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,68fr)_minmax(0,32fr)] lg:gap-8">
         {story ? (
-          <StoryReader key={story.id} story={story} />
+          <StoryReader key={story.id} story={story} voiceId={voiceId} />
         ) : (
           <p className="rounded-3xl border border-litale-border bg-white p-8 text-lg">
             {isLoading ? 'Opening your family library…' : 'No finished books yet. Record a tale to make the first one!'}

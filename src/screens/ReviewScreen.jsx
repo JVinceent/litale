@@ -6,7 +6,8 @@ import DraftStatusPill from '../components/review/DraftStatusPill';
 import TranscriptCard from '../components/review/TranscriptCard';
 import DraftCard from '../components/review/DraftCard';
 import Storyboard from '../components/review/Storyboard';
-import { generateGradeLevelStory, transcribeAudio } from '../services/mockApiService';
+import { validateScenes } from '../domain/story';
+import { useAppServices } from '../adapters/inbound/AppServicesContext';
 
 /**
  * STEP 2 · REVIEW & GENERATE
@@ -18,6 +19,8 @@ import { generateGradeLevelStory, transcribeAudio } from '../services/mockApiSer
  *      Called by "Approve & Generate". The parent saves it and moves to Illustrate.
  */
 export default function ReviewScreen({ story, userName, onApprove }) {
+  const { storyUseCases } = useAppServices();
+
   // A previously approved draft is shown straight away; otherwise ask the AI.
   const [draft, setDraft] = useState(() =>
     story?.scenes ? { transcript: story.transcript, scenes: story.scenes } : null,
@@ -31,14 +34,25 @@ export default function ReviewScreen({ story, userName, onApprove }) {
     if (draft) return undefined;
     let cancelled = false;
     (async () => {
-      const { transcript } = await transcribeAudio({ storyId: story?.id ?? null, audioUrl: story?.audioUrl ?? null });
-      const { scenes } = await generateGradeLevelStory({
-        storyId: story?.id ?? null,
-        transcript,
-        narratorName: userName,
-        sceneCount: 4,
-      });
-      if (!cancelled) setDraft({ transcript, scenes });
+      try {
+        const result = await storyUseCases.generateDraft({
+          familyId: story?.familyId ?? null,
+          storyId: story?.id ?? null,
+          audioUrl: story?.audioUrl ?? null,
+          narratorName: userName,
+        });
+        if (!cancelled) {
+          setDraft({
+            transcript: result.transcript,
+            transcriptData: result.transcriptData,
+            scenes: result.scenes,
+          });
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err?.message || 'Could not generate your story draft right now. Please try again.');
+        }
+      }
     })();
     return () => {
       cancelled = true;
@@ -56,16 +70,23 @@ export default function ReviewScreen({ story, userName, onApprove }) {
   };
 
   const handleApprove = async () => {
-    const scenes = draft.scenes.map((scene) => ({ ...scene, text: scene.text.trim() }));
-    if (scenes.some((scene) => !scene.text)) {
+    const check = validateScenes(draft.scenes);
+    if (!check.valid) {
       setIsEditing(true);
-      setError('Every scene needs a few words before we draw the pictures.');
+      setError(check.error);
       return;
     }
     setIsEditing(false);
     setIsSaving(true);
+    setError('');
     try {
-      await onApprove({ transcript: draft.transcript, scenes });
+      await onApprove({
+        transcript: draft.transcript,
+        transcriptData: draft.transcriptData ?? null,
+        scenes: check.scenes,
+      });
+    } catch (err) {
+      setError(err?.message || 'Could not save your draft right now. Please try again.');
     } finally {
       setIsSaving(false);
     }

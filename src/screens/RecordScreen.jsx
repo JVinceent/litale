@@ -26,24 +26,23 @@ export default function RecordScreen({ userName, onSaveRecording }) {
   const [confirmingRestart, setConfirmingRestart] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const handleMicToggle = () => {
+  const handleMicToggle = async () => {
     setConfirmingRestart(false);
-    setMascotMessage(
-      recorder.isRecording ? MASCOT_MESSAGES.paused(userName) : MASCOT_MESSAGES.recording(userName),
-    );
-    recorder.toggle();
+    const wasRecording = recorder.isRecording;
+    await recorder.toggle();
+    setMascotMessage(wasRecording ? MASCOT_MESSAGES.paused(userName) : MASCOT_MESSAGES.recording(userName));
   };
 
   // Starting over throws away the current recording, so ask once — gently,
   // through Pagong rather than a pop-up — before discarding anything.
-  const handleStartNewTale = () => {
+  const handleStartNewTale = async () => {
     if (recorder.hasRecording && !confirmingRestart) {
       setConfirmingRestart(true);
       setMascotMessage(MASCOT_MESSAGES.confirmRestart(userName));
       return;
     }
     setConfirmingRestart(false);
-    recorder.start();
+    await recorder.start();
     setMascotMessage(MASCOT_MESSAGES.recording(userName));
   };
 
@@ -58,11 +57,13 @@ export default function RecordScreen({ userName, onSaveRecording }) {
       setMascotMessage(MASCOT_MESSAGES.nothingToSave(userName));
       return;
     }
-    const { durationSeconds, audioBlob } = recorder.finish();
     setIsSaving(true);
     setMascotMessage(MASCOT_MESSAGES.saving(userName));
     try {
+      const { durationSeconds, audioBlob } = await recorder.finish();
       await onSaveRecording({ durationSeconds, audioBlob, promptId: selectedPromptId });
+    } catch {
+      setMascotMessage(`Hmm, I couldn't save that right now, ${userName}. Please try again.`);
     } finally {
       setIsSaving(false);
     }

@@ -6,20 +6,23 @@ import IllustrateScreen from './screens/IllustrateScreen';
 import ReadScreen from './screens/ReadScreen';
 import { DEFAULT_STEP } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
-import { listStoryTree, saveStoryToTree, uploadRecording } from './services/mockApiService';
+import { isReadableStory, upsertStoryInList } from './domain/story';
+import { useAppServices } from './adapters/inbound/AppServicesContext';
 
-// TODO(backend): replace with the signed-in storyteller from Supabase Auth / profile.
-const CURRENT_USER = { name: 'Lola' };
+const DEFAULT_STORYTELLER = { id: 'local-lola', familyId: 'local-family', name: 'Lola', voiceId: null };
 
 /**
- * App-level state lives here and only here:
+ * App-level UI orchestration:
  *  - currentStep:    which of the 4 steps is shown
- *  - stories:        the Family Story Tree (loaded from the API service)
+ *  - stories:        the Family Story Tree (loaded via storyUseCases)
  *  - activeStoryId:  the tale moving through Review → Illustrate → Read
  *
- * Every backend call goes through services/mockApiService.js.
+ * All backend & AI operations go through `useAppServices().storyUseCases`.
  */
 export default function App() {
+  const { storyUseCases } = useAppServices();
+
+  const [currentUser, setCurrentUser] = useState(DEFAULT_STORYTELLER);
   const [currentStep, setCurrentStep] = useState(DEFAULT_STEP);
   const [stories, setStories] = useState([]);
   const [storiesLoaded, setStoriesLoaded] = useState(false);
@@ -30,11 +33,28 @@ export default function App() {
   const activeStory = stories.find((s) => s.id === activeStoryId) ?? null;
 
   useEffect(() => {
-    listStoryTree().then((tree) => {
-      setStories(tree);
-      setStoriesLoaded(true);
-    });
-  }, []);
+    let active = true;
+    storyUseCases
+      .getCurrentStoryteller()
+      .then((user) => {
+        if (active && user?.name) setCurrentUser(user);
+      })
+      .catch(() => {});
+
+    storyUseCases
+      .loadStoryTree()
+      .then((tree) => {
+        if (active) setStories(tree);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setStoriesLoaded(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [storyUseCases]);
 
   const goToStep = useCallback((stepId) => {
     setCurrentStep(stepId);
@@ -56,69 +76,69 @@ export default function App() {
   }, [scrollToTree, currentStep]);
 
   const upsertStory = useCallback((saved) => {
-    setStories((prev) =>
-      prev.some((s) => s.id === saved.id) ? prev.map((s) => (s.id === saved.id ? saved : s)) : [saved, ...prev],
-    );
+    setStories((prev) => upsertStoryInList(prev, saved));
     setActiveStoryId(saved.id);
   }, []);
-
-  // The story later steps write into. If the user jumped ahead from the nav
-  // (nothing recorded yet), start an empty story to hold their work.
-  const ensureActiveStory = useCallback(
-    async () =>
-      activeStory ??
-      uploadRecording({
-        durationSeconds: 0,
-        title: `${CURRENT_USER.name}'s Tale #${stories.length + 1}`,
-        narratorName: CURRENT_USER.name,
-      }),
-    [activeStory, stories.length],
-  );
 
   // Step 1 → 2
   const handleSaveRecording = useCallback(
     async ({ durationSeconds, audioBlob, promptId }) => {
       const prompt = getPrompt(promptId);
-      const story = await uploadRecording({
+      const story = await storyUseCases.recordStory({
+        familyId: currentUser.familyId,
         audioBlob,
         durationSeconds,
         promptId,
-        narratorName: CURRENT_USER.name,
-        title: prompt ? `${CURRENT_USER.name}'s Tale: ${prompt.label}` : `${CURRENT_USER.name}'s Tale #${stories.length + 1}`,
+        promptLabel: prompt?.label ?? null,
+        narratorName: currentUser.name,
+        existingCount: stories.length,
       });
       upsertStory(story);
       goToStep('review');
     },
-    [goToStep, upsertStory, stories.length],
+    [storyUseCases, currentUser.familyId, currentUser.name, stories.length, upsertStory, goToStep],
   );
 
   // Step 2 → 3
   const handleApproveDraft = useCallback(
-    async ({ transcript, scenes }) => {
-      const base = await ensureActiveStory();
-      upsertStory(await saveStoryToTree({ ...base, transcript, scenes, status: 'reviewed' }));
+    async ({ transcript, transcriptData, scenes }) => {
+      const saved = await storyUseCases.approveDraft({
+        story: activeStory,
+        familyId: currentUser.familyId,
+        transcript,
+        transcriptData,
+        scenes,
+        narratorName: currentUser.name,
+        existingCount: stories.length,
+      });
+      upsertStory(saved);
       goToStep('illustrate');
     },
-    [ensureActiveStory, upsertStory, goToStep],
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, goToStep],
   );
 
   // Step 3 → 4
   const handleSaveIllustrations = useCallback(
     async ({ scenes, illustrations }) => {
-      const base = await ensureActiveStory();
-      upsertStory(
-        await saveStoryToTree({ ...base, scenes: base.scenes ?? scenes, illustrations, status: 'illustrated' }),
-      );
+      const saved = await storyUseCases.saveIllustrations({
+        story: activeStory,
+        familyId: currentUser.familyId,
+        scenes,
+        illustrations,
+        narratorName: currentUser.name,
+        existingCount: stories.length,
+      });
+      upsertStory(saved);
       goToStep('read');
     },
-    [ensureActiveStory, upsertStory, goToStep],
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, goToStep],
   );
 
   // Family Story Tree: open a finished book, or finish an unreviewed one.
   const handleSelectStory = useCallback(
     (story) => {
       setActiveStoryId(story.id);
-      if (!story.scenes?.length) goToStep('review');
+      if (!isReadableStory(story)) goToStep('review');
     },
     [goToStep],
   );
@@ -135,25 +155,33 @@ export default function App() {
           <ReviewScreen
             key={activeStoryId ?? 'new'}
             story={activeStory}
-            userName={CURRENT_USER.name}
+            userName={currentUser.name}
             onApprove={handleApproveDraft}
           />
         );
       case 'illustrate':
-        return <IllustrateScreen key={activeStoryId ?? 'new'} story={activeStory} onDone={handleSaveIllustrations} />;
+        return (
+          <IllustrateScreen
+            key={activeStoryId ?? 'new'}
+            story={activeStory}
+            voiceId={currentUser.voiceId}
+            onDone={handleSaveIllustrations}
+          />
+        );
       case 'read':
         return (
           <ReadScreen
             stories={stories}
             isLoading={!storiesLoaded}
             activeStoryId={activeStoryId}
+            voiceId={currentUser.voiceId}
             onSelectStory={handleSelectStory}
             onAddTale={handleAddTale}
           />
         );
       case 'record':
       default:
-        return <RecordScreen userName={CURRENT_USER.name} onSaveRecording={handleSaveRecording} />;
+        return <RecordScreen userName={currentUser.name} onSaveRecording={handleSaveRecording} />;
     }
   };
 
