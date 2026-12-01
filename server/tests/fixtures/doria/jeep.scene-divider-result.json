@@ -1,0 +1,46 @@
+{
+  "note": "Saved GPT-OSS-120B answer (prompt v6) for the jeep transcript, and the values it produced.",
+  "content": "{\"title\":\"Grandparent Story\",\"characters\":[{\"id\":\"char_001\",\"role\":\"grandparent\",\"name\":null,\"clothing\":null},{\"id\":\"char_002\",\"role\":\"grandfather\",\"name\":\"Isko\",\"clothing\":null}],\"scenes\":[{\"position\":1,\"sentence_start\":1,\"sentence_end\":7,\"text\":\"Yung lolo mo si Isko, jeepney driver siya noon sa Calamba, Laguna. Ako naman nag-aaral ng nursing sa Maynila. Every Friday umuuwi ako tapos masumasakay ako sa jeep niya. Pumasahin noon 50 centimos lang apo. Ay teka, hindi pala Friday, Thursday yun. kasi nga half day kami tuwing biyernes. Basta ganon.\",\"visual\":\"Lolo Isko stands beside his colorful jeepney in Calamba, Laguna.\",\"characters\":[{\"character_id\":\"char_002\",\"life_stage\":\"middle_aged\",\"action\":\"stands beside his jeepney\"}],\"setting\":\"Calamba, Laguna, beside a jeepney\",\"time\":null,\"objects\":[\"colorful jeepney\"]},{\"position\":2,\"sentence_start\":8,\"sentence_end\":14,\"text\":\"One day, umulan ng malakas. Nabasa yung mga libro ko. Hinubad ni Isko yung jacket niya. Tapos sabi niya, Miss, ito muna. Baka magkasakit ka. Hinilig talaga ako. Pero nagpa-hard to get ako.\",\"visual\":\"Lolo Isko hands his jacket to the elderly storyteller as rain pours down.\",\"characters\":[{\"character_id\":\"char_002\",\"life_stage\":\"middle_aged\",\"action\":\"gives a jacket to char_001\"},{\"character_id\":\"char_001\",\"life_stage\":\"elderly\",\"action\":\"receives a jacket from char_002\"}],\"setting\":\"outside during rain\",\"time\":null,\"objects\":[\"jacket\",\"wet books\"]},{\"position\":3,\"sentence_start\":15,\"sentence_end\":20,\"text\":\"nag-textan kami. Wala pang cellphone noon. Sulat-sulat lang. Mga apatnapu't dalawang sulat yun Nakatago pa sa bauli. Noong 1972.\",\"visual\":\"The elderly storyteller places handwritten letters into a wooden bauli (chest) while Lolo Isko watches.\",\"characters\":[{\"character_id\":\"char_001\",\"life_stage\":\"elderly\",\"action\":\"places letters into a bauli\"},{\"character_id\":\"char_002\",\"life_stage\":\"middle_aged\",\"action\":\"watches char_001\"}],\"setting\":\"inside a house near a wooden bauli\",\"time\":null,\"objects\":[\"handwritten letters\",\"wooden bauli\"]},{\"position\":4,\"sentence_start\":21,\"sentence_end\":22,\"text\":\"Nag-propose siya sa harap ng jeepney. May hawak na isang dosenang rosas. Sabi ko Oo Oo naman, ikaw pa.\",\"visual\":\"Lolo Isko offers a dozen red roses to the elderly storyteller in front of the jeepney.\",\"characters\":[{\"character_id\":\"char_002\",\"life_stage\":\"middle_aged\",\"action\":\"offers a dozen roses to char_001\"},{\"character_id\":\"char_001\",\"life_stage\":\"elderly\",\"action\":\"accepts the roses\"}],\"setting\":\"in front of the jeepney\",\"time\":null,\"objects\":[\"dozen red roses\",\"jeepney\"]}]}",
+  "sentences": [
+    "Yung lolo mo si Isko, jeepney driver siya noon sa Calamba, Laguna.",
+    "Ako naman nag-aaral ng nursing sa Maynila.",
+    "Every Friday umuuwi ako tapos masumasakay ako sa jeep niya.",
+    "Pumasahin noon 50 centimos lang apo.",
+    "Ay teka, hindi pala Friday, Thursday yun.",
+    "kasi nga half day kami tuwing biyernes.",
+    "Basta ganon.",
+    "One day, umulan ng malakas.",
+    "Nabasa yung mga libro ko.",
+    "Hinubad ni Isko yung jacket niya.",
+    "Tapos sabi niya, Miss, ito muna.",
+    "Baka magkasakit ka.",
+    "Hinilig talaga ako.",
+    "Pero nagpa-hard to get ako.",
+    "Siyempre,",
+    "nag-textan kami.",
+    "Wala pang cellphone noon.",
+    "Sulat-sulat lang.",
+    "Mga apatnapot dalawang sulat yun Nakatago pa sa bauli",
+    "Noong 1972",
+    "Nag-propose siya sa harap ng jeepney",
+    "May hawak na isang dosenang rosas Sabi ko Oo Oo naman, ikaw pa"
+  ],
+  "audio": [
+    {
+      "audio_start": 0,
+      "audio_end": 31.14
+    },
+    {
+      "audio_start": 32.02,
+      "audio_end": 48.5
+    },
+    {
+      "audio_start": 47.7,
+      "audio_end": 62.22
+    },
+    {
+      "audio_start": 63.04,
+      "audio_end": 71.38
+    }
+  ]
+}
