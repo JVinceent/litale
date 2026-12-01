@@ -8,6 +8,7 @@
  *   - audioRecorder
  *   - voiceNarrator (optional narration port; fake adapter for now)
  *   - coloringPages (scene pictures made by the backend)
+ *   - sceneAssistant ("Ask": the backend revises a scene's picture details on request)
  *
  * Owned by Doria (separate repo — ports + FAKE adapters ONLY here):
  *   - speechToText
@@ -25,6 +26,7 @@ export const PORT_METHODS = Object.freeze({
   audioRecorder: ['start', 'pause', 'resume', 'stop', 'reset'],
   voiceNarrator: ['synthesizeVoice'],
   coloringPages: ['generate', 'list', 'review'],
+  sceneAssistant: ['reviseScene'],
 
   // Doria-owned ports (fake adapters only until integration)
   speechToText: ['transcribe'],
@@ -104,6 +106,14 @@ export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[por
  *   generationId: string,
  *   status: 'accepted'|'rejected',
  * }) => Promise<import('./story').ColoringPage>} review
+ *
+ * @typedef {Object} SceneAssistantPort
+ * @property {(input: {
+ *   storyId: string,
+ *   scene: import('./story').Scene,
+ *   request: string,
+ * }) => Promise<import('./story').Scene>} reviseScene
+ *   A proposal only: same `id` and `text`, revised picture details. Nothing is saved.
  *
  * ── Doria-owned ports (ports + fake adapters only) ───────────────────────────
  *

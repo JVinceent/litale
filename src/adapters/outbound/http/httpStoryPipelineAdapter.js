@@ -44,6 +44,7 @@ export function createHttpStoryPipelineAdapters(httpClient) {
         return {
           title: story.title,
           scenes: story.scenes ?? [],
+          storyCharacters: story.storyCharacters ?? [],
         };
       },
     },

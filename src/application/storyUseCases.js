@@ -4,6 +4,7 @@ import {
   applyApprovedDraft,
   applyColoringPage,
   applyIllustrations,
+  areCharactersApproved,
   buildStoryTitle,
   canGenerateColoringPages,
   castToList,
@@ -26,6 +27,7 @@ import {
  *   fileStorage: import('../domain/ports').FileStoragePort,
  *   voiceNarrator: import('../domain/ports').VoiceNarratorPort,
  *   coloringPages: import('../domain/ports').ColoringPagesPort,
+ *   sceneAssistant: import('../domain/ports').SceneAssistantPort,
  *   speechToText: import('../domain/ports').SpeechToTextPort,
  *   sceneDivider: import('../domain/ports').SceneDividerPort,
  *   familyCharacters: import('../domain/ports').FamilyCharactersPort,
@@ -39,6 +41,7 @@ export function createStoryUseCases({
   fileStorage,
   voiceNarrator,
   coloringPages,
+  sceneAssistant,
   speechToText,
   sceneDivider,
   familyCharacters,
@@ -50,6 +53,7 @@ export function createStoryUseCases({
   assertPort('fileStorage', fileStorage);
   assertPort('voiceNarrator', voiceNarrator);
   assertPort('coloringPages', coloringPages);
+  assertPort('sceneAssistant', sceneAssistant);
   assertPort('speechToText', speechToText);
   assertPort('sceneDivider', sceneDivider);
   assertPort('familyCharacters', familyCharacters);
@@ -115,6 +119,7 @@ export function createStoryUseCases({
         transcriptData,
         transcript: transcriptToParagraphs(transcriptData),
         scenes: normalizeScenes(divided.scenes),
+        storyCharacters: divided.storyCharacters ?? [],
       };
     },
 
@@ -198,7 +203,39 @@ export function createStoryUseCases({
     },
 
     /**
-     * Pictures step: the backend draws one scene with the built-in faces the parent chose.
+     * "Ask" in the scene popup: a proposal for the scene's picture details, made from the
+     * parent's request. Nothing is saved until the parent uses it and approves the story.
+     */
+    async reviseScene({ story, scene, request }) {
+      if (!story?.id) {
+        throw new Error('Record the story first, then ask for changes.');
+      }
+      const wish = typeof request === 'string' ? request.trim() : '';
+      if (!wish) {
+        throw new Error('Say what should change in this scene.');
+      }
+      return sceneAssistant.reviseScene({ storyId: story.id, scene, request: wish });
+    },
+
+    /**
+     * "Generate" in the scene popup approves first: saves the current draft (with any edits)
+     * as the approved story, then approves the characters if needed. Returns the story.
+     */
+    async prepareForPictures({ story = null, familyId = null, draft, narratorName = 'Lola', existingCount = 0 }) {
+      const saved = await this.approveDraft({
+        story,
+        familyId,
+        transcript: draft.transcript,
+        transcriptData: draft.transcriptData ?? null,
+        scenes: draft.scenes,
+        narratorName,
+        existingCount,
+      });
+      return areCharactersApproved(saved) ? saved : this.approveCharacters({ story: saved, characterIds: [] });
+    },
+
+    /**
+     * Scene popup: the backend draws one scene with the built-in faces the parent chose.
      * `cast` is { [storyCharacterId]: { design, lifeStage } }. Each call makes a new version.
      */
     async makeScenePicture({ story, sceneId, cast = {} }) {

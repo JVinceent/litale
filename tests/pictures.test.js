@@ -14,6 +14,7 @@ import { createMockAuthAdapter } from '../src/adapters/outbound/mock/mockAuthAda
 import { createMockFileStorage } from '../src/adapters/outbound/mock/mockFileStorage.js';
 import { createMockVoiceNarrator } from '../src/adapters/outbound/mock/mockVoiceNarrator.js';
 import { createMockColoringPages } from '../src/adapters/outbound/mock/mockColoringPages.js';
+import { createMockSceneAssistant } from '../src/adapters/outbound/mock/mockSceneAssistant.js';
 import {
   createFakeFamilyCharacters,
   createFakeIllustrationGenerator,
@@ -63,6 +64,7 @@ function makeUseCases(coloringPages = createMockColoringPages({ delayMs: 0 })) {
     illustrationGenerator: createFakeIllustrationGenerator({ delayMs: 0 }),
     imageCleaner: createFakeImageCleaner({ delayMs: 0 }),
     coloringPages,
+    sceneAssistant: createMockSceneAssistant({ delayMs: 0 }),
   });
 }
 
