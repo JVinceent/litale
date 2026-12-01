@@ -20,6 +20,7 @@ import { createGroqSceneDivider } from '../adapters/outbound/doria/groqSceneDivi
 import { createCloudflareIllustrationGenerator } from '../adapters/outbound/doria/cloudflareIllustrationGenerator.js';
 import { createScenePromptBuilder } from '../adapters/outbound/doria/scenePromptBuilder.js';
 import { createSharpImageCleaner } from '../adapters/outbound/doria/sharpImageCleaner.js';
+import { createBuiltinCharacterFaces } from '../adapters/outbound/doria/builtinCharacterFaces.js';
 
 /**
  * Backend Composition Root.
@@ -82,6 +83,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     // No API, but it needs a real image: the fake generator returns placeholder bytes.
     imageCleaner: useCloudflare ? createSharpImageCleaner() : createFakeImageCleaner(),
     scenePromptBuilder: createScenePromptBuilder(), // no API, so no fake needed
+    builtinCharacterFaces: createBuiltinCharacterFaces(), // approved faces shipped in server/assets
 
     ...overrides,
   };
@@ -94,6 +96,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     illustrationGenerator: ports.illustrationGenerator,
     imageCleaner: ports.imageCleaner,
     scenePromptBuilder: ports.scenePromptBuilder,
+    builtinCharacterFaces: ports.builtinCharacterFaces,
     signedUrlTtlSeconds,
   });
 
