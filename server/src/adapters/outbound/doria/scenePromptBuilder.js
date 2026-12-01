@@ -45,6 +45,11 @@ export const PAGE_STYLE = 'Professional children\'s coloring book page, landscap
 // Trims a phrase and drops words that invite the model to color the page.
 const clean = (text) => String(text).trim().replace(/\b(colorful|colourful|vibrant|bright)\s+/gi, '').replace(/[.\s]+$/, '');
 
+/** ScenePromptBuilder port adapter. */
+export function createScenePromptBuilder() {
+  return { build: buildScenePrompt };
+}
+
 export function buildScenePrompt(scene, characters, cast) {
   const where = `Scene ${scene.position}`;
   const people = new Map(characters.map((p) => [p.id, p]));

@@ -18,6 +18,7 @@ import {
 import { createGroqSpeechToText } from '../adapters/outbound/doria/groqSpeechToText.js';
 import { createGroqSceneDivider } from '../adapters/outbound/doria/groqSceneDivider.js';
 import { createCloudflareIllustrationGenerator } from '../adapters/outbound/doria/cloudflareIllustrationGenerator.js';
+import { createScenePromptBuilder } from '../adapters/outbound/doria/scenePromptBuilder.js';
 
 /**
  * Backend Composition Root.
@@ -75,6 +76,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
       })
       : createFakeIllustrationGenerator(),
     imageCleaner: createFakeImageCleaner(), // real cleanup not ported yet
+    scenePromptBuilder: createScenePromptBuilder(), // no API, so no fake needed
 
     ...overrides,
   };
@@ -86,6 +88,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     sceneDivider: ports.sceneDivider,
     illustrationGenerator: ports.illustrationGenerator,
     imageCleaner: ports.imageCleaner,
+    scenePromptBuilder: ports.scenePromptBuilder,
     signedUrlTtlSeconds,
   });
 

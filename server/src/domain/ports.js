@@ -10,8 +10,9 @@
  * Owned by Doria (imported ES module adapters — pure data/bytes ONLY, no DB or storage):
  *   - speechToText:          transcribe(audio) -> Transcript
  *   - sceneDivider:          divide(transcript) -> Scenes
- *   - illustrationGenerator: generate(prompt, referenceImages) -> Uint8Array | { bytes, model?, seed? }
+ *   - illustrationGenerator: generate(prompt, referenceImages) -> Uint8Array | { bytes, model?, seed?, width?, height? }
  *   - imageCleaner:          clean(imageBytes) -> Uint8Array (PNG bytes)
+ *   - scenePromptBuilder:    build(scene, storyCharacters, cast) -> { prompt, references, notes }
  *   - familyCharacters:      TBD by Doria (no character tables or endpoints here)
  */
 
@@ -41,6 +42,7 @@ export const PORT_METHODS = Object.freeze({
   sceneDivider: ['divide'],
   illustrationGenerator: ['generate'],
   imageCleaner: ['clean'],
+  scenePromptBuilder: ['build'],
 });
 
 export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[portName]) {

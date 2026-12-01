@@ -176,6 +176,7 @@ export function createApp({ storyService, familyService, authVerifier, corsOrigi
         sceneId: req.params.sceneId,
         characters: req.body?.characters ?? [],
         referencePaths: req.body?.referencePaths ?? [],
+        cast: req.body?.cast ?? [],
       });
       res.status(201).json(page);
     }),

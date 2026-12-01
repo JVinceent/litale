@@ -3,12 +3,16 @@ import assert from 'node:assert/strict';
 
 import { createBackendContainer } from '../src/config/container.js';
 import { createMemoryFileStorage } from '../src/adapters/outbound/memory/memoryFileStorage.js';
+import { BUCKETS, characterRefPath } from '../src/domain/storagePaths.js';
 import { createGroqSpeechToText } from '../src/adapters/outbound/doria/groqSpeechToText.js';
 import { createGroqSceneDivider } from '../src/adapters/outbound/doria/groqSceneDivider.js';
 import { createCloudflareIllustrationGenerator } from '../src/adapters/outbound/doria/cloudflareIllustrationGenerator.js';
-import { fakeFetch, fixture } from './helpers/aiAdapterTestUtils.js';
+import { buildScenePrompt, PAGE_STYLE } from '../src/adapters/outbound/doria/scenePromptBuilder.js';
+import { fakeFetch, fixture, pngHeader } from './helpers/aiAdapterTestUtils.js';
 
 const FAM = '11111111-1111-4111-8111-111111111111';
+const STORYTELLER = '33333333-3333-4333-8333-333333333333';
+const ISKO = '44444444-4444-4444-8444-444444444444';
 const whisper = fixture('jeep.whisper-response.json');
 const divided = fixture('jeep.scene-divider-result.json');
 const M4A = new Uint8Array([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]);
@@ -37,7 +41,7 @@ async function setup() {
     title: 'Untitled Tale',
   });
   const drafted = await storyService.transcribeAndDivideStory({ familyId: FAM, storyId: recorded.id });
-  return { storyService, drafted };
+  return { storyService, fileStorage, imageFetch, drafted };
 }
 
 test('scene details: story characters and per-scene details are kept through review', async () => {
@@ -63,4 +67,71 @@ test('scene details: story characters and per-scene details are kept through rev
   });
   assert.match(approved.scenes[1].characters[0].action, /in the rain$/);
   assert.equal(approved.storyCharacters.find((c) => c.id === 'char_001').role, 'storyteller');
+});
+
+test('coloring page: prompt and reference images come from scene data and the cast', async () => {
+  const { storyService, fileStorage, imageFetch, drafted } = await setup();
+  await storyService.approveStoryDraft({ familyId: FAM, storyId: drafted.id, scenes: drafted.scenes });
+  await storyService.approveStoryCharacters({ familyId: FAM, storyId: drafted.id, characterIds: [STORYTELLER, ISKO] });
+
+  const faces = { [STORYTELLER]: pngHeader(374, 449), [ISKO]: pngHeader(355, 427) };
+  for (const [characterId, bytes] of Object.entries(faces)) {
+    await fileStorage.uploadBytes({
+      bucket: BUCKETS.ILLUSTRATIONS,
+      path: characterRefPath({ familyId: FAM, characterId, lifeStage: 'adult', view: 'face' }),
+      bytes,
+      contentType: 'image/png',
+    });
+  }
+  const cast = [
+    { storyCharacterId: 'char_001', characterId: STORYTELLER, design: 'female', lifeStage: 'adult' },
+    { storyCharacterId: 'char_002', characterId: ISKO, design: 'male', lifeStage: 'adult' },
+  ];
+  const scene = drafted.scenes[1]; // Isko gives the storyteller his jacket
+
+  const page = await storyService.generateSceneColoringPage({ familyId: FAM, storyId: drafted.id, sceneId: scene.id, cast });
+
+  assert.equal(page.status, 'ready_for_review');
+  assert.equal(page.width, 1024);
+  assert.equal(page.height, 768);
+  assert.equal(page.model, '@cf/black-forest-labs/flux-2-klein-4b');
+
+  const castByStoryId = Object.fromEntries(cast.map((c) => [c.storyCharacterId, c]));
+  const expected = buildScenePrompt(scene, drafted.storyCharacters, castByStoryId);
+  const form = imageFetch.calls[0].init.body;
+  assert.equal(form.get('prompt'), expected.prompt);
+  assert.ok(form.get('prompt').startsWith(PAGE_STYLE));
+
+  // References are sent in the order the prompt names them ("image 0", "image 1").
+  const order = expected.references.map((r) => castByStoryId[r.characterId].characterId);
+  for (const [i, characterId] of order.entries()) {
+    const sent = new Uint8Array(await form.get(`input_image_${i}`).arrayBuffer());
+    assert.deepEqual([...sent], [...faces[characterId]]);
+  }
+  assert.deepEqual(page.characters, order.map((characterId) => ({ characterId, life_stage: 'adult' })));
+});
+
+test('coloring page: missing cast or legacy reference paths are rejected with 400', async () => {
+  const { storyService, drafted } = await setup();
+  await storyService.approveStoryDraft({ familyId: FAM, storyId: drafted.id, scenes: drafted.scenes });
+  await storyService.approveStoryCharacters({ familyId: FAM, storyId: drafted.id, characterIds: [ISKO] });
+  const sceneId = drafted.scenes[1].id;
+
+  await assert.rejects(
+    storyService.generateSceneColoringPage({ familyId: FAM, storyId: drafted.id, sceneId }),
+    (err) => err.statusCode === 400 && /choose a design/.test(err.message),
+  );
+  await assert.rejects(
+    storyService.generateSceneColoringPage({
+      familyId: FAM,
+      storyId: drafted.id,
+      sceneId,
+      referencePaths: [`${FAM}/characters/${ISKO}/adult_face.png`],
+    }),
+    (err) => err.statusCode === 400 && /referencePaths/.test(err.message),
+  );
+  await assert.rejects(
+    storyService.generateSceneColoringPage({ familyId: FAM, storyId: drafted.id, sceneId, cast: [{ design: 'male' }] }),
+    (err) => err.statusCode === 400 && /cast/.test(err.message),
+  );
 });

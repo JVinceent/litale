@@ -15,12 +15,15 @@ import {
   BUCKETS,
   artworkPath,
   assertFamilyOwnsPath,
+  characterRefPath,
   recordingPath,
   scenePagePath,
   sceneRawPath,
 } from '../domain/storagePaths.js';
 
 const DEFAULT_SIGNED_URL_TTL_SECONDS = 3600;
+
+const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
 
 /**
  * Backend Hexagon Application Service.
@@ -35,6 +38,7 @@ export function createStoryService({
   sceneDivider,
   illustrationGenerator,
   imageCleaner,
+  scenePromptBuilder,
   signedUrlTtlSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS,
 }) {
   assertPort('storyRepository', storyRepository);
@@ -43,6 +47,7 @@ export function createStoryService({
   assertPort('sceneDivider', sceneDivider);
   assertPort('illustrationGenerator', illustrationGenerator);
   assertPort('imageCleaner', imageCleaner);
+  assertPort('scenePromptBuilder', scenePromptBuilder);
 
   const hydrateStory = async (story) => {
     if (!story) return null;
@@ -77,6 +82,47 @@ export function createStoryService({
         : null,
     ]);
     return { ...page, rawUrl, pageUrl };
+  };
+
+  /**
+   * Prompt, reference images and recorded characters for one coloring page.
+   *
+   * Scenes from the real SceneDivider carry structured details (`setting`, `characters`).
+   * Their prompt comes from the ScenePromptBuilder and their reference images from the
+   * reviewer's `cast`: [{ storyCharacterId: 'char_001', characterId, design, lifeStage }].
+   * Older scenes without those details keep the previous behaviour (`visual` + `referencePaths`).
+   */
+  const planScenePrompt = ({ familyId, story, scene, characters, referencePaths, cast }) => {
+    const structured = typeof scene.setting === 'string' && Array.isArray(scene.characters);
+    if (!structured) {
+      return { prompt: scene.visual ?? scene.text, referencePaths, characters };
+    }
+    if (referencePaths.length) {
+      throw badRequest('This scene takes its reference images from `cast`; do not send `referencePaths`.');
+    }
+    if (!Array.isArray(cast) || cast.some((c) => typeof c?.storyCharacterId !== 'string' || typeof c?.characterId !== 'string')) {
+      throw badRequest('`cast` must be a list of { storyCharacterId, characterId, design, lifeStage }.');
+    }
+
+    const byStoryId = new Map(cast.map((c) => [c.storyCharacterId, c]));
+    const castByStoryId = Object.fromEntries(
+      cast.map((c) => [c.storyCharacterId, { design: c.design, lifeStage: c.lifeStage ?? c.life_stage }]),
+    );
+    let built;
+    try {
+      built = scenePromptBuilder.build(scene, story.storyCharacters ?? [], castByStoryId);
+    } catch (err) {
+      throw badRequest(err.message);
+    }
+
+    const picked = built.references.map((r) => ({ ...r, characterId: byStoryId.get(r.characterId).characterId }));
+    return {
+      prompt: built.prompt,
+      referencePaths: picked.map(({ characterId, lifeStage, view }) =>
+        characterRefPath({ familyId, characterId, lifeStage, view }),
+      ),
+      characters: picked.map(({ characterId, lifeStage }) => ({ characterId, lifeStage })),
+    };
   };
 
   const requireOwnedStory = async (familyId, storyId) => {
@@ -225,7 +271,7 @@ export function createStoryService({
      * Generates (or regenerates) a single scene's coloring page with a brand-new generationId.
      * Enforces workflow rule: story AND characters must be approved first.
      */
-    async generateSceneColoringPage({ familyId, storyId, sceneId, characters = [], referencePaths = [] }) {
+    async generateSceneColoringPage({ familyId, storyId, sceneId, characters = [], referencePaths = [], cast = [] }) {
       const story = await requireOwnedStory(familyId, storyId);
 
       if (!canGenerateColoringPages(story)) {
@@ -241,14 +287,14 @@ export function createStoryService({
         throw err;
       }
 
-      if (referencePaths.length > MAX_REFERENCE_IMAGES) {
-        const err = new Error(`At most ${MAX_REFERENCE_IMAGES} character reference images are allowed.`);
-        err.statusCode = 400;
-        throw err;
+      const plan = planScenePrompt({ familyId, story, scene, characters, referencePaths, cast });
+
+      if (plan.referencePaths.length > MAX_REFERENCE_IMAGES) {
+        throw badRequest(`At most ${MAX_REFERENCE_IMAGES} character reference images are allowed.`);
       }
 
       const referenceImages = await Promise.all(
-        referencePaths.map((refPath) => {
+        plan.referencePaths.map((refPath) => {
           assertFamilyOwnsPath(familyId, refPath);
           return fileStorage.downloadBytes({ bucket: BUCKETS.ILLUSTRATIONS, path: refPath });
         }),
@@ -259,10 +305,12 @@ export function createStoryService({
       const pagePath = scenePagePath({ familyId, sceneId, generationId });
 
       try {
-        const generated = await illustrationGenerator.generate(scene.visual ?? scene.text, referenceImages);
+        const generated = await illustrationGenerator.generate(plan.prompt, referenceImages);
         const rawBytes = generated instanceof Uint8Array ? generated : generated.bytes;
         const model = generated instanceof Uint8Array ? 'flux-2-klein-4b' : (generated.model ?? 'flux-2-klein-4b');
         const seed = generated instanceof Uint8Array ? 0 : (generated.seed ?? 0);
+        const width = generated instanceof Uint8Array ? 1024 : (generated.width ?? 1024);
+        const height = generated instanceof Uint8Array ? 1024 : (generated.height ?? 1024);
 
         await fileStorage.uploadBytes({
           bucket: BUCKETS.ILLUSTRATIONS,
@@ -286,11 +334,11 @@ export function createStoryService({
           status: COLORING_PAGE_STATUS.READY_FOR_REVIEW,
           rawPath,
           pagePath,
-          width: 1024,
-          height: 1024,
+          width,
+          height,
           model,
           seed,
-          characters,
+          characters: plan.characters,
         });
 
         const saved = await storyRepository.saveColoringPage({ familyId, storyId, page: record });
@@ -302,7 +350,7 @@ export function createStoryService({
           status: COLORING_PAGE_STATUS.FAILED,
           rawPath: null,
           pagePath: null,
-          characters,
+          characters: plan.characters,
           errorMessage: err?.message || 'Coloring page generation failed',
         });
         await storyRepository.saveColoringPage({ familyId, storyId, page: failed });

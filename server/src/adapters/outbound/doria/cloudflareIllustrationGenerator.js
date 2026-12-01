@@ -2,7 +2,7 @@
  * IllustrationGenerator adapter: FLUX.2 klein 4B on Cloudflare Workers AI, with up to 4
  * reference images (character faces).
  *
- *   generate(prompt, referenceImages) -> { bytes, model, seed }
+ *   generate(prompt, referenceImages) -> { bytes, model, seed, width, height }
  *
  * Pure data/bytes: no storage or database access. The account ID and token are passed in.
  * The prompt calls the references "image 0" to "image 3", in the order given.
@@ -84,7 +84,7 @@ export function createCloudflareIllustrationGenerator({
       if (!image) {
         throw new Error(`Image generation failed: HTTP ${res.status} - ${data?.errors?.map((e) => e.message).join('; ') || res.statusText}`);
       }
-      return { bytes: new Uint8Array(Buffer.from(image, 'base64')), model, seed };
+      return { bytes: new Uint8Array(Buffer.from(image, 'base64')), model, seed, width, height };
     },
   };
 }
