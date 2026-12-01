@@ -8,10 +8,10 @@
  */
 export function createSupabaseFileStorage(supabase) {
   return {
-    async uploadBytes({ bucket, path, bytes, contentType }) {
+    async uploadBytes({ bucket, path, bytes, contentType, upsert = false }) {
       const { error } = await supabase.storage.from(bucket).upload(path, bytes, {
         contentType,
-        upsert: false, // Never overwrite generated coloring pages
+        upsert: Boolean(upsert), // Default false: never overwrite generated coloring pages
       });
       if (error) throw new Error(`Supabase upload failed (${bucket}/${path}): ${error.message}`);
       return { bucket, path };

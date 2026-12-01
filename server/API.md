@@ -54,6 +54,22 @@ All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**.
 | `POST /api/files` | `multipart/form-data`: `file`, `kind`, `storyId?`, `sceneId?` | `201` `{ bucket, key, path, url }` |
 | `GET /api/files/:encodedKey` | `encodedKey` = `encodeURIComponent("<bucket>/<familyId>/...")` | `200` `{ url }` *(returns **`403`** if path belongs to another family)* |
 
+## Family Characters (Customizable Defaults + Custom per Life Stage & Expression)
+
+Auto-seeds 2 customizable default characters (`Lola` / `female`, `Lolo` / `male`) on first `GET /api/characters`. Each character holds traits across all 6 life stages (`infant | child | teen | adult | middle_aged | elderly`) plus `expression` (`happy | sad | surprised | calm | excited | angry`).
+
+| Method & Path | Request | Response |
+|---|---|---|
+| `GET /api/characters/options` | — | `200` catalog of valid `designs`, `lifeStages`, `views`, `expressions`, `hairStyles`, `accessories`, `clothing`, colors, `maxReferenceDimension` (`511`) |
+| `GET /api/characters` | — | `200` `FamilyCharacter[]` *(auto-seeds defaults if empty; includes signed `referenceUrls`)* |
+| `POST /api/characters` | `{ name, design?, defaultExpression?, stages? }` | `201` `FamilyCharacter` *(custom character)* |
+| `GET /api/characters/:id` | — | `200` `FamilyCharacter` |
+| `PUT /api/characters/:id` | `{ name?, design?, defaultExpression?, stages? }` | `200` `FamilyCharacter` *(works on both default and custom characters; sets `isCustomized: true`)* |
+| `PATCH /api/characters/:id/stages/:lifeStage` | `{ expression?, skinColor?, hairStyle?, hairColor?, accessories?, facialHair?, clothing?, clothingColor?, notes? }` | `200` `FamilyCharacter` *(updates a single life stage)* |
+| `POST /api/characters/:id/reset` | — | `200` `FamilyCharacter` *(resets a default character back to its original template)* |
+| `DELETE /api/characters/:id` | — | `200` `{ deleted: true, id }` *(custom characters only; `400` on defaults)* |
+| `POST /api/characters/:id/references` | `multipart/form-data`: `file` (PNG `< 512×512`), `lifeStage`, `view?` (`face \| full_body`) | `201` `{ path, url, width, height, character }` *(stored in private `illustrations` bucket at `{familyId}/characters/{characterId}/{lifeStage}_{view}.png` with upsert)* |
+
 ## Common Error Codes
 - `400` — validation error (bad status, invalid role, >4 reference images, missing file)
 - `401` — missing or expired Supabase JWT

@@ -247,3 +247,49 @@ test('composition root in HTTP mode: owned ports call REST, Doria ports stay fak
 
   assert.equal(calls.every((c) => c.headers.Authorization === 'Bearer jwt-token-123'), true);
 });
+
+test('composition root in HTTP mode: Step 2 calls POST /process and POST /approve-story', async () => {
+  const calls = [];
+  const fakeFetch = async (url, init) => {
+    calls.push({ url, method: init.method });
+    const json = (payload, status = 200) => ({
+      ok: true,
+      status,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => payload,
+      text: async () => JSON.stringify(payload),
+    });
+
+    if (url.endsWith('/api/stories/s-1/process')) {
+      return json({
+        id: 's-1',
+        title: 'Mango Tree',
+        transcript: ['Paragraph one.', 'Paragraph two.'],
+        word_timings: [{ word: 'Paragraph', start: 0, end: 0.4 }],
+        scenes: [1, 2, 3, 4].map((pos) => ({ id: `sc-${pos}`, position: pos, title: `Scene ${pos}`, text: `Line ${pos}.` })),
+      });
+    }
+    if (url.endsWith('/api/stories/s-1/approve-story')) {
+      const body = JSON.parse(init.body);
+      return json({ id: 's-1', title: body.title, scenes: body.scenes, status: 'reviewed', storyApproved: true });
+    }
+    return json({});
+  };
+
+  const { storyUseCases } = createAppServices({
+    env: { VITE_API_MODE: 'http', VITE_API_BASE_URL: 'http://localhost:3000' },
+    fetchImpl: fakeFetch,
+  });
+
+  const draft = await storyUseCases.generateDraft({ storyId: 's-1', narratorName: 'Lola' });
+  assert.equal(draft.scenes.length, 4);
+  assert.equal(calls.filter((c) => c.url.endsWith('/process')).length, 1);
+
+  const approved = await storyUseCases.approveDraft({
+    story: { id: 's-1', title: 'Mango Tree', status: 'recorded' },
+    transcript: draft.transcript,
+    scenes: draft.scenes,
+  });
+  assert.equal(approved.storyApproved, true);
+  assert.equal(calls.some((c) => c.url.endsWith('/approve-story')), true);
+});

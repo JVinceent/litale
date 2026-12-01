@@ -34,6 +34,13 @@ export const PORT_METHODS = Object.freeze({
     'listFamilyMembers',
     'addFamilyMember',
   ],
+  characterRepository: [
+    'listCharacters',
+    'getCharacterById',
+    'createCharacter',
+    'saveCharacter',
+    'deleteCharacter',
+  ],
   fileStorage: ['uploadBytes', 'downloadBytes', 'createSignedUrl'],
   authVerifier: ['verifyRequest', 'verifyUserOnly'],
 

@@ -1,12 +1,15 @@
 import { createStoryService } from '../application/storyService.js';
 import { createFamilyService } from '../application/familyService.js';
+import { createCharacterService } from '../application/characterService.js';
 import { createMemoryStoryRepository } from '../adapters/outbound/memory/memoryStoryRepository.js';
 import { createMemoryFamilyRepository } from '../adapters/outbound/memory/memoryFamilyRepository.js';
+import { createMemoryCharacterRepository } from '../adapters/outbound/memory/memoryCharacterRepository.js';
 import { createMemoryFileStorage } from '../adapters/outbound/memory/memoryFileStorage.js';
 import { createMemoryAuthVerifier } from '../adapters/outbound/memory/memoryAuthVerifier.js';
 import { createSupabaseAdminClient } from '../adapters/outbound/supabase/supabaseClient.js';
 import { createSupabaseStoryRepository } from '../adapters/outbound/supabase/supabaseStoryRepository.js';
 import { createSupabaseFamilyRepository } from '../adapters/outbound/supabase/supabaseFamilyRepository.js';
+import { createSupabaseCharacterRepository } from '../adapters/outbound/supabase/supabaseCharacterRepository.js';
 import { createSupabaseFileStorage } from '../adapters/outbound/supabase/supabaseFileStorage.js';
 import { createSupabaseAuthVerifier } from '../adapters/outbound/supabase/supabaseAuthVerifier.js';
 import {
@@ -37,6 +40,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
 
   let storyRepository;
   let familyRepository;
+  let characterRepository;
   let fileStorage;
   let authVerifier;
 
@@ -47,11 +51,13 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     });
     storyRepository = createSupabaseStoryRepository(supabase);
     familyRepository = createSupabaseFamilyRepository(supabase);
+    characterRepository = createSupabaseCharacterRepository(supabase);
     fileStorage = createSupabaseFileStorage(supabase);
     authVerifier = createSupabaseAuthVerifier(supabase);
   } else {
     storyRepository = createMemoryStoryRepository();
     familyRepository = createMemoryFamilyRepository();
+    characterRepository = createMemoryCharacterRepository();
     fileStorage = createMemoryFileStorage({ baseUrl: env.PUBLIC_BASE_URL ?? `http://localhost:${port}` });
     authVerifier = createMemoryAuthVerifier({ familyRepository });
   }
@@ -59,6 +65,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
   const ports = {
     storyRepository,
     familyRepository,
+    characterRepository,
     fileStorage,
     authVerifier,
 
@@ -96,10 +103,17 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     familyRepository: ports.familyRepository,
   });
 
+  const characterService = createCharacterService({
+    characterRepository: ports.characterRepository,
+    fileStorage: ports.fileStorage,
+    signedUrlTtlSeconds,
+  });
+
   return {
     config: { storageMode, port, corsOrigin },
     storyService,
     familyService,
+    characterService,
     authVerifier: ports.authVerifier,
   };
 }

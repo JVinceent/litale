@@ -37,6 +37,13 @@ export function createHttpStoryRepository(httpClient) {
     },
 
     async saveStory(story) {
+      if (story.status === 'reviewed' && story.storyApproved && Array.isArray(story.scenes) && story.scenes.length === 4) {
+        return httpClient.postJson(`/api/stories/${encodeURIComponent(story.id)}/approve-story`, {
+          title: story.title,
+          scenes: story.scenes,
+          ...(story.storyCharacters ? { characters: story.storyCharacters } : {}),
+        });
+      }
       return httpClient.putJson(`/api/stories/${encodeURIComponent(story.id)}`, story);
     },
   };

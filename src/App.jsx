@@ -4,6 +4,7 @@ import RecordScreen from './screens/RecordScreen';
 import ReviewScreen from './screens/ReviewScreen';
 import IllustrateScreen from './screens/IllustrateScreen';
 import ReadScreen from './screens/ReadScreen';
+import CharacterStudioSkeleton from './screens/CharacterStudioSkeleton';
 import { DEFAULT_STEP } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
 import { isReadableStory, upsertStoryInList } from './domain/story';
@@ -28,6 +29,7 @@ export default function App() {
   const [storiesLoaded, setStoriesLoaded] = useState(false);
   const [activeStoryId, setActiveStoryId] = useState(null);
   const [scrollToTree, setScrollToTree] = useState(false);
+  const [showCharTest, setShowCharTest] = useState(() => window.location.hash === '#characters-test');
   const mainRef = useRef(null);
 
   const activeStory = stories.find((s) => s.id === activeStoryId) ?? null;
@@ -54,7 +56,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [storyUseCases]);
+  }, [storyUseCases, showCharTest]);
 
   const goToStep = useCallback((stepId) => {
     setCurrentStep(stepId);
@@ -195,10 +197,19 @@ export default function App() {
         className="mx-auto max-w-7xl px-5 py-8 focus:outline-none focus-visible:ring-0 sm:px-8 sm:py-10"
       >
         {/* Keyed by step so each screen fades in gently when it appears. */}
-        <div key={currentStep} className="animate-fade-in">
-          {renderStep()}
+        <div key={showCharTest ? 'characters-test' : currentStep} className="animate-fade-in">
+          {showCharTest ? <CharacterStudioSkeleton onClose={() => setShowCharTest(false)} /> : renderStep()}
         </div>
       </main>
+      {import.meta.env.DEV && !showCharTest && (
+        <button
+          type="button"
+          onClick={() => setShowCharTest(true)}
+          className="fixed bottom-4 right-4 z-50 rounded-full border border-litale-forest bg-litale-butter px-4 py-2 text-sm font-bold text-litale-ink shadow-md hover:bg-litale-mint"
+        >
+          Test Characters API
+        </button>
+      )}
     </div>
   );
 }

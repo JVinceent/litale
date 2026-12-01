@@ -12,11 +12,10 @@ const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next
 
 /**
  * Express HTTP Inbound Adapter (driving adapter).
- * Exposes main-repo owned routes: auth, families, stories, workflow approvals,
- * coloring page storage/review, artworks, and private signed URLs.
- * Character CRUD routes are omitted until Doria defines FamilyCharacters.
+ * Exposes routes for auth, families, customizable family characters (defaults + custom),
+ * stories, workflow approvals, coloring page storage/review, artworks, and signed URLs.
  */
-export function createApp({ storyService, familyService, authVerifier, corsOrigin = '*' }) {
+export function createApp({ storyService, familyService, characterService = null, authVerifier, corsOrigin = '*' }) {
   assertPort('authVerifier', authVerifier);
 
   const app = express();
@@ -235,6 +234,111 @@ export function createApp({ storyService, familyService, authVerifier, corsOrigi
       res.json(items);
     }),
   );
+
+  // ── Family Characters (defaults + customizable per life stage & expression) ──
+  if (characterService) {
+    app.get('/api/characters/options', (_req, res) => {
+      res.json(characterService.getOptions());
+    });
+
+    app.get(
+      '/api/characters',
+      asyncRoute(async (req, res) => {
+        const characters = await characterService.listFamilyCharacters({ familyId: req.user.familyId });
+        res.json(characters);
+      }),
+    );
+
+    app.post(
+      '/api/characters',
+      asyncRoute(async (req, res) => {
+        const created = await characterService.createCharacter({
+          familyId: req.user.familyId,
+          name: req.body?.name,
+          design: req.body?.design,
+          defaultExpression: req.body?.defaultExpression,
+          stages: req.body?.stages,
+        });
+        res.status(201).json(created);
+      }),
+    );
+
+    app.get(
+      '/api/characters/:id',
+      asyncRoute(async (req, res) => {
+        const character = await characterService.getCharacter({
+          familyId: req.user.familyId,
+          characterId: req.params.id,
+        });
+        res.json(character);
+      }),
+    );
+
+    app.put(
+      '/api/characters/:id',
+      asyncRoute(async (req, res) => {
+        const saved = await characterService.updateCharacter({
+          familyId: req.user.familyId,
+          characterId: req.params.id,
+          patch: req.body ?? {},
+        });
+        res.json(saved);
+      }),
+    );
+
+    app.patch(
+      '/api/characters/:id/stages/:lifeStage',
+      asyncRoute(async (req, res) => {
+        const saved = await characterService.updateCharacterStage({
+          familyId: req.user.familyId,
+          characterId: req.params.id,
+          lifeStage: req.params.lifeStage,
+          traits: req.body ?? {},
+        });
+        res.json(saved);
+      }),
+    );
+
+    app.post(
+      '/api/characters/:id/reset',
+      asyncRoute(async (req, res) => {
+        const reset = await characterService.resetDefaultCharacter({
+          familyId: req.user.familyId,
+          characterId: req.params.id,
+        });
+        res.json(reset);
+      }),
+    );
+
+    app.delete(
+      '/api/characters/:id',
+      asyncRoute(async (req, res) => {
+        const result = await characterService.deleteCharacter({
+          familyId: req.user.familyId,
+          characterId: req.params.id,
+        });
+        res.json(result);
+      }),
+    );
+
+    app.post(
+      '/api/characters/:id/references',
+      upload.single('file'),
+      asyncRoute(async (req, res) => {
+        if (!req.file?.buffer) {
+          return res.status(400).json({ error: 'Missing reference PNG file.' });
+        }
+        const saved = await characterService.uploadCharacterReference({
+          familyId: req.user.familyId,
+          characterId: req.params.id,
+          lifeStage: req.body?.lifeStage,
+          view: req.body?.view || 'face',
+          bytes: req.file.buffer,
+        });
+        return res.status(201).json(saved);
+      }),
+    );
+  }
 
   // ── Private File Storage (short-lived signed URLs) ──────────────────────────
   app.post(
