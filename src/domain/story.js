@@ -312,6 +312,11 @@ export function sceneCastProblem(scene, cast = {}, people = []) {
   return null;
 }
 
+/** True for scenes from the real SceneDivider, which carry the details a picture is drawn from. */
+export function hasPictureDetails(scene) {
+  return typeof scene?.setting === 'string' && Array.isArray(scene?.characters);
+}
+
 /** The cast as the backend expects it: [{ storyCharacterId, design, lifeStage }]. */
 export function castToList(cast = {}) {
   return Object.entries(cast)

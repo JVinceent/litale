@@ -27,6 +27,9 @@ export default function App() {
   const [stories, setStories] = useState([]);
   const [storiesLoaded, setStoriesLoaded] = useState(false);
   const [activeStoryId, setActiveStoryId] = useState(null);
+  // Changes only when another tale is opened, so saving a new draft (which gives it an id)
+  // does not reset the Review screen and its open scene popup.
+  const [reviewKey, setReviewKey] = useState(0);
   const [scrollToTree, setScrollToTree] = useState(false);
   const mainRef = useRef(null);
 
@@ -94,16 +97,33 @@ export default function App() {
         existingCount: stories.length,
       });
       upsertStory(story);
+      setReviewKey((k) => k + 1);
       goToStep('review');
     },
     [storyUseCases, currentUser.familyId, currentUser.name, stories.length, upsertStory, goToStep],
   );
 
-  // Step 2 → 3
+  // Step 2: "Generate" in a scene popup saves and approves the draft first.
+  const handlePrepareForPictures = useCallback(
+    async ({ story, draft }) => {
+      const saved = await storyUseCases.prepareForPictures({
+        story: story ?? activeStory,
+        familyId: currentUser.familyId,
+        draft,
+        narratorName: currentUser.name,
+        existingCount: stories.length,
+      });
+      upsertStory(saved);
+      return saved;
+    },
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory],
+  );
+
+  // Step 2 → 3 (keeps the coloring pages the parent accepted in the scene popups)
   const handleApproveDraft = useCallback(
-    async ({ transcript, transcriptData, scenes }) => {
-      const saved = await storyUseCases.approveDraft({
-        story: activeStory,
+    async ({ story, transcript, transcriptData, scenes, pages = {} }) => {
+      let saved = await storyUseCases.approveDraft({
+        story: story ?? activeStory,
         familyId: currentUser.familyId,
         transcript,
         transcriptData,
@@ -111,6 +131,9 @@ export default function App() {
         narratorName: currentUser.name,
         existingCount: stories.length,
       });
+      if (Object.keys(pages).length) {
+        saved = await storyUseCases.savePictures({ story: saved, pages });
+      }
       upsertStory(saved);
       goToStep('illustrate');
     },
@@ -138,6 +161,7 @@ export default function App() {
   const handleSelectStory = useCallback(
     (story) => {
       setActiveStoryId(story.id);
+      setReviewKey((k) => k + 1);
       if (!isReadableStory(story)) goToStep('review');
     },
     [goToStep],
@@ -145,6 +169,7 @@ export default function App() {
 
   const handleAddTale = useCallback(() => {
     setActiveStoryId(null);
+    setReviewKey((k) => k + 1);
     goToStep('record');
   }, [goToStep]);
 
@@ -153,9 +178,10 @@ export default function App() {
       case 'review':
         return (
           <ReviewScreen
-            key={activeStoryId ?? 'new'}
+            key={reviewKey}
             story={activeStory}
             userName={currentUser.name}
+            onPrepareForPictures={handlePrepareForPictures}
             onApprove={handleApproveDraft}
           />
         );
