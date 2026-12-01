@@ -170,11 +170,12 @@ export function createStoryService({
 
       const transcriptData = await speechToText.transcribe(audioBytes);
       const rawDivided = await sceneDivider.divide(transcriptData);
-      const { title, scenes } = validateAndPrepareScenes(rawDivided);
+      const { title, characters, scenes } = validateAndPrepareScenes(rawDivided);
 
       const saved = await storyRepository.saveStory({
         ...story,
         title: story.title && story.title !== 'Untitled Tale' ? story.title : title,
+        storyCharacters: characters,
         transcript: transcriptData.text
           .split(/\n{2,}/)
           .map((p) => p.trim())
@@ -188,12 +189,18 @@ export function createStoryService({
       return hydrateStory(saved);
     },
 
-    async approveStoryDraft({ familyId, storyId, scenes, title }) {
+    /** The reviewer may correct scenes and story characters before approving. */
+    async approveStoryDraft({ familyId, storyId, scenes, title, characters }) {
       const story = await requireOwnedStory(familyId, storyId);
-      const validated = validateAndPrepareScenes({ title: title ?? story.title, scenes });
+      const validated = validateAndPrepareScenes({
+        title: title ?? story.title,
+        characters: characters ?? story.storyCharacters,
+        scenes,
+      });
       const saved = await storyRepository.saveStory({
         ...story,
         title: validated.title,
+        storyCharacters: validated.characters,
         scenes: validated.scenes,
         storyApproved: true,
         status: story.charactersApproved ? STORY_STATUS.CHARACTERS_APPROVED : STORY_STATUS.REVIEWED,

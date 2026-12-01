@@ -7,6 +7,10 @@ function mapSceneRow(row) {
     visual: row.visual ?? '',
     audio_start: row.audio_start ?? null,
     audio_end: row.audio_end ?? null,
+    characters: row.characters ?? [],
+    setting: row.setting ?? null,
+    time: row.time_of_day ?? null,
+    objects: row.objects ?? [],
   };
 }
 
@@ -25,6 +29,7 @@ function mapStoryRow(row, sceneRows = []) {
     approvedCharacterIds: row.approved_character_ids ?? [],
     transcript: row.transcript ? row.transcript.split(/\n{2,}/).filter(Boolean) : undefined,
     word_timings: row.word_timings ?? null,
+    storyCharacters: row.story_characters ?? [],
     scenes: sceneRows.length ? sceneRows.sort((a, b) => a.position - b.position).map(mapSceneRow) : undefined,
     illustrations: row.illustrations ?? {},
     createdAt: row.created_at,
@@ -68,6 +73,7 @@ function toStoryRow(story) {
     approved_character_ids: story.approvedCharacterIds ?? [],
     transcript: transcriptText,
     word_timings: story.word_timings ?? story.transcriptData?.words ?? null,
+    story_characters: story.storyCharacters ?? [],
     illustrations: story.illustrations ?? {},
     updated_at: story.updatedAt ?? new Date().toISOString(),
   };
@@ -89,6 +95,10 @@ export function createSupabaseStoryRepository(supabase) {
       visual: scene.visual ?? '',
       audio_start: scene.audio_start ?? null,
       audio_end: scene.audio_end ?? null,
+      characters: scene.characters ?? [],
+      setting: scene.setting ?? null,
+      time_of_day: scene.time ?? null,
+      objects: scene.objects ?? [],
     }));
     const { error } = await supabase.from('scenes').upsert(rows, { onConflict: 'id' });
     if (error) throw new Error(`Supabase scenes upsert failed: ${error.message}`);
