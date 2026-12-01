@@ -50,7 +50,8 @@ litale/
         │   └── outbound/
         │       ├── memory/                # Zero-setup local dev & test adapters
         │       ├── supabase/              # Postgres + Auth JWT + private Storage signed URLs
-        │       └── fake/                  # Fake Doria AI adapters (swap here when Doria merges)
+        │       ├── doria/                 # Real AI adapters (Groq, Cloudflare), used when API keys are set
+        │       └── fake/                  # Offline fake AI adapters (used when keys are not set)
         └── config/container.js            # Backend composition root (STORAGE_MODE=memory|supabase)
 ```
 
@@ -80,6 +81,10 @@ Doria's ES modules plug into `server/src/config/container.js` behind these pure 
 - `IllustrationGenerator.generate(prompt, referenceImages)` → raw image bytes *(max 4 refs, `<512×512`)*
 - `ImageCleaner.clean(imageBytes)` → PNG bytes
 - `FamilyCharacters` → TBD by Doria (no character tables or endpoints created yet)
+
+Real adapters for the first three live in `server/src/adapters/outbound/doria/` and are used when
+`GROQ_API_KEY` and `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` are set. See
+[docs/AI_ADAPTERS.md](docs/AI_ADAPTERS.md) for inputs, outputs, open decisions and known limits.
 
 **Workflow rule enforced in domain & backend service:** Coloring pages generate only after **both** story approval and character approval (`canGenerateColoringPages`).
 
