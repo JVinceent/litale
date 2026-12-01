@@ -82,9 +82,37 @@ export function canGenerateColoringPages(story) {
   return isStoryApproved(story) && areCharactersApproved(story);
 }
 
+const optionalText = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+
+/** Story-level people from the SceneDivider. Ids such as "char_001" are local to the story. */
+function prepareStoryCharacters(characters) {
+  if (!Array.isArray(characters)) return [];
+  return characters
+    .filter((c) => c && typeof c.id === 'string')
+    .map((c) => ({
+      id: c.id,
+      role: optionalText(c.role) ?? 'person',
+      name: optionalText(c.name),
+      clothing: optionalText(c.clothing),
+    }));
+}
+
+/** Who is visible in one scene, with their action and the model's suggested life stage. */
+function prepareSceneCharacters(characters) {
+  if (!Array.isArray(characters)) return [];
+  return characters
+    .filter((c) => c && typeof c.character_id === 'string')
+    .map((c) => ({
+      character_id: c.character_id,
+      life_stage: optionalText(c.life_stage) ?? 'unknown',
+      action: optionalText(c.action) ?? '',
+    }));
+}
+
 /**
  * Validates SceneDivider output and strips `sentence_start` / `sentence_end`
- * (used for validation only, never stored in DB).
+ * (used for validation only, never stored in DB). Keeps the story's characters and each
+ * scene's structured details (characters, setting, time, objects) for the prompt builder.
  */
 export function validateAndPrepareScenes(divided) {
   if (!divided || !Array.isArray(divided.scenes) || divided.scenes.length !== REQUIRED_SCENE_COUNT) {
@@ -117,11 +145,16 @@ export function validateAndPrepareScenes(divided) {
       visual: (raw.visual ?? text).trim(),
       audio_start: raw.audio_start ?? null,
       audio_end: raw.audio_end ?? null,
+      characters: prepareSceneCharacters(raw.characters),
+      setting: optionalText(raw.setting),
+      time: optionalText(raw.time),
+      objects: Array.isArray(raw.objects) ? raw.objects.map(optionalText).filter(Boolean) : [],
     };
   });
 
   return {
     title: (divided.title ?? '').trim() || 'Untitled Tale',
+    characters: prepareStoryCharacters(divided.characters),
     scenes,
   };
 }

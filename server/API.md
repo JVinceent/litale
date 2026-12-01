@@ -33,15 +33,15 @@ All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**.
 | `POST /api/stories` | `multipart/form-data`: `audio` (file, optional), `durationSeconds`, `promptId?`, `title`, `narratorName` | `201` `Story` |
 | `GET /api/stories/:id` | — | `200` `Story` *(with 4 scenes once processed)* |
 | `PUT /api/stories/:id` | JSON `Story` patch (`title`, `scenes`, `illustrations`, `status`, etc.) | `200` `Story` |
-| `POST /api/stories/:id/process` | — *(runs `SpeechToText` → `SceneDivider`)* | `200` `Story` *(populated `transcript`, `word_timings`, 4 `scenes`)* |
-| `POST /api/stories/:id/approve-story` | `{ title?, scenes }` *(exact 4 scenes)* | `200` `Story` (`storyApproved: true`) |
+| `POST /api/stories/:id/process` | — *(runs `SpeechToText` → `SceneDivider`)* | `200` `Story` *(populated `transcript`, `word_timings`, `storyCharacters`, 4 `scenes` with `characters`, `setting`, `time`, `objects`)* |
+| `POST /api/stories/:id/approve-story` | `{ title?, scenes, characters? }` *(exact 4 scenes; send scenes back with their `characters`, `setting`, `time`, `objects`; `characters` = corrected story characters)* | `200` `Story` (`storyApproved: true`) |
 | `POST /api/stories/:id/approve-characters` | `{ characterIds: string[] }` | `200` `Story` (`charactersApproved: true`) |
 
 ## Coloring Pages (Per Scene — Never Overwrites)
 
 | Method & Path | Request | Response |
 |---|---|---|
-| `POST /api/stories/:id/scenes/:sceneId/coloring-pages` | `{ characters?: [{ characterId, life_stage }], referencePaths?: string[] }` *(max 4 refs)* | `201` `ColoringPage` *(with signed `rawUrl`, `pageUrl`)* — returns **`409`** if story or characters not approved |
+| `POST /api/stories/:id/scenes/:sceneId/coloring-pages` | `{ cast: [{ storyCharacterId, characterId, design, lifeStage }] }` for scenes with structured details (`design`: `female` or `male`; reference images load from `characterRefPath(characterId, lifeStage, "face")`). Older scenes without details: `{ characters?: [{ characterId, life_stage }], referencePaths?: string[] }` *(max 4 refs)* | `201` `ColoringPage` *(with signed `rawUrl`, `pageUrl`)* — returns **`409`** if story or characters not approved, **`400`** if a person in the scene has no `cast` entry |
 | `GET /api/stories/:id/scenes/:sceneId/coloring-pages` | — | `200` `ColoringPage[]` *(version history, newest first)* |
 | `PATCH /api/stories/:id/scenes/:sceneId/coloring-pages/:generationId` | `{ status: "accepted" \| "rejected" }` | `200` `ColoringPage` |
 

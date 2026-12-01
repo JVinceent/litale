@@ -17,6 +17,8 @@ test('IllustrationGenerator: multipart request with references, returns { bytes,
   assert.deepEqual([...result.bytes], [...jpeg]);
   assert.equal(result.model, '@cf/black-forest-labs/flux-2-klein-4b');
   assert.equal(result.seed, 7);
+  assert.equal(result.width, 1024);
+  assert.equal(result.height, 768);
 
   const { url, init } = fetchImpl.calls[0];
   assert.equal(url, 'https://api.cloudflare.com/client/v4/accounts/acct/ai/run/@cf/black-forest-labs/flux-2-klein-4b');
