@@ -10,9 +10,9 @@ access, keys passed in by the composition root.
 | `groqSceneDivider.js` | `sceneDivider.divide(transcript)` | GPT-OSS-120B on Groq |
 | `cloudflareIllustrationGenerator.js` | `illustrationGenerator.generate(prompt, referenceImages)` | FLUX.2 klein 4B on Cloudflare Workers AI |
 | `scenePromptBuilder.js` | `scenePromptBuilder.build(scene, storyCharacters, cast)` | No API; builds the image prompt |
+| `sharpImageCleaner.js` | `imageCleaner.clean(imageBytes)` | No API; turns the page into black lines on white |
 
-`imageCleaner` still uses the fake adapter. `familyCharacters` (the character registry) is not
-built yet.
+`familyCharacters` (the character registry) is not built yet.
 
 ## Configuration
 
@@ -22,10 +22,13 @@ otherwise, so local development and tests run offline without keys.
 | Variable | Used by |
 |---|---|
 | `GROQ_API_KEY` | `speechToText`, `sceneDivider` |
-| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | `illustrationGenerator` |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | `illustrationGenerator`, `imageCleaner` |
 
-No extra npm dependencies are needed. The adapters use Node's built-in `fetch`, `FormData` and
-`Blob` (Node 18 or newer).
+`imageCleaner` needs no key, but it is switched on together with the real generator, because the
+fake generator returns placeholder bytes instead of an image.
+
+The API adapters use Node's built-in `fetch`, `FormData` and `Blob` (Node 18 or newer).
+`imageCleaner` uses the `sharp` package, which `npm --prefix server ci` installs.
 
 ## Inputs and outputs
 
@@ -72,6 +75,13 @@ No extra npm dependencies are needed. The adapters use Node's built-in `fetch`, 
 - The prompt applies the agreed page style: clean medium-weight outlines, white inside every
   shape, simple layered background, landscape.
 
+**`imageCleaner.clean(imageBytes)`** → grayscale PNG `Uint8Array`, same size as the input
+- Pixels darker than 100 (of 255) become black, all others white, so gray and light color fill
+  disappear.
+- Solid black areas 13 pixels wide or more keep only their outline; thinner lines stay as they
+  are. Both settings can be changed: `createSharpImageCleaner({ threshold, hollow })`.
+- It gives the same result, pixel for pixel, as the cleanup script used in the experiments.
+
 ## How a coloring page is made
 
 1. `POST /process`: `SpeechToText` then `SceneDivider`. The story keeps `storyCharacters`, and each
@@ -103,8 +113,9 @@ characters instead.
 - **Speech-to-text:** some words are misheard, such as "Hinilig" instead of "Kinilig".
 - **Scene division:** facts can be wrong: reversed actions (who gives and who receives), wrong
   ages and invented details. Scenes need a person's review before approval.
-- **Images:** pages can show extra or missing people, merged hands, gray or color fill, or the
-  wrong vehicle. Each page needs review (accept or reject) before a child sees it.
+- **Images:** pages can show extra or missing people, merged hands or the wrong vehicle.
+  Cleanup removes gray fill but cannot fix these, and dark fill can turn into extra lines. Each
+  page needs review (accept or reject) before a child sees it.
 - **Cloudflare:** calls sometimes fail with HTTP 408 (timeout) or 500; trying again usually
   works. The free plan allows 10,000 Neurons per day, roughly 100 pages at this size with two
   references.
@@ -118,5 +129,6 @@ npm --prefix server test
 ```
 
 The adapter tests (`server/tests/speechToText.test.js`, `sceneDivider.test.js`,
-`scenePromptBuilder.test.js`, `illustrationGenerator.test.js`) make no network calls. They use
-saved responses from a real run on a test story, in `server/tests/fixtures/doria/`.
+`scenePromptBuilder.test.js`, `illustrationGenerator.test.js`, `imageCleaner.test.js`) make no
+network calls. They use saved responses from a real run on a test story, in
+`server/tests/fixtures/doria/`, or small images built in the test.

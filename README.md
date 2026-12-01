@@ -83,8 +83,9 @@ Doria's ES modules plug into `server/src/config/container.js` behind these pure 
 - `ScenePromptBuilder.build(scene, storyCharacters, cast)` → `{ prompt, references, notes }` *(no API; builds each page's prompt from scene data)*
 - `FamilyCharacters` → TBD by Doria (no character tables or endpoints created yet)
 
-Real adapters for the first three live in `server/src/adapters/outbound/doria/` and are used when
-`GROQ_API_KEY` and `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` are set. See
+Real adapters for the first four live in `server/src/adapters/outbound/doria/` and are used when
+`GROQ_API_KEY` and `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` are set (the image cleaner
+switches on with the Cloudflare keys). See
 [docs/AI_ADAPTERS.md](docs/AI_ADAPTERS.md) for inputs, outputs, open decisions and known limits.
 
 **Workflow rule enforced in domain & backend service:** Coloring pages generate only after **both** story approval and character approval (`canGenerateColoringPages`).
