@@ -259,6 +259,28 @@ export function createStoryUseCases({
       return coloringPages.review({ storyId: story.id, sceneId, generationId, status });
     },
 
+    /**
+     * Illustrate and Read: a fresh link to each scene's kept coloring page
+     * ({ [sceneId]: pageUrl }). Links expire, so they are fetched each time, not stored.
+     * Scenes whose page cannot be loaded are left out and keep the sample drawing.
+     */
+    async loadScenePages({ story }) {
+      const kept = Object.entries(story?.coloringPages ?? {}).filter(([, page]) => page?.generationId);
+      if (!story?.id || !kept.length) return {};
+      const found = await Promise.all(
+        kept.map(async ([sceneId, page]) => {
+          try {
+            const history = await coloringPages.list({ storyId: story.id, sceneId });
+            const match = history.find((p) => p.generationId === page.generationId);
+            return match?.pageUrl ? [sceneId, match.pageUrl] : null;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      return Object.fromEntries(found.filter(Boolean));
+    },
+
     /** Keeps the accepted page of each scene on the story ({ [sceneId]: page }). */
     async savePictures({ story, pages = {} }) {
       const next = Object.values(pages).reduce(

@@ -9,7 +9,17 @@ const arrowClass =
  * The word being read gets a butter-yellow pill; a box-shadow "pads" the pill
  * so highlighting never nudges the surrounding words.
  */
-export default function StorybookCard({ scene, sceneIndex, sceneCount, words, activeWord, artwork, onPrev, onNext }) {
+export default function StorybookCard({
+  scene,
+  sceneIndex,
+  sceneCount,
+  words,
+  activeWord,
+  artwork,
+  pageUrl = null,
+  onPrev,
+  onNext,
+}) {
   return (
     <section
       aria-label={`Page ${sceneIndex + 1}`}
@@ -18,7 +28,7 @@ export default function StorybookCard({ scene, sceneIndex, sceneCount, words, ac
       <div>
         <div className="rounded-2xl border-2 border-dashed border-litale-sage p-2 sm:p-3">
           <div key={scene.id} className="relative aspect-[4/3] w-full animate-fade-in overflow-hidden rounded-xl bg-white">
-            <SceneIllustration scene={scene} index={sceneIndex} artwork={artwork} />
+            <SceneIllustration scene={scene} index={sceneIndex} artwork={artwork} pageUrl={pageUrl} />
           </div>
         </div>
         <div className="mt-4 flex items-center justify-center gap-5">

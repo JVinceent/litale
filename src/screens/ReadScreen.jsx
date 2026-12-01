@@ -4,12 +4,14 @@ import AudioControlBar from '../components/read/AudioControlBar';
 import FamilyStoryTree from '../components/read/FamilyStoryTree';
 import { isReadableStory } from '../domain/story';
 import { useReadAloud } from '../hooks/useReadAloud';
+import { useScenePages } from '../hooks/useScenePages';
 
 /** The open book + read-aloud bar. Keyed by story id so playback resets per book. */
 function StoryReader({ story, voiceId }) {
   const reader = useReadAloud(story.scenes, { storyId: story.id, voiceId });
   const { sceneIndex } = reader;
   const scene = story.scenes[sceneIndex];
+  const { pages } = useScenePages(story);
 
   return (
     <div className="flex flex-col gap-6">
@@ -20,6 +22,7 @@ function StoryReader({ story, voiceId }) {
         words={reader.sceneWords[sceneIndex]}
         activeWord={reader.wordIndex}
         artwork={story.illustrations?.[scene.id]}
+        pageUrl={pages[scene.id] ?? null}
         onPrev={() => reader.goToScene(sceneIndex - 1)}
         onNext={() => reader.goToScene(sceneIndex + 1)}
       />

@@ -82,7 +82,9 @@ export const REQUIRED_SCENE_COUNT = 4;
  * @property {number[][]} points
  *
  * @typedef {Object} SceneArtwork
- * @property {Object<string,string>} fills
+ * @property {Object<string,string>} fills       Sample drawing: region id → colour
+ * @property {Array<{ x: number, y: number, color: string }>} [pageFills]
+ *   Generated coloring page: taps in page pixels, replayed in order
  * @property {Stroke[]} colorStrokes
  * @property {Stroke[]} drawStrokes
  * @property {string} caption
