@@ -5,6 +5,7 @@ Auth header (when `STORAGE_MODE=supabase`): `Authorization: Bearer <supabase-acc
 *(When `STORAGE_MODE=memory`, auth defaults to dev user `"Lola"` and accepts optional `x-dev-user-id` / `x-dev-family-id` headers.)*
 
 All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**. DB tables store paths only; responses include short-lived signed URLs (`audioUrl`, `rawUrl`, `pageUrl`, `artworkUrl`, `url`).
+*(When `STORAGE_MODE=memory`, signed URLs point to `GET /mock-signed/<bucket>/<path>?exp=<unix seconds>`, which serves the file until it expires (`403` after, `404` if missing). The route exists only in memory mode, for local development.)*
 
 ---
 

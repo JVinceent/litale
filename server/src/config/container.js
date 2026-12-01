@@ -109,5 +109,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     storyService,
     familyService,
     authVerifier: ports.authVerifier,
+    // Only memory storage can serve its own signed URLs (local development).
+    signedFileReader: typeof ports.fileStorage.readSignedFile === 'function' ? ports.fileStorage : null,
   };
 }
