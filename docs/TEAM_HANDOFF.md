@@ -125,13 +125,13 @@ Full spec also lives in `server/API.md`. Base URL: `http://localhost:3000`.
 | `GET /api/stories/:id` | — | `200` `Story` *(with 4 scenes once processed)* |
 | `PUT /api/stories/:id` | JSON `Story` patch (`title`, `scenes`, `illustrations`, `status`) | `200` `Story` |
 | `POST /api/stories/:id/process` | — *(triggers SpeechToText → SceneDivider)* | `200` `Story` *(populated `transcript`, `word_timings`, 4 `scenes`)* |
-| `POST /api/stories/:id/approve-story` | `{ title?, scenes }` *(exact 4 scenes)* | `200` `Story` (`storyApproved: true`) |
+| `POST /api/stories/:id/approve-story` | `{ title?, scenes, characters? }` *(exact 4 scenes; send scenes back with their `characters`, `setting`, `time`, `objects`; `characters` = corrected story characters)* | `200` `Story` (`storyApproved: true`) |
 | `POST /api/stories/:id/approve-characters` | `{ characterIds: string[] }` | `200` `Story` (`charactersApproved: true`) |
 
 #### Coloring Pages & Child Artworks
 | Endpoint | Request | Response |
 |---|---|---|
-| `POST /api/stories/:id/scenes/:sceneId/coloring-pages` | `{ characters?: [{ characterId, life_stage }], referencePaths?: string[] }` | `201` `ColoringPage` *(signed `rawUrl`, `pageUrl`)* — **`409`** if unapproved |
+| `POST /api/stories/:id/scenes/:sceneId/coloring-pages` | `{ cast: [{ storyCharacterId, characterId, design, lifeStage }] }` for scenes with structured details (`design`: `female` or `male`; reference images load from `characterRefPath(characterId, lifeStage, "face")`). Older scenes without details: `{ characters?: [{ characterId, life_stage }], referencePaths?: string[] }` *(max 4 refs)* | `201` `ColoringPage` *(signed `rawUrl`, `pageUrl`)* — **`409`** if unapproved, **`400`** if a person in the scene has no `cast` entry |
 | `GET /api/stories/:id/scenes/:sceneId/coloring-pages` | — | `200` `ColoringPage[]` *(version history)* |
 | `PATCH /api/stories/:id/scenes/:sceneId/coloring-pages/:generationId` | `{ status: "accepted" \| "rejected" }` | `200` `ColoringPage` |
 | `POST /api/stories/:id/scenes/:sceneId/artworks` | `multipart/form-data`: `file` (PNG) | `201` `{ id, familyId, sceneId, artwork_path, artworkUrl, createdAt }` |
@@ -141,7 +141,7 @@ Full spec also lives in `server/API.md`. Base URL: `http://localhost:3000`.
 
 ### Remaining UI Screens Owned by Bool
 - **Sign-In / Sign-Up & Create Family** screen (Supabase Auth + `POST /api/families`).
-- **Scenes UI update:** support Doria's 4-scene shape (`position` 1–4, `text`, `visual`, `audio_start`/`audio_end`) and generated 1024×1024 coloring pages (`pageUrl`) + **Accept / Reject / Regenerate** controls per scene.
+- **Scenes UI update:** support Doria's 4-scene shape (`position` 1–4, `text`, `visual`, `audio_start`/`audio_end`, plus `characters`, `setting`, `time`, `objects` to send back unchanged or corrected on approval) and generated 1024×768 coloring pages (`pageUrl`) + **Accept / Reject / Regenerate** controls per scene.
 - **Character Approval screen** (between Step 2 Review and Step 3 Illustrate) — coordinate final fields with Doria once `FamilyCharacters` is defined.
 
 ---

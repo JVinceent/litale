@@ -80,6 +80,7 @@ Doria's ES modules plug into `server/src/config/container.js` behind these pure 
 - `SceneDivider.divide(transcript)` → `{ title, scenes: [4 scenes] }` *(core strips `sentence_start`/`sentence_end` after validation)*
 - `IllustrationGenerator.generate(prompt, referenceImages)` → raw image bytes *(max 4 refs, `<512×512`)*
 - `ImageCleaner.clean(imageBytes)` → PNG bytes
+- `ScenePromptBuilder.build(scene, storyCharacters, cast)` → `{ prompt, references, notes }` *(no API; builds each page's prompt from scene data)*
 - `FamilyCharacters` → TBD by Doria (no character tables or endpoints created yet)
 
 Real adapters for the first three live in `server/src/adapters/outbound/doria/` and are used when

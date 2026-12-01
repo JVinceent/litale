@@ -9,7 +9,7 @@ access, keys passed in by the composition root.
 | `groqSpeechToText.js` | `speechToText.transcribe(audioBytes)` | Whisper Large v3 on Groq |
 | `groqSceneDivider.js` | `sceneDivider.divide(transcript)` | GPT-OSS-120B on Groq |
 | `cloudflareIllustrationGenerator.js` | `illustrationGenerator.generate(prompt, referenceImages)` | FLUX.2 klein 4B on Cloudflare Workers AI |
-| `scenePromptBuilder.js` | none yet (see decision 2) | No API; builds the image prompt |
+| `scenePromptBuilder.js` | `scenePromptBuilder.build(scene, storyCharacters, cast)` | No API; builds the image prompt |
 
 `imageCleaner` still uses the fake adapter. `familyCharacters` (the character registry) is not
 built yet.
@@ -57,13 +57,13 @@ No extra npm dependencies are needed. The adapters use Node's built-in `fetch`, 
   used once, valid character ids, and actions mentioning only people in the scene. Calling
   again usually works. It waits and retries up to twice on HTTP 429 (rate limit).
 
-**`illustrationGenerator.generate(prompt, referenceImages)`** → `{ bytes, model, seed }`
+**`illustrationGenerator.generate(prompt, referenceImages)`** → `{ bytes, model, seed, width, height }`
 - `referenceImages`: up to 4 PNG or JPEG `Uint8Array`s, each smaller than 512×512. The prompt
   refers to them as "image 0" to "image 3", in that order.
 - Output is a JPEG, 1024×768 (landscape).
 - Each call uses a new random seed, so regenerating gives a different picture.
 
-**`buildScenePrompt(scene, characters, cast)`** → `{ prompt, references, notes }`
+**`scenePromptBuilder.build(scene, storyCharacters, cast)`** → `{ prompt, references, notes }`
 - `cast` is chosen by a person: `{ char_001: { design: 'female', lifeStage: 'adult' }, ... }`.
   Ages always come from `cast`, because the model's ages are often wrong. `notes` lists where
   the model suggested a different age.
@@ -72,21 +72,31 @@ No extra npm dependencies are needed. The adapters use Node's built-in `fetch`, 
 - The prompt applies the agreed page style: clean medium-weight outlines, white inside every
   shape, simple layered background, landscape.
 
-## Open decisions
+## How a coloring page is made
 
-Found by running `storyService` with these adapters against the memory backend:
+1. `POST /process`: `SpeechToText` then `SceneDivider`. The story keeps `storyCharacters`, and each
+   scene keeps `characters`, `setting`, `time` and `objects` (columns added in
+   `server/supabase/migrations/20261201000000_add_scene_details.sql`).
+2. `POST /approve-story`: the reviewer sends the scenes back, correcting actions, settings or
+   story characters where the model was wrong.
+3. `POST /scenes/:sceneId/coloring-pages` with a `cast`, chosen by the family:
+   ```json
+   { "cast": [
+     { "storyCharacterId": "char_001", "characterId": "<uuid>", "design": "female", "lifeStage": "adult" },
+     { "storyCharacterId": "char_002", "characterId": "<uuid>", "design": "male", "lifeStage": "adult" }
+   ] }
+   ```
+   `storyService` asks `scenePromptBuilder` for the prompt, loads each person's reference image
+   from `characterRefPath({ familyId, characterId, lifeStage, view: "face" })` in the order the
+   prompt names them, and records the page size the generator returns (1024×768).
+   A person in the scene without a `cast` entry returns **400**.
 
-1. **Keep the structured scene data.** `validateAndPrepareScenes` keeps only `id, position,
-   title, text, visual, audio_start, audio_end`, so `characters`, `setting`, `time` and
-   `objects` are dropped. The prompt builder needs them. Proposal: store them on the scene.
-2. **Build the prompt from scene data.** `generateSceneColoringPage` sends
-   `scene.visual ?? scene.text`, so pages get no page style and use the model's own wording,
-   including age mistakes a reviewer may have corrected. Proposal: call `buildScenePrompt`
-   with the approved cast and send its `prompt`. The port stays the same.
-3. **Page size.** Coloring page records are saved as 1024×1024, but pages are 1024×768.
-   Proposal: record the size the adapter returns, or set 1024×768.
-4. **Character data.** `buildScenePrompt` needs a design and life stage per character, plus
-   their reference images. This belongs to the `familyCharacters` port.
+Scenes without structured details (older stories, or the fake `SceneDivider`) keep the previous
+behaviour: the prompt is `visual`, and reference images come from `referencePaths`.
+
+**Temporary:** `cast` in the request stands in for the character registry. When
+`familyCharacters` exists, the design, life stage and reference image come from saved family
+characters instead.
 
 ## Known limits
 
