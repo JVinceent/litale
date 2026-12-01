@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import TopNav from './components/layout/TopNav';
 import RecordScreen from './screens/RecordScreen';
 import ReviewScreen from './screens/ReviewScreen';
+import PicturesScreen from './screens/PicturesScreen';
 import IllustrateScreen from './screens/IllustrateScreen';
 import ReadScreen from './screens/ReadScreen';
 import { DEFAULT_STEP } from './constants/steps';
@@ -13,7 +14,7 @@ const DEFAULT_STORYTELLER = { id: 'local-lola', familyId: 'local-family', name: 
 
 /**
  * App-level UI orchestration:
- *  - currentStep:    which of the 4 steps is shown
+ *  - currentStep:    which of the 5 steps is shown
  *  - stories:        the Family Story Tree (loaded via storyUseCases)
  *  - activeStoryId:  the tale moving through Review → Illustrate → Read
  *
@@ -112,12 +113,29 @@ export default function App() {
         existingCount: stories.length,
       });
       upsertStory(saved);
-      goToStep('illustrate');
+      goToStep('pictures');
     },
     [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, goToStep],
   );
 
+  // Step 3: the parent's who-is-who choices count as the characters' approval.
+  const handleApproveCharacters = useCallback(async () => {
+    const saved = await storyUseCases.approveCharacters({ story: activeStory, characterIds: [] });
+    upsertStory(saved);
+    return saved;
+  }, [storyUseCases, activeStory, upsertStory]);
+
   // Step 3 → 4
+  const handleSavePictures = useCallback(
+    async (pages) => {
+      const saved = await storyUseCases.savePictures({ story: activeStory, pages });
+      upsertStory(saved);
+      goToStep('illustrate');
+    },
+    [storyUseCases, activeStory, upsertStory, goToStep],
+  );
+
+  // Step 4 → 5
   const handleSaveIllustrations = useCallback(
     async ({ scenes, illustrations }) => {
       const saved = await storyUseCases.saveIllustrations({
@@ -157,6 +175,16 @@ export default function App() {
             story={activeStory}
             userName={currentUser.name}
             onApprove={handleApproveDraft}
+          />
+        );
+      case 'pictures':
+        return (
+          <PicturesScreen
+            key={activeStoryId ?? 'new'}
+            story={activeStory}
+            onApproveCharacters={handleApproveCharacters}
+            onDone={handleSavePictures}
+            onSkip={() => goToStep('illustrate')}
           />
         );
       case 'illustrate':

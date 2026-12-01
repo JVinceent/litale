@@ -1,6 +1,6 @@
 import { Headphones, Keyboard, Palette, Pencil } from 'lucide-react';
 
-// The four ways a child can join the story in Step 3.
+// The four ways a child can join the story in Step 4.
 export const ILLUSTRATE_MODES = [
   { id: 'listen', label: 'Listen', icon: Headphones, stageLabel: 'story narration' },
   { id: 'color', label: 'Color', icon: Palette, stageLabel: 'coloring canvas' },

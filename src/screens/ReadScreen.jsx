@@ -35,7 +35,7 @@ function StoryReader({ story, voiceId }) {
 }
 
 /**
- * STEP 4 · READ TOGETHER
+ * STEP 5 · READ TOGETHER
  *
  * Props
  *  - stories: everything in the Family Story Tree
@@ -51,7 +51,7 @@ export default function ReadScreen({ stories, isLoading = false, activeStoryId, 
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <div>
-        <Eyebrow>Step 4 · Read Together</Eyebrow>
+        <Eyebrow>Step 5 · Read Together</Eyebrow>
         <h1 className="mt-3 text-3xl font-bold leading-snug sm:text-4xl">{story?.title ?? 'Your family library'}</h1>
       </div>
 

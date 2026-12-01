@@ -26,7 +26,7 @@ const hasWork = (art) =>
   );
 
 /**
- * STEP 3 · ILLUSTRATE — a child (ages 6–9) listens, colors, draws, or types
+ * STEP 4 · ILLUSTRATE — a child (ages 6–9) listens, colors, draws, or types
  * for each scene. Artwork is kept per scene while they switch around.
  *
  * Props
@@ -139,7 +139,7 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <div>
-        <Eyebrow>Step 3 · Illustrate</Eyebrow>
+        <Eyebrow>Step 4 · Illustrate</Eyebrow>
         <h1 className="mt-3 text-3xl font-bold leading-snug sm:text-4xl">How would you like to join the story?</h1>
       </div>
 
