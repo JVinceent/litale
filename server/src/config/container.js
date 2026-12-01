@@ -15,14 +15,18 @@ import {
   createFakeSceneDivider,
   createFakeSpeechToText,
 } from '../adapters/outbound/fake/doriaFakeAdapters.js';
+import { createGroqSpeechToText } from '../adapters/outbound/doria/groqSpeechToText.js';
+import { createGroqSceneDivider } from '../adapters/outbound/doria/groqSceneDivider.js';
+import { createCloudflareIllustrationGenerator } from '../adapters/outbound/doria/cloudflareIllustrationGenerator.js';
 
 /**
  * Backend Composition Root.
  *
  * - STORAGE_MODE=memory (default): zero-setup local dev & automated tests.
  * - STORAGE_MODE=supabase: real Supabase Postgres + Auth + private Storage signed URLs.
- * - Doria's 4 pure data/bytes AI adapters plug in here via `overrides` or direct swap
- *   once Doria's ES modules are merged into this repo.
+ * - Doria's pure data/bytes AI adapters are used when their API keys are set
+ *   (GROQ_API_KEY; CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN). Without keys the fake
+ *   adapters stay in place, so local dev and tests run offline. `overrides` still wins.
  */
 export function createBackendContainer({ env = process.env, overrides = {} } = {}) {
   const storageMode = env.STORAGE_MODE ?? 'memory';
@@ -57,11 +61,20 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     fileStorage,
     authVerifier,
 
-    // Doria-owned AI ports (fake adapters until Doria plugs in his ES modules)
-    speechToText: createFakeSpeechToText(),
-    sceneDivider: createFakeSceneDivider(),
-    illustrationGenerator: createFakeIllustrationGenerator(),
-    imageCleaner: createFakeImageCleaner(),
+    // Doria-owned AI ports: real adapters when keys are configured, fakes otherwise.
+    speechToText: env.GROQ_API_KEY
+      ? createGroqSpeechToText({ apiKey: env.GROQ_API_KEY })
+      : createFakeSpeechToText(),
+    sceneDivider: env.GROQ_API_KEY
+      ? createGroqSceneDivider({ apiKey: env.GROQ_API_KEY })
+      : createFakeSceneDivider(),
+    illustrationGenerator: env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN
+      ? createCloudflareIllustrationGenerator({
+        accountId: env.CLOUDFLARE_ACCOUNT_ID,
+        token: env.CLOUDFLARE_API_TOKEN,
+      })
+      : createFakeIllustrationGenerator(),
+    imageCleaner: createFakeImageCleaner(), // real cleanup not ported yet
 
     ...overrides,
   };
