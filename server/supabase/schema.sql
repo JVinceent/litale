@@ -40,6 +40,7 @@ create table if not exists public.stories (
   approved_character_ids uuid[] not null default '{}',
   transcript text,                           -- Transcript.text
   word_timings jsonb,                        -- Transcript.words: [{ word, start, end }]
+  story_characters jsonb not null default '[]'::jsonb, -- SceneDivider people: [{ id, role, name, clothing }]
   illustrations jsonb not null default '{}'::jsonb, -- child step-3 fills/strokes/captions
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -57,6 +58,10 @@ create table if not exists public.scenes (
   visual text not null default '',
   audio_start double precision,
   audio_end double precision,
+  characters jsonb not null default '[]'::jsonb, -- [{ character_id, life_stage, action }]
+  setting text,
+  time_of_day text,
+  objects jsonb not null default '[]'::jsonb,    -- up to 3 key objects (strings)
   unique (story_id, position)
 );
 
