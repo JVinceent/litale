@@ -182,6 +182,21 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
     }),
   );
 
+  // "Ask": a proposal for one scene's picture details; nothing is saved.
+  app.post(
+    '/api/stories/:id/scenes/:sceneId/revise',
+    asyncRoute(async (req, res) => {
+      const proposal = await storyService.reviseScene({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+        sceneId: req.params.sceneId,
+        scene: req.body?.scene,
+        request: req.body?.request,
+      });
+      res.json(proposal);
+    }),
+  );
+
   // ── Coloring Pages (per scene, append-only per generationId) ────────────────
   app.post(
     '/api/stories/:id/scenes/:sceneId/coloring-pages',

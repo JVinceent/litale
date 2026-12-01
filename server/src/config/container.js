@@ -13,8 +13,10 @@ import {
   createFakeIllustrationGenerator,
   createFakeImageCleaner,
   createFakeSceneDivider,
+  createFakeSceneReviser,
   createFakeSpeechToText,
 } from '../adapters/outbound/fake/doriaFakeAdapters.js';
+import { createGroqSceneReviser } from '../adapters/outbound/doria/groqSceneReviser.js';
 import { createGroqSpeechToText } from '../adapters/outbound/doria/groqSpeechToText.js';
 import { createGroqSceneDivider } from '../adapters/outbound/doria/groqSceneDivider.js';
 import { createCloudflareIllustrationGenerator } from '../adapters/outbound/doria/cloudflareIllustrationGenerator.js';
@@ -74,6 +76,9 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     sceneDivider: env.GROQ_API_KEY
       ? createGroqSceneDivider({ apiKey: env.GROQ_API_KEY })
       : createFakeSceneDivider(),
+    sceneReviser: env.GROQ_API_KEY
+      ? createGroqSceneReviser({ apiKey: env.GROQ_API_KEY })
+      : createFakeSceneReviser(),
     illustrationGenerator: useCloudflare
       ? createCloudflareIllustrationGenerator({
         accountId: env.CLOUDFLARE_ACCOUNT_ID,
@@ -97,6 +102,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     imageCleaner: ports.imageCleaner,
     scenePromptBuilder: ports.scenePromptBuilder,
     builtinCharacterFaces: ports.builtinCharacterFaces,
+    sceneReviser: ports.sceneReviser,
     signedUrlTtlSeconds,
   });
 
