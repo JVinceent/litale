@@ -230,6 +230,101 @@ export function applyIllustrations(story, { scenes, illustrations }) {
   };
 }
 
+// ── Who is who: the built-in character designs a parent picks for each story person ──
+
+/** The approved built-in designs (one female, one male, six life stages each). */
+export const CHARACTER_DESIGNS = Object.freeze(['female', 'male']);
+
+const FEMALE_WORDS =
+  /\b(grandmother|grandma|lola|mother|mom|mommy|nanay|inay|mama|aunt|auntie|tita|sister|ate|girl|daughter|granddaughter|woman|lady|wife)\b/i;
+const MALE_WORDS =
+  /\b(grandfather|grandpa|lolo|father|dad|daddy|tatay|itay|papa|uncle|tito|brother|kuya|boy|son|grandson|man|husband)\b/i;
+
+/** A first guess at the design from a role such as "grandmother"; null when unclear. */
+export function guessDesign(role) {
+  if (typeof role !== 'string') return null;
+  if (FEMALE_WORDS.test(role)) return 'female';
+  if (MALE_WORDS.test(role)) return 'male';
+  return null;
+}
+
+const personLabel = (id, known) => {
+  if (known?.name && known?.role) return `${known.name} (${known.role})`;
+  return known?.name || known?.role || id;
+};
+
+/**
+ * The people who appear in at least one scene, in order of first appearance, with a
+ * suggested design and life stage for the parent to confirm. Scenes without structured
+ * `characters` (sample stories) have no people.
+ */
+export function listStoryPeople(story) {
+  const known = new Map((story?.storyCharacters ?? []).map((c) => [c.id, c]));
+  const people = new Map();
+  for (const scene of story?.scenes ?? []) {
+    for (const c of Array.isArray(scene.characters) ? scene.characters : []) {
+      const id = c?.character_id;
+      if (typeof id !== 'string') continue;
+      const stage = CHARACTER_LIFE_STAGES.includes(c.life_stage) ? c.life_stage : null;
+      const existing = people.get(id);
+      if (existing) {
+        existing.suggestedLifeStage ??= stage;
+        continue;
+      }
+      const info = known.get(id);
+      people.set(id, {
+        id,
+        label: personLabel(id, info),
+        suggestedDesign: guessDesign(info?.role),
+        suggestedLifeStage: stage,
+      });
+    }
+  }
+  return [...people.values()];
+}
+
+const isChosen = (choice) =>
+  CHARACTER_DESIGNS.includes(choice?.design) && CHARACTER_LIFE_STAGES.includes(choice?.lifeStage);
+
+/**
+ * Why a scene's picture cannot be made with this cast yet, or null when it can.
+ * `cast` is { [storyCharacterId]: { design, lifeStage } }.
+ */
+export function sceneCastProblem(scene, cast = {}, people = []) {
+  const ids = (Array.isArray(scene?.characters) ? scene.characters : [])
+    .map((c) => c?.character_id)
+    .filter((id) => typeof id === 'string');
+  const label = (id) => people.find((p) => p.id === id)?.label ?? id;
+
+  const missing = ids.find((id) => !isChosen(cast[id]));
+  if (missing) return `Choose who ${label(missing)} is.`;
+
+  // Only one design per gender exists, so two people with the same choice would be twins.
+  const where = scene.position ? ` in scene ${scene.position}` : '';
+  const seen = new Map();
+  for (const id of ids) {
+    const key = `${cast[id].design}/${cast[id].lifeStage}`;
+    if (seen.has(key)) {
+      return `${label(seen.get(key))} and ${label(id)} would look the same${where}. Pick a different age for one of them.`;
+    }
+    seen.set(key, id);
+  }
+  return null;
+}
+
+/** The cast as the backend expects it: [{ storyCharacterId, design, lifeStage }]. */
+export function castToList(cast = {}) {
+  return Object.entries(cast)
+    .filter(([, choice]) => isChosen(choice))
+    .map(([storyCharacterId, { design, lifeStage }]) => ({ storyCharacterId, design, lifeStage }));
+}
+
+/** A coloring page as stored on the story: paths only, never short-lived signed URLs. */
+export function toStoredColoringPage(page) {
+  const signed = new Set(['rawUrl', 'pageUrl', 'imageUrl']);
+  return Object.fromEntries(Object.entries(page ?? {}).filter(([key]) => !signed.has(key)));
+}
+
 export function sortStoriesNewestFirst(stories) {
   return [...stories].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 }

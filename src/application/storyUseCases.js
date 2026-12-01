@@ -6,8 +6,12 @@ import {
   applyIllustrations,
   buildStoryTitle,
   canGenerateColoringPages,
+  castToList,
+  listStoryPeople,
   normalizeScenes,
+  sceneCastProblem,
   sortStoriesNewestFirst,
+  toStoredColoringPage,
   transcriptToParagraphs,
   validateScenes,
 } from '../domain/story.js';
@@ -21,6 +25,7 @@ import {
  *   auth: import('../domain/ports').AuthPort,
  *   fileStorage: import('../domain/ports').FileStoragePort,
  *   voiceNarrator: import('../domain/ports').VoiceNarratorPort,
+ *   coloringPages: import('../domain/ports').ColoringPagesPort,
  *   speechToText: import('../domain/ports').SpeechToTextPort,
  *   sceneDivider: import('../domain/ports').SceneDividerPort,
  *   familyCharacters: import('../domain/ports').FamilyCharactersPort,
@@ -33,6 +38,7 @@ export function createStoryUseCases({
   auth,
   fileStorage,
   voiceNarrator,
+  coloringPages,
   speechToText,
   sceneDivider,
   familyCharacters,
@@ -43,6 +49,7 @@ export function createStoryUseCases({
   assertPort('auth', auth);
   assertPort('fileStorage', fileStorage);
   assertPort('voiceNarrator', voiceNarrator);
+  assertPort('coloringPages', coloringPages);
   assertPort('speechToText', speechToText);
   assertPort('sceneDivider', sceneDivider);
   assertPort('familyCharacters', familyCharacters);
@@ -187,6 +194,40 @@ export function createStoryUseCases({
       });
 
       const next = applyColoringPage(story, cleaned);
+      return storyRepository.saveStory(next);
+    },
+
+    /**
+     * Pictures step: the backend draws one scene with the built-in faces the parent chose.
+     * `cast` is { [storyCharacterId]: { design, lifeStage } }. Each call makes a new version.
+     */
+    async makeScenePicture({ story, sceneId, cast = {} }) {
+      if (!canGenerateColoringPages(story)) {
+        throw new Error('Pictures can only be made after the story and its characters are approved.');
+      }
+      const scene = story.scenes?.find((s) => s.id === sceneId);
+      if (!scene) {
+        throw new Error(`Scene "${sceneId}" was not found on story "${story.id}".`);
+      }
+      const problem = sceneCastProblem(scene, cast, listStoryPeople(story));
+      if (problem) throw new Error(problem);
+      return coloringPages.generate({ storyId: story.id, sceneId, cast: castToList(cast) });
+    },
+
+    async listScenePictures({ story, sceneId }) {
+      return coloringPages.list({ storyId: story.id, sceneId });
+    },
+
+    async reviewScenePicture({ story, sceneId, generationId, status }) {
+      return coloringPages.review({ storyId: story.id, sceneId, generationId, status });
+    },
+
+    /** Keeps the accepted page of each scene on the story ({ [sceneId]: page }). */
+    async savePictures({ story, pages = {} }) {
+      const next = Object.values(pages).reduce(
+        (acc, page) => applyColoringPage(acc, toStoredColoringPage(page)),
+        story,
+      );
       return storyRepository.saveStory(next);
     },
 

@@ -8,6 +8,8 @@ import { createHttpStoryRepository } from '../adapters/outbound/http/httpStoryRe
 import { createHttpAuthAdapter } from '../adapters/outbound/http/httpAuthAdapter.js';
 import { createHttpFileStorage } from '../adapters/outbound/http/httpFileStorage.js';
 import { createHttpStoryPipelineAdapters } from '../adapters/outbound/http/httpStoryPipelineAdapter.js';
+import { createHttpColoringPages } from '../adapters/outbound/http/httpColoringPages.js';
+import { createMockColoringPages } from '../adapters/outbound/mock/mockColoringPages.js';
 import { createMediaRecorderAdapter } from '../adapters/outbound/browser/mediaRecorderAdapter.js';
 import {
   createFakeFamilyCharacters,
@@ -56,6 +58,7 @@ export function createAppServices({
     auth: useHttp ? createHttpAuthAdapter(backendHttp) : createMockAuthAdapter(),
     fileStorage: useHttp ? createHttpFileStorage(backendHttp) : createMockFileStorage(),
     voiceNarrator: createMockVoiceNarrator(),
+    coloringPages: useHttp ? createHttpColoringPages(backendHttp) : createMockColoringPages(),
 
     // Backend-proxied AI workflow in http mode; fake adapters in offline mock mode
     speechToText: pipelineHttp ? pipelineHttp.speechToText : createFakeSpeechToText(),

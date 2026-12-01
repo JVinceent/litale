@@ -7,6 +7,7 @@
  *   - fileStorage
  *   - audioRecorder
  *   - voiceNarrator (optional narration port; fake adapter for now)
+ *   - coloringPages (scene pictures made by the backend)
  *
  * Owned by Doria (separate repo — ports + FAKE adapters ONLY here):
  *   - speechToText
@@ -23,6 +24,7 @@ export const PORT_METHODS = Object.freeze({
   fileStorage: ['uploadFile', 'getFileUrl'],
   audioRecorder: ['start', 'pause', 'resume', 'stop', 'reset'],
   voiceNarrator: ['synthesizeVoice'],
+  coloringPages: ['generate', 'list', 'review'],
 
   // Doria-owned ports (fake adapters only until integration)
   speechToText: ['transcribe'],
@@ -87,6 +89,21 @@ export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[por
  *   text: string,
  *   voiceId?: string|null,
  * }) => Promise<{ audioUrl: string|null, wordTimings: import('./story').WordTiming[]|null }>} synthesizeVoice
+ *
+ * @typedef {Object} ColoringPagesPort  (backend makes the page: prompt → image → cleanup)
+ * @property {(input: {
+ *   storyId: string,
+ *   sceneId: string,
+ *   cast: Array<{ storyCharacterId: string, design: 'female'|'male', lifeStage: string }>,
+ * }) => Promise<import('./story').ColoringPage & { pageUrl: string|null }>} generate
+ * @property {(input: { storyId: string, sceneId: string }) => Promise<import('./story').ColoringPage[]>} list
+ *   Newest first.
+ * @property {(input: {
+ *   storyId: string,
+ *   sceneId: string,
+ *   generationId: string,
+ *   status: 'accepted'|'rejected',
+ * }) => Promise<import('./story').ColoringPage>} review
  *
  * ── Doria-owned ports (ports + fake adapters only) ───────────────────────────
  *
