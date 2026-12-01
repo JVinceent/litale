@@ -7,6 +7,7 @@ import MicButton from '../components/record/MicButton';
 import Waveform from '../components/record/Waveform';
 import RecordingStatus from '../components/record/RecordingStatus';
 import StoryPromptsCard from '../components/record/StoryPromptsCard';
+import UploadRecording from '../components/record/UploadRecording';
 import MascotCard from '../components/mascot/MascotCard';
 import { useRecorder } from '../hooks/useRecorder';
 import { MASCOT_MESSAGES, allRecordMessages, getPrompt } from '../constants/mascotMessages';
@@ -69,6 +70,20 @@ export default function RecordScreen({ userName, onSaveRecording }) {
     }
   };
 
+  // An uploaded audio file takes the place of a microphone recording.
+  const handleUseUpload = async ({ file, durationSeconds }) => {
+    setConfirmingRestart(false);
+    setIsSaving(true);
+    setMascotMessage(MASCOT_MESSAGES.saving(userName));
+    try {
+      await onSaveRecording({ durationSeconds, audioBlob: file, promptId: selectedPromptId });
+    } catch {
+      setMascotMessage(`Hmm, I couldn't save that file right now, ${userName}. Please try again.`);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:gap-8">
       {/* ── Main recording card ─────────────────────────────── */}
@@ -103,6 +118,10 @@ export default function RecordScreen({ userName, onSaveRecording }) {
           <PillButton variant="secondary" icon={Save} onClick={handleStopAndSave} disabled={isSaving}>
             {isSaving ? 'Saving…' : 'Stop & Save'}
           </PillButton>
+        </div>
+
+        <div className="mt-6 border-t border-litale-border pt-6">
+          <UploadRecording disabled={recorder.isRecording} isSaving={isSaving} onUse={handleUseUpload} />
         </div>
       </Card>
 

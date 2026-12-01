@@ -24,7 +24,11 @@ export function createHttpStoryRepository(httpClient) {
     }) {
       const formData = new FormData();
       if (audioBlob) {
-        const ext = audioBlob.type?.includes('mp4') ? 'm4a' : 'webm';
+        // An uploaded file keeps its own extension; a browser recording is m4a or webm.
+        const uploadedExt = typeof audioBlob.name === 'string' && audioBlob.name.includes('.')
+          ? audioBlob.name.split('.').pop().toLowerCase()
+          : null;
+        const ext = uploadedExt ?? (audioBlob.type?.includes('mp4') ? 'm4a' : 'webm');
         formData.append('audio', audioBlob, `recording.${ext}`);
       }
       if (familyId) formData.append('familyId', familyId);

@@ -199,5 +199,6 @@ export function mimeTypeToAudioExt(mimeType = '') {
   if (lower.includes('mpeg') || lower.includes('mp3')) return 'mp3';
   if (lower.includes('wav')) return 'wav';
   if (lower.includes('ogg')) return 'ogg';
+  if (lower.includes('flac')) return 'flac';
   return 'webm';
 }

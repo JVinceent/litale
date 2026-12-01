@@ -125,6 +125,61 @@ export function buildStoryTitle({ narratorName = 'Lola', promptLabel = null, exi
     : `${narratorName}'s Tale #${existingCount + 1}`;
 }
 
+// ── Uploaded recordings ──
+
+/** The backend and speech-to-text accept up to 25 MB. */
+export const MAX_AUDIO_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+const AUDIO_TYPES_BY_EXTENSION = Object.freeze({
+  m4a: 'audio/mp4',
+  mp4: 'audio/mp4',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  webm: 'audio/webm',
+  flac: 'audio/flac',
+});
+
+export const AUDIO_UPLOAD_EXTENSIONS = Object.freeze(Object.keys(AUDIO_TYPES_BY_EXTENSION));
+
+// Other names browsers use for the same formats.
+const SUPPORTED_AUDIO_TYPES = new Set([
+  ...Object.values(AUDIO_TYPES_BY_EXTENSION),
+  'audio/m4a',
+  'audio/x-m4a',
+  'audio/mp3',
+  'audio/x-wav',
+  'audio/wave',
+  'audio/x-flac',
+]);
+
+/**
+ * Whether a chosen or dropped file can be used as the story recording.
+ * Returns { ok, error, type }; `type` is filled in from the name when the browser left it empty.
+ */
+export function checkAudioUpload(file) {
+  if (!file || typeof file.name !== 'string') {
+    return { ok: false, error: 'Choose an audio file.', type: '' };
+  }
+  // A known audio extension wins, because browsers often give .m4a a generic or video type.
+  const ext = file.name.includes('.') ? file.name.toLowerCase().split('.').pop() : '';
+  const extType = AUDIO_TYPES_BY_EXTENSION[ext];
+  const givenType = String(file.type ?? '').toLowerCase();
+  let type = '';
+  if (extType) type = SUPPORTED_AUDIO_TYPES.has(givenType) ? givenType : extType;
+  else if (!ext && SUPPORTED_AUDIO_TYPES.has(givenType)) type = givenType;
+  if (!type) {
+    return { ok: false, error: 'That is not an audio file. Use MP3, M4A, WAV, OGG, WEBM or FLAC.', type };
+  }
+  if (!file.size) {
+    return { ok: false, error: 'That audio file is empty.', type };
+  }
+  if (file.size > MAX_AUDIO_UPLOAD_BYTES) {
+    return { ok: false, error: 'That file is too big. Use a recording of 25 MB or less.', type };
+  }
+  return { ok: true, error: '', type };
+}
+
 export function normalizeScenes(scenes = []) {
   return scenes.map((scene, index) => ({
     ...scene,
