@@ -90,6 +90,7 @@ export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[por
  *   sceneId: string,
  *   text: string,
  *   voiceId?: string|null,
+ *   language?: 'en'|'tl',
  * }) => Promise<{ audioUrl: string|null, wordTimings: import('./story').WordTiming[]|null }>} synthesizeVoice
  *
  * @typedef {Object} ColoringPagesPort  (backend makes the page: prompt → image → cleanup)

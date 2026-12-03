@@ -14,12 +14,12 @@ import WhoIsWho from './WhoIsWho';
 import { hasPictureDetails } from '../../domain/story';
 
 const fieldClass =
-  'w-full rounded-2xl border-2 border-litale-forest bg-white px-4 py-3 text-lg leading-relaxed focus:outline-none focus-visible:ring-2 focus-visible:ring-litale-forest';
+  'w-full rounded-2xl border-2 border-litale-forest bg-litale-card px-4 py-3 text-lg leading-relaxed text-litale-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-litale-forest';
 
 function Section({ title, children }) {
   return (
     <section className="flex flex-col gap-3 border-t border-litale-border pt-5">
-      <h3 className="text-base font-semibold uppercase tracking-[0.14em] text-litale-forest-muted">{title}</h3>
+      <h3 className="text-base font-semibold text-litale-forest-muted">{title}</h3>
       {children}
     </section>
   );
@@ -184,7 +184,7 @@ export default function ScenePopup({
       aria-labelledby="scene-popup-title"
       onClose={onClose}
       onClick={(e) => e.target === dialogRef.current && onClose()}
-      className="m-auto max-h-[92vh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-3xl border border-litale-border bg-litale-card p-0 text-litale-ink backdrop:bg-litale-ink/40 backdrop:backdrop-blur-sm"
+      className="m-auto max-h-[92vh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-3xl border border-litale-line bg-litale-card p-0 text-litale-ink shadow-xl backdrop:bg-[#1E2923]/50 backdrop:backdrop-blur-sm"
     >
       <div className="flex flex-col gap-5 p-6 sm:p-8">
         <div className="flex items-center justify-between gap-4">
@@ -204,7 +204,7 @@ export default function ScenePopup({
         {/* 1 · Words and 2 · Picture details */}
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-base font-semibold uppercase tracking-[0.14em] text-litale-forest-muted">Words</h3>
+            <h3 className="text-base font-semibold text-litale-forest-muted">Words</h3>
             <PillButton
               size="md"
               variant="secondary"
@@ -321,7 +321,7 @@ export default function ScenePopup({
               </PillButton>
             )}
             {entry.state === 'accepted' && (
-              <span className="inline-flex items-center gap-1 self-center rounded-full bg-litale-mint px-4 py-2 text-base font-semibold text-litale-forest">
+              <span className="inline-flex items-center gap-1 self-center rounded-full bg-litale-mint px-4 py-2 text-base font-semibold text-litale-mint-ink">
                 <Check aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} /> Accepted
               </span>
             )}

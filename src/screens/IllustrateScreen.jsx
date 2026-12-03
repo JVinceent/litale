@@ -1,23 +1,39 @@
-import { useMemo, useState } from 'react';
-import { Check } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Eye, EyeOff } from 'lucide-react';
 import Eyebrow from '../components/ui/Eyebrow';
 import PillButton from '../components/ui/PillButton';
-import ModeCards from '../components/illustrate/ModeCards';
-import ToolStrip from '../components/illustrate/ToolStrip';
+import ModeSwitcher from '../components/illustrate/ModeSwitcher';
+import ColorDock from '../components/illustrate/ColorDock';
+import ToolTray from '../components/illustrate/ToolTray';
 import ColoringStage from '../components/illustrate/ColoringStage';
 import PageColoringStage from '../components/illustrate/PageColoringStage';
-import { useScenePages } from '../hooks/useScenePages';
 import StrokeCanvas from '../components/illustrate/StrokeCanvas';
+import TracingGuide from '../components/illustrate/TracingGuide';
 import ListenPanel from '../components/illustrate/ListenPanel';
 import TypePanel from '../components/illustrate/TypePanel';
 import SceneSwitcher from '../components/illustrate/SceneSwitcher';
-import { getSceneArt } from '../components/illustrate/sceneArt';
-import { DEFAULT_ILLUSTRATE_MODE, DRAW_PEN_SIZE, ILLUSTRATE_MODES, SWATCHES } from '../constants/illustrate';
+import { getSceneTemplate } from '../components/assets/SceneArtwork';
+import { useScenePages } from '../hooks/useScenePages';
+import {
+  DEFAULT_BRUSH_SIZE,
+  DEFAULT_COLOR,
+  DEFAULT_ILLUSTRATE_MODE,
+  DEFAULT_TOOLS,
+  ILLUSTRATE_MODES,
+  strokeWidthFor,
+} from '../constants/illustrate';
 import { MANGO_TREE_STORY } from '../constants/sampleStories';
 
 // One child's work on one scene. `fills` colors the sample drawing's shapes; `pageFills` are
 // taps on a generated coloring page ({ x, y, color } in page pixels).
 const EMPTY_ART = { fills: {}, pageFills: [], colorStrokes: [], drawStrokes: [], caption: '' };
+
+// Undo keeps the last few snapshots of the canvas part each mode changes.
+const MAX_UNDO = 40;
+const SNAPSHOT = {
+  color: (art) => ({ fills: art.fills, pageFills: art.pageFills, colorStrokes: art.colorStrokes }),
+  draw: (art) => ({ drawStrokes: art.drawStrokes }),
+};
 
 const hasWork = (art) =>
   Boolean(
@@ -29,9 +45,15 @@ const hasWork = (art) =>
         art.caption?.trim()),
   );
 
+const withoutKey = (object, key) => {
+  const { [key]: _removed, ...rest } = object;
+  return rest;
+};
+
 /**
- * STEP 3 · ILLUSTRATE — a child (ages 6–9) listens, colors, draws, or types
- * for each scene. Artwork is kept per scene while they switch around.
+ * STEP 3 · ILLUSTRATE — a "kid's whiteboard toy". A child (ages 6–9) listens,
+ * colors, draws, or types for each scene; the board is the centrepiece and the
+ * crayons / tray only appear in Color and Draw modes. Artwork is kept per scene.
  *
  * Props
  *  - story: the active story (falls back to the sample draft if none yet)
@@ -42,11 +64,15 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
   const scenes = story?.scenes ?? MANGO_TREE_STORY.scenes;
 
   const [mode, setMode] = useState(DEFAULT_ILLUSTRATE_MODE);
-  const [tool, setTool] = useState('fill');
-  const [color, setColor] = useState(SWATCHES[0].hex);
+  const [tools, setTools] = useState(DEFAULT_TOOLS); // per mode: { color: 'fill', draw: 'brush' }
+  const [brushSize, setBrushSize] = useState(DEFAULT_BRUSH_SIZE);
+  const [color, setColor] = useState(DEFAULT_COLOR);
+  const [showGuide, setShowGuide] = useState(true);
   const [sceneIndex, setSceneIndex] = useState(0);
   const [artwork, setArtwork] = useState(() => story?.illustrations ?? {});
   const [isSaving, setIsSaving] = useState(false);
+  // "sceneId:mode" → snapshots to step back through
+  const [history, setHistory] = useState({});
 
   // Accepted coloring pages from Review; scenes without one keep the sample drawing.
   const { pages } = useScenePages(story);
@@ -55,8 +81,14 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
   const scene = scenes[sceneIndex];
   const pageUrl = brokenPages[scene.id] ? null : (pages[scene.id] ?? null);
   const sceneNumber = sceneIndex + 1;
+  const sceneArt = getSceneTemplate(scene.id, sceneIndex);
   const art = { ...EMPTY_ART, ...artwork[scene.id] };
   const stageLabel = ILLUSTRATE_MODES.find((m) => m.id === mode).stageLabel;
+  // Canvas modes keep a strict 4:3 board with crayons and a tray;
+  // Listen / Type words hide them so kids never see paints they can't use.
+  const isCanvasMode = mode === 'color' || mode === 'draw';
+  const tool = tools[mode];
+  const strokeWidth = isCanvasMode ? strokeWidthFor(mode, tool, brushSize) : 0;
 
   const startedIds = useMemo(
     () => new Set(Object.keys(artwork).filter((id) => hasWork(artwork[id]))),
@@ -69,15 +101,80 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
       return { ...prev, [sceneId]: { ...current, ...change(current) } };
     });
 
-  const handleClear = () => {
-    if (mode === 'color') updateArt(scene.id, () => ({ fills: {}, pageFills: [], colorStrokes: [] }));
-    if (mode === 'draw') updateArt(scene.id, () => ({ drawStrokes: [] }));
+  // Every coloring/drawing change saves a snapshot first, so it can be undone.
+  const changeCanvasArt = (kind, change) => {
+    const key = `${scene.id}:${kind}`;
+    const before = SNAPSHOT[kind](art);
+    setHistory((prev) => ({ ...prev, [key]: [...(prev[key] ?? []), before].slice(-MAX_UNDO) }));
+    updateArt(scene.id, change);
+  };
+
+  const historyKey = `${scene.id}:${mode}`;
+  const canUndo = (history[historyKey]?.length ?? 0) > 0;
+
+  const handleUndo = () => {
+    const stack = history[historyKey];
+    if (!stack?.length) return;
+    const previous = stack[stack.length - 1];
+    setHistory((prev) => ({ ...prev, [historyKey]: stack.slice(0, -1) }));
+    updateArt(scene.id, () => previous);
   };
 
   const canClear =
     mode === 'color'
       ? Object.keys(art.fills).length > 0 || art.pageFills.length > 0 || art.colorStrokes.length > 0
       : art.drawStrokes.length > 0;
+
+  // Clearing is undoable too, so no "are you sure?" pop-up is needed.
+  const handleClear = () => {
+    if (!canClear) return;
+    if (mode === 'color') changeCanvasArt('color', () => ({ fills: {}, pageFills: [], colorStrokes: [] }));
+    if (mode === 'draw') changeCanvasArt('draw', () => ({ drawStrokes: [] }));
+  };
+
+  const handleFillRegion = (regionId) => {
+    if (art.fills[regionId] === color) return; // same colour again — nothing to undo
+    changeCanvasArt('color', (cur) => ({ fills: { ...cur.fills, [regionId]: color } }));
+  };
+
+  const handleClearRegion = (regionId) => {
+    if (!art.fills[regionId]) return;
+    changeCanvasArt('color', (cur) => ({ fills: withoutKey(cur.fills, regionId) }));
+  };
+
+  // Crayon or eraser stroke on the coloring page. An eraser tap also clears the
+  // shape underneath — both in one undo step.
+  const handleColorStroke = (stroke, regionId) =>
+    changeCanvasArt('color', (cur) => ({
+      colorStrokes: [...cur.colorStrokes, stroke],
+      fills: regionId ? withoutKey(cur.fills, regionId) : cur.fills,
+    }));
+
+  // The same two changes on a generated coloring page. An eraser tap also clears the fill
+  // under it, which is stored as a fill with paper white.
+  const handlePageFill = (fill) => changeCanvasArt('color', (cur) => ({ pageFills: [...cur.pageFills, fill] }));
+
+  const handlePageStroke = (stroke, clearedFill) =>
+    changeCanvasArt('color', (cur) => ({
+      colorStrokes: [...cur.colorStrokes, stroke],
+      pageFills: clearedFill ? [...cur.pageFills, clearedFill] : cur.pageFills,
+    }));
+
+  // Ctrl/Cmd + Z while coloring or drawing (not while typing in a box).
+  const undoRef = useRef(handleUndo);
+  undoRef.current = handleUndo;
+  useEffect(() => {
+    if (!isCanvasMode) return undefined;
+    const onKeyDown = (event) => {
+      const typing = /^(INPUT|TEXTAREA)$/.test(event.target.tagName);
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !typing) {
+        event.preventDefault();
+        undoRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isCanvasMode]);
 
   const handleDone = async () => {
     setIsSaving(true);
@@ -114,15 +211,19 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
         );
       case 'draw':
         return (
-          <StrokeCanvas
-            key={scene.id}
-            strokes={art.drawStrokes}
-            onAddStroke={(stroke) => updateArt(scene.id, (cur) => ({ drawStrokes: [...cur.drawStrokes, stroke] }))}
-            color={color}
-            size={DRAW_PEN_SIZE}
-            label={`Scene ${sceneNumber} drawing`}
-            className="h-full w-full"
-          />
+          <div className="relative h-full w-full">
+            {showGuide && <TracingGuide art={sceneArt} pageUrl={pageUrl} />}
+            <StrokeCanvas
+              key={scene.id}
+              strokes={art.drawStrokes}
+              onAddStroke={(stroke) => changeCanvasArt('draw', (cur) => ({ drawStrokes: [...cur.drawStrokes, stroke] }))}
+              color={color}
+              size={strokeWidth}
+              erase={tool === 'eraser'}
+              label={`Scene ${sceneNumber} drawing`}
+              className="absolute inset-0 h-full w-full"
+            />
+          </div>
         );
       case 'color':
       default:
@@ -135,9 +236,10 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
               strokes={art.colorStrokes}
               tool={tool}
               color={color}
+              size={strokeWidth}
               label={`Scene ${sceneNumber} coloring page`}
-              onAddFill={(fill) => updateArt(scene.id, (cur) => ({ pageFills: [...cur.pageFills, fill] }))}
-              onAddStroke={(stroke) => updateArt(scene.id, (cur) => ({ colorStrokes: [...cur.colorStrokes, stroke] }))}
+              onAddFill={handlePageFill}
+              onAddStroke={handlePageStroke}
               onFallback={() => setBrokenPages((prev) => ({ ...prev, [scene.id]: true }))}
             />
           );
@@ -145,73 +247,101 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
         return (
           <ColoringStage
             key={scene.id}
-            art={getSceneArt(scene.id, sceneIndex)}
+            art={sceneArt}
             fills={art.fills}
             strokes={art.colorStrokes}
             tool={tool}
             color={color}
+            size={strokeWidth}
             label={`Scene ${sceneNumber} coloring picture`}
-            onFillRegion={(regionId) => updateArt(scene.id, (cur) => ({ fills: { ...cur.fills, [regionId]: color } }))}
-            onAddStroke={(stroke) => updateArt(scene.id, (cur) => ({ colorStrokes: [...cur.colorStrokes, stroke] }))}
+            onFillRegion={handleFillRegion}
+            onClearRegion={handleClearRegion}
+            onAddStroke={handleColorStroke}
           />
         );
     }
   };
 
-  // Canvas modes keep a strict 4:3 shape; text modes may grow on narrow phones.
-  const isCanvasMode = mode === 'color' || mode === 'draw';
-
   return (
-    <div className="flex flex-col gap-6 lg:gap-8">
-      <div>
-        <Eyebrow>Step 3 · Illustrate</Eyebrow>
-        <h1 className="mt-3 text-3xl font-bold leading-snug sm:text-4xl">How would you like to join the story?</h1>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <Eyebrow>Step 3 · Illustrate</Eyebrow>
+          <h1 className="mt-2 text-2xl font-bold leading-snug sm:text-3xl">How would you like to join the story?</h1>
+        </div>
       </div>
 
-      <ModeCards selectedMode={mode} onSelectMode={setMode} />
+      <ModeSwitcher selectedMode={mode} onSelectMode={setMode} />
 
-      <div className="grid gap-4 lg:grid-cols-[auto_minmax(0,1fr)_260px] lg:gap-6">
-        <div className="lg:self-start">
-          <ToolStrip
-            mode={mode}
-            color={color}
-            onSelectColor={setColor}
-            tool={tool}
-            onSelectTool={setTool}
-            onClear={handleClear}
-            canClear={canClear}
-          />
-        </div>
+      <div
+        className={`grid gap-4 lg:gap-6 ${
+          isCanvasMode ? 'lg:grid-cols-[auto_minmax(0,1fr)_240px]' : 'lg:grid-cols-[minmax(0,1fr)_240px]'
+        }`}
+      >
+        {isCanvasMode && (
+          <div className="animate-fade-in lg:self-start">
+            <ColorDock color={color} onSelectColor={setColor} />
+          </div>
+        )}
 
+        {/* ── The whiteboard ─────────────────────────────── */}
         <section
           aria-label={`Scene ${sceneNumber} · ${stageLabel}`}
-          className="rounded-3xl border border-litale-border bg-white p-3 sm:p-5"
+          className="overflow-hidden rounded-3xl border-4 border-litale-line bg-litale-board shadow-[inset_0_2px_10px_rgba(30,41,35,0.08)]"
         >
-          <div className="rounded-2xl border-2 border-dashed border-litale-sage p-2 sm:p-3">
+          <div className="p-3 sm:p-4">
             <div
-              className={`relative w-full overflow-hidden rounded-xl bg-white ${
-                isCanvasMode ? 'aspect-[4/3]' : 'min-h-[300px] sm:aspect-[4/3] sm:min-h-0'
+              className={`relative w-full overflow-hidden rounded-2xl shadow-[inset_0_1px_6px_rgba(30,41,35,0.10)] ${
+                isCanvasMode
+                  ? 'aspect-[4/3] bg-[#FCFDFB] dark:brightness-[0.88]'
+                  : 'min-h-[300px] bg-litale-board sm:aspect-[4/3] sm:min-h-0'
               }`}
             >
               <div className={isCanvasMode ? 'absolute inset-0' : 'h-full sm:absolute sm:inset-0 sm:overflow-y-auto'}>
                 {renderStage()}
               </div>
+
+              {mode === 'draw' && (
+                <button
+                  type="button"
+                  onClick={() => setShowGuide((on) => !on)}
+                  aria-pressed={showGuide}
+                  className={`absolute right-3 top-3 z-10 inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 text-base font-semibold shadow-sm transition-colors duration-200 ${
+                    showGuide
+                      ? 'border-litale-forest bg-litale-mint text-litale-mint-ink'
+                      : 'border-litale-line bg-white text-[#2C4A32] hover:bg-litale-mint'
+                  }`}
+                >
+                  {showGuide ? (
+                    <Eye aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+                  ) : (
+                    <EyeOff aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+                  )}
+                  Tracing Guide: {showGuide ? 'On' : 'Off'}
+                </button>
+              )}
             </div>
           </div>
-          <p className="mt-3 text-center text-base text-litale-ink/60">
-            Scene {sceneNumber} · {stageLabel}
-          </p>
+
+          {isCanvasMode && (
+            <ToolTray
+              mode={mode}
+              tool={tool}
+              onSelectTool={(id) => setTools((prev) => ({ ...prev, [mode]: id }))}
+              color={color}
+              size={brushSize}
+              onSelectSize={setBrushSize}
+              onUndo={handleUndo}
+              canUndo={canUndo}
+              onClear={handleClear}
+              canClear={canClear}
+            />
+          )}
         </section>
 
         <div className="flex flex-col gap-4">
           <SceneSwitcher scenes={scenes} selectedIndex={sceneIndex} onSelect={setSceneIndex} startedIds={startedIds} />
-          <PillButton
-            variant="primary"
-            icon={Check}
-            onClick={handleDone}
-            disabled={isSaving}
-            className="w-full lg:mt-auto"
-          >
+          <PillButton variant="primary" icon={Check} onClick={handleDone} busy={isSaving} className="w-full lg:mt-auto">
             {isSaving ? 'Saving…' : 'Done'}
           </PillButton>
         </div>
