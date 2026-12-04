@@ -9,8 +9,6 @@ export const MASCOT_MESSAGES = {
   saving: () => 'Tucking your story somewhere safe…',
   micBlocked: (name) => `I can't hear you yet, ${name}. Allow the microphone in your browser, then try again.`,
   micMissing: (name) => `I can't find a working microphone, ${name}. Check it, or upload a recording below.`,
-  confirmRestart: (name) =>
-    `Start a brand-new tale, ${name}? Tap “Yes, start over” and I'll listen from the beginning.`,
 };
 
 // "Need an idea?" prompts. `message` is what Pagong says when the prompt is chosen.

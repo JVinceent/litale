@@ -13,6 +13,7 @@ import MascotCard from '../components/mascot/MascotCard';
 import { useRecorder } from '../hooks/useRecorder';
 import { usePopup } from '../adapters/inbound/PopupContext';
 import { MASCOT_MESSAGES, allRecordMessages, getPrompt } from '../constants/mascotMessages';
+import { restartTale } from '../utils/restartTale';
 
 /**
  * STEP 1 · RECORD
@@ -27,7 +28,6 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
   const popup = usePopup();
   const [selectedPromptId, setSelectedPromptId] = useState(null);
   const [mascotMessage, setMascotMessage] = useState(MASCOT_MESSAGES.idle(userName));
-  const [confirmingRestart, setConfirmingRestart] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   // A tale is under way (recording, or paused with something captured).
   const isActive = recorder.isRecording || recorder.hasRecording;
@@ -62,7 +62,6 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
   };
 
   const handleMicToggle = async () => {
-    setConfirmingRestart(false);
     const wasRecording = recorder.isRecording;
     const result = await recorder.toggle();
     if (!wasRecording && result?.fallbackReason === 'permission-denied') {
@@ -73,16 +72,18 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
     setMascotMessage(wasRecording ? MASCOT_MESSAGES.paused(userName) : startedMessage(result));
   };
 
-  // Starting over throws away the current recording, so ask once — gently,
-  // through Pagong rather than a pop-up — before discarding anything.
   const handleStartNewTale = async () => {
-    if (recorder.hasRecording && !confirmingRestart) {
-      setConfirmingRestart(true);
-      setMascotMessage(MASCOT_MESSAGES.confirmRestart(userName));
-      return;
-    }
-    setConfirmingRestart(false);
     setMascotMessage(startedMessage(await recorder.start()));
+  };
+
+  // Starting over throws away the current recording, so a popup asks first.
+  const handleRestart = async () => {
+    const result = await restartTale({
+      elapsedSeconds: recorder.elapsedSeconds,
+      confirm: popup.confirm,
+      start: recorder.start,
+    });
+    if (result) setMascotMessage(startedMessage(result));
   };
 
   const handleSelectPrompt = (promptId) => {
@@ -91,7 +92,6 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
   };
 
   const handleStopAndSave = async () => {
-    setConfirmingRestart(false);
     if (!recorder.hasRecording) {
       setMascotMessage(MASCOT_MESSAGES.nothingToSave(userName));
       return;
@@ -112,7 +112,6 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
 
   // An uploaded audio file takes the place of a microphone recording.
   const handleUseUpload = async ({ file, durationSeconds }) => {
-    setConfirmingRestart(false);
     setIsSaving(true);
     setMascotMessage(MASCOT_MESSAGES.saving(userName));
     try {
@@ -148,40 +147,40 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
           </div>
         </div>
 
-        {/* Progressive disclosure: before recording there is ONE action (start).
-            Once a tale is going, "Stop & Save" appears as the primary action and
-            starting over steps back to a secondary "Restart". */}
+        {/* One big action at a time: "Start New Tale", then "Stop & Save".
+            Restart is a small link under it, so it is hard to tap by accident,
+            and it asks before throwing the recording away. */}
         {isActive ? (
-          <div className="grid animate-fade-in gap-4 sm:grid-cols-2">
-            <PillButton
-              variant="secondary"
-              icon={RestartIcon}
-              onClick={handleStartNewTale}
-              disabled={isSaving}
-            >
-              {confirmingRestart ? 'Yes, start over' : 'Restart'}
-            </PillButton>
+          <div className="flex animate-fade-in flex-col items-center gap-2">
             <PillButton
               variant={recorder.isRecording ? 'stop' : 'primary'}
               icon={recorder.isRecording ? Square : SaveIcon}
               id="stop-save"
               onClick={handleStopAndSave}
               busy={isSaving}
+              className="w-full"
             >
               {isSaving ? 'Saving…' : 'Stop & Save'}
             </PillButton>
+            <button
+              type="button"
+              onClick={handleRestart}
+              disabled={isSaving}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-base font-semibold text-litale-forest underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <RestartIcon aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+              Restart
+            </button>
           </div>
         ) : (
-          <div className="flex justify-center">
-            <PillButton variant="primary" icon={SparkleIcon} onClick={handleStartNewTale} className="w-full sm:w-auto sm:min-w-[320px]">
+          <div className="flex flex-col gap-4">
+            <PillButton variant="primary" icon={SparkleIcon} onClick={handleStartNewTale} className="w-full">
               Start New Tale
             </PillButton>
+            {/* The other way in: quiet, so it never competes with recording. Hidden while a tale is under way. */}
+            <UploadRecording disabled={isSaving} isSaving={isSaving} onUse={handleUseUpload} />
           </div>
         )}
-
-        <div className="mt-6 border-t border-litale-border pt-6">
-          <UploadRecording disabled={recorder.isRecording} isSaving={isSaving} onUse={handleUseUpload} />
-        </div>
       </Card>
 
       {/* ── Sidebar ─────────────────────────────────────────── */}
