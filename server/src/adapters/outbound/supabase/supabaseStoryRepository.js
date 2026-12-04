@@ -11,6 +11,7 @@ function mapSceneRow(row) {
     setting: row.setting ?? null,
     time: row.time_of_day ?? null,
     objects: row.objects ?? [],
+    details: row.details ?? {},
   };
 }
 
@@ -30,6 +31,7 @@ function mapStoryRow(row, sceneRows = []) {
     transcript: row.transcript ? row.transcript.split(/\n{2,}/).filter(Boolean) : undefined,
     word_timings: row.word_timings ?? null,
     storyCharacters: row.story_characters ?? [],
+    storyNotes: row.story_notes ?? null,
     scenes: sceneRows.length ? sceneRows.sort((a, b) => a.position - b.position).map(mapSceneRow) : undefined,
     illustrations: row.illustrations ?? {},
     createdAt: row.created_at,
@@ -74,6 +76,7 @@ function toStoryRow(story) {
     transcript: transcriptText,
     word_timings: story.word_timings ?? story.transcriptData?.words ?? null,
     story_characters: story.storyCharacters ?? [],
+    story_notes: story.storyNotes ?? {},
     illustrations: story.illustrations ?? {},
     updated_at: story.updatedAt ?? new Date().toISOString(),
   };
@@ -99,6 +102,7 @@ export function createSupabaseStoryRepository(supabase) {
       setting: scene.setting ?? null,
       time_of_day: scene.time ?? null,
       objects: scene.objects ?? [],
+      details: scene.details ?? {},
     }));
     const { error } = await supabase.from('scenes').upsert(rows, { onConflict: 'id' });
     if (error) throw new Error(`Supabase scenes upsert failed: ${error.message}`);

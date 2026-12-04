@@ -40,7 +40,8 @@ create table if not exists public.stories (
   approved_character_ids uuid[] not null default '{}',
   transcript text,                           -- Transcript.text
   word_timings jsonb,                        -- Transcript.words: [{ word, start, end }]
-  story_characters jsonb not null default '[]'::jsonb, -- SceneDivider people: [{ id, role, name, clothing }]
+  story_characters jsonb not null default '[]'::jsonb, -- SceneDivider people: [{ id, role, name, clothing, kind, gender, look, outfit, ageThen, ageNow, ... }]
+  story_notes jsonb not null default '{}'::jsonb, -- questions for the parent, misheard words, planned events, fixes
   illustrations jsonb not null default '{}'::jsonb, -- child step-3 fills/strokes/captions
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -48,7 +49,7 @@ create table if not exists public.stories (
 
 create index if not exists idx_stories_family_created on public.stories (family_id, created_at desc);
 
--- ── 3. Scenes (always 4 scenes per story; sentence_start/end NOT stored) ────
+-- ── 3. Scenes (1 to 4 scenes per story; sentence_start/end NOT stored) ─────
 create table if not exists public.scenes (
   id uuid primary key default gen_random_uuid(),
   story_id uuid not null references public.stories(id) on delete cascade,
@@ -58,10 +59,11 @@ create table if not exists public.scenes (
   visual text not null default '',
   audio_start double precision,
   audio_end double precision,
-  characters jsonb not null default '[]'::jsonb, -- [{ character_id, life_stage, action }]
+  characters jsonb not null default '[]'::jsonb, -- [{ character_id, life_stage, action, where?, status? }]
   setting text,
   time_of_day text,
   objects jsonb not null default '[]'::jsonb,    -- up to 3 key objects (strings)
+  details jsonb not null default '{}'::jsonb,    -- place/time/weather with said|guess|none, hand-over, main action, feelings
   unique (story_id, position)
 );
 

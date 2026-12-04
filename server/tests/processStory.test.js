@@ -16,6 +16,17 @@ const heard = (text) => ({ async transcribe() { return { text, words: [] }; } })
 const divider = (...responses) =>
   createGroqSceneDivider({ apiKey: 'k', fetchImpl: fakeFetch(...responses), wait: async () => {} });
 
+// The model finds only a plan, nothing that already happened, so there is nothing to draw yet.
+const onlyAPlan = {
+  body: {
+    choices: [{
+      message: {
+        content: JSON.stringify({ title: 'Bukas', scenes: [{ first_sentence: 1, kind: 'planned', moment: 'We will go to the sea' }] }),
+      },
+    }],
+  },
+};
+
 async function setup(overrides, audioBuffer = M4A) {
   const container = createBackendContainer({ env: { STORAGE_MODE: 'memory' }, overrides });
   const recorded = await container.storyService.createStoryFromRecording({
@@ -29,21 +40,26 @@ async function setup(overrides, audioBuffer = M4A) {
   return { container, recorded, process, stored };
 }
 
-test('process: a short story is a 422 with what was heard, and the transcript is kept', async () => {
+test('process: a story with nothing to draw yet is a 422 with what was heard, and the transcript is kept', async () => {
   const { process, stored } = await setup({
-    speechToText: heard('Kumusta ka.'),
-    sceneDivider: divider({ body: {} }),
+    speechToText: heard('Bukas pupunta tayo sa dagat.'),
+    sceneDivider: divider(onlyAPlan),
   });
 
   await assert.rejects(process(), (err) => {
     assert.equal(err.statusCode, 422);
     assert.equal(err.code, 'STORY_TOO_SHORT');
-    assert.deepEqual(err.details, { sentenceCount: 1, minSentences: 4, transcript: ['Kumusta ka.'] });
+    assert.deepEqual(err.details, {
+      sentenceCount: 1,
+      minSentences: 1,
+      planned: ['We will go to the sea'],
+      transcript: ['Bukas pupunta tayo sa dagat.'],
+    });
     return true;
   });
 
   const story = await stored();
-  assert.deepEqual(story.transcript, ['Kumusta ka.']);
+  assert.deepEqual(story.transcript, ['Bukas pupunta tayo sa dagat.']);
   assert.equal(story.status, 'recorded');
   assert.equal(story.scenes, undefined);
 });
@@ -77,8 +93,8 @@ test('process: an AI service failure is a 502 with plain words, and is logged', 
 
 test('POST /process: the error response carries code and details', async () => {
   const { container, recorded } = await setup({
-    speechToText: heard('Kumusta ka.'),
-    sceneDivider: divider({ body: {} }),
+    speechToText: heard('Bukas pupunta tayo sa dagat.'),
+    sceneDivider: divider(onlyAPlan),
   });
   const verifier = { verifyRequest: async () => ({ id: 'u', familyId: FAM }), verifyUserOnly: async () => ({ id: 'u' }) };
   const app = createApp({ ...container, authVerifier: verifier });
@@ -93,8 +109,8 @@ test('POST /process: the error response carries code and details', async () => {
     assert.equal(res.status, 422);
     const body = await res.json();
     assert.equal(body.code, 'STORY_TOO_SHORT');
-    assert.deepEqual(body.details.transcript, ['Kumusta ka.']);
-    assert.match(body.error, /at least 4 sentences/);
+    assert.deepEqual(body.details.transcript, ['Bukas pupunta tayo sa dagat.']);
+    assert.match(body.error, /no event that can be drawn/);
   } finally {
     server.close();
   }

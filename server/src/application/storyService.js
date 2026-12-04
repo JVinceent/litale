@@ -43,9 +43,11 @@ export function createStoryService({
   scenePromptBuilder,
   builtinCharacterFaces,
   sceneReviser,
+  stylePages = null, // the user's own style pages, sent as reference images when the prompt asks
   sendBuiltinFaces = false,
   signedUrlTtlSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS,
 }) {
+  if (stylePages) assertPort('stylePages', stylePages);
   assertPort('storyRepository', storyRepository);
   assertPort('fileStorage', fileStorage);
   assertPort('speechToText', speechToText);
@@ -135,16 +137,18 @@ export function createStoryService({
       throw badRequest(err.message);
     }
 
-    const savedId = (storyCharacterId) => byStoryId.get(storyCharacterId).characterId ?? null;
+    // A person without a cast entry (an animal, or someone described from the story's facts) has no saved image.
+    const savedId = (storyCharacterId) => byStoryId.get(storyCharacterId)?.characterId ?? null;
     return {
       prompt: built.prompt,
+      styleSet: built.styleSet ?? null,
       references: built.references.map(({ characterId, design, lifeStage, view }) =>
         savedId(characterId)
           ? { path: characterRefPath({ familyId, characterId: savedId(characterId), lifeStage, view }) }
           : { design, lifeStage },
       ),
       characters: built.characters.map(({ characterId, design, lifeStage }) => ({
-        characterId: savedId(characterId) ?? `builtin:${design}`,
+        characterId: savedId(characterId) ?? (design ? `builtin:${design}` : `story:${characterId}`),
         lifeStage,
       })),
     };
@@ -274,8 +278,11 @@ export function createStoryService({
       }
 
       let divided;
+      let notes;
       try {
-        divided = validateAndPrepareScenes(await sceneDivider.divide(transcriptData));
+        const answer = await sceneDivider.divide(transcriptData);
+        notes = answer?.notes ?? null; // questions for the parent, misheard words, plans
+        divided = validateAndPrepareScenes(answer);
       } catch (err) {
         throw draftFailure(err, heard.transcript);
       }
@@ -285,6 +292,7 @@ export function createStoryService({
         ...heard,
         title: story.title && story.title !== 'Untitled Tale' ? story.title : title,
         storyCharacters: characters,
+        storyNotes: notes,
         scenes,
         updatedAt: new Date().toISOString(),
       });
@@ -394,13 +402,20 @@ export function createStoryService({
         throw badRequest(`At most ${MAX_REFERENCE_IMAGES} character reference images are allowed.`);
       }
 
-      const referenceImages = await Promise.all(
+      const characterImages = await Promise.all(
         plan.references.map(({ path, design, lifeStage }) => {
           if (!path) return builtinCharacterFaces.load(design, lifeStage);
           assertFamilyOwnsPath(familyId, path);
           return fileStorage.downloadBytes({ bucket: BUCKETS.ILLUSTRATIONS, path });
         }),
       );
+      // The style pages come first, because the prompt calls them "the reference images".
+      let styleImages = [];
+      if (plan.styleSet) {
+        if (!stylePages) throw new Error('This prompt needs style pages, but no style pages are set up.');
+        styleImages = await stylePages.load(plan.styleSet);
+      }
+      const referenceImages = [...styleImages, ...characterImages];
 
       const generationId = makeUuid();
       const rawPath = sceneRawPath({ familyId, sceneId, generationId });

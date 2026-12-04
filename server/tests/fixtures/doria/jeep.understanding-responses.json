@@ -1,0 +1,290 @@
+{
+  "note": "Answers from a real GPT-OSS-120B run on the jeep story (prompt v8, prompt-lab), after its code checks. The title was added by hand: that run did not ask for one. The misheard-word answer is empty; misheard words are in understand.unclear.",
+  "scenes": {
+    "title": "Ang Jeep ni Isko",
+    "scenes": [
+      {
+        "first_sentence": 3,
+        "kind": "happened",
+        "moment": "Narrator rides Isko's jeep on Friday and pays a 50 centimos fare"
+      },
+      {
+        "first_sentence": 8,
+        "kind": "happened",
+        "moment": "A heavy rain falls, soaking the narrator's books"
+      },
+      {
+        "first_sentence": 10,
+        "kind": "happened",
+        "moment": "Isko takes off his jacket and gives it to the narrator, saying it will keep her from getting sick"
+      },
+      {
+        "first_sentence": 21,
+        "kind": "happened",
+        "moment": "Isko proposes to the narrator in front of the jeepney, holding a dozen roses, and she accepts"
+      }
+    ]
+  },
+  "understand": {
+    "people": [
+      {
+        "id": "p1",
+        "role": "narrator",
+        "name": null,
+        "kind": "person",
+        "gender": "woman",
+        "gender_proof": "Miss",
+        "then": "young_adult",
+        "now": "not_shown",
+        "couple_with": "p2",
+        "known_look": "",
+        "work": "nursing",
+        "look": "long straight hair",
+        "outfit": "plain nursing dress",
+        "outfit_status": "said"
+      },
+      {
+        "id": "p2",
+        "role": "Isko",
+        "name": "Isko",
+        "kind": "person",
+        "gender": "man",
+        "gender_proof": "lolo",
+        "then": "adult",
+        "now": "elderly",
+        "couple_with": "p1",
+        "known_look": "",
+        "work": "jeepney driver",
+        "look": "short neat hair",
+        "outfit": "plain driver uniform",
+        "outfit_status": "said"
+      }
+    ],
+    "unclear": [
+      {
+        "sentence": 3,
+        "word": "masumasakay",
+        "maybe": "masusakay",
+        "changes_picture": true
+      },
+      {
+        "sentence": 4,
+        "word": "Pumasahin",
+        "maybe": "pumasa",
+        "changes_picture": true
+      },
+      {
+        "sentence": 13,
+        "word": "Hinilig",
+        "maybe": "nahilig",
+        "changes_picture": true
+      },
+      {
+        "sentence": 19,
+        "word": "apatnapot",
+        "maybe": "apatnapu't",
+        "changes_picture": true
+      },
+      {
+        "sentence": 19,
+        "word": "bauli",
+        "maybe": "baul",
+        "changes_picture": true
+      }
+    ],
+    "scenes": [
+      {
+        "scene": 1,
+        "when": "memory",
+        "people": [
+          {
+            "id": "p2",
+            "does": "drives jeepney",
+            "where": "in the driver seat",
+            "outfit_change": "",
+            "status": "said",
+            "sentence": 1
+          },
+          {
+            "id": "p1",
+            "does": "rides jeepney and pays fare",
+            "where": "on the passenger seat",
+            "outfit_change": "",
+            "status": "said",
+            "sentence": 3
+          }
+        ],
+        "main_action": "p1 gives 50 centimos to p2",
+        "hand_over": {
+          "thing": "50 centimos",
+          "from": "p1",
+          "to": "p2"
+        },
+        "place": {
+          "value": "inside Isko's jeepney",
+          "status": "said",
+          "sentence": 1
+        },
+        "time_of_day": {
+          "value": "none",
+          "status": "none",
+          "sentence": 0
+        },
+        "weather": {
+          "value": "none",
+          "status": "none",
+          "sentence": 0
+        },
+        "objects": [
+          {
+            "thing": "50 centimos",
+            "status": "said"
+          }
+        ],
+        "emotions": []
+      },
+      {
+        "scene": 2,
+        "when": "memory",
+        "people": [
+          {
+            "id": "p1",
+            "does": "gets soaked",
+            "where": "on the seat",
+            "outfit_change": "",
+            "status": "said",
+            "sentence": 8
+          }
+        ],
+        "main_action": "rain soaks narrator's books",
+        "hand_over": null,
+        "place": {
+          "value": "none",
+          "status": "none",
+          "sentence": 0
+        },
+        "time_of_day": {
+          "value": "none",
+          "status": "none",
+          "sentence": 0
+        },
+        "weather": {
+          "value": "heavy rain",
+          "status": "said",
+          "sentence": 8
+        },
+        "objects": [
+          {
+            "thing": "books",
+            "status": "said"
+          }
+        ],
+        "emotions": []
+      },
+      {
+        "scene": 3,
+        "when": "memory",
+        "people": [
+          {
+            "id": "p2",
+            "does": "takes off jacket and gives it",
+            "where": "standing by the jeep",
+            "outfit_change": "takes off jacket",
+            "status": "said",
+            "sentence": 10
+          },
+          {
+            "id": "p1",
+            "does": "receives jacket",
+            "where": "on the passenger seat",
+            "outfit_change": "",
+            "status": "said",
+            "sentence": 11
+          }
+        ],
+        "main_action": "p2 gives jacket to p1",
+        "hand_over": {
+          "thing": "jacket",
+          "from": "p2",
+          "to": "p1"
+        },
+        "place": {
+          "value": "inside jeepney",
+          "status": "said",
+          "sentence": 10
+        },
+        "time_of_day": {
+          "value": "none",
+          "status": "none",
+          "sentence": 0
+        },
+        "weather": {
+          "value": "rain",
+          "status": "guess",
+          "sentence": 8
+        },
+        "objects": [
+          {
+            "thing": "jacket",
+            "status": "said"
+          }
+        ],
+        "emotions": []
+      },
+      {
+        "scene": 4,
+        "when": "memory",
+        "people": [
+          {
+            "id": "p2",
+            "does": "proposes to p1 with roses",
+            "where": "in front of jeepney",
+            "outfit_change": "",
+            "status": "said",
+            "sentence": 21
+          },
+          {
+            "id": "p1",
+            "does": "accepts proposal",
+            "where": "in front of jeepney",
+            "outfit_change": "",
+            "status": "said",
+            "sentence": 22
+          }
+        ],
+        "main_action": "p2 proposes to p1 with roses",
+        "hand_over": {
+          "thing": "dozen roses",
+          "from": "p2",
+          "to": "p1"
+        },
+        "place": {
+          "value": "in front of jeepney",
+          "status": "said",
+          "sentence": 21
+        },
+        "time_of_day": {
+          "value": "none",
+          "status": "none",
+          "sentence": 0
+        },
+        "weather": {
+          "value": "none",
+          "status": "none",
+          "sentence": 0
+        },
+        "objects": [
+          {
+            "thing": "roses",
+            "status": "said"
+          }
+        ],
+        "emotions": []
+      }
+    ],
+    "time_period": null
+  },
+  "words": {
+    "words": []
+  }
+}

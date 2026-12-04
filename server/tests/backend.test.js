@@ -49,7 +49,7 @@ test('storagePaths: matches agreed private bucket layout & guards cross-family a
   assert.throws(() => assertFamilyOwnsPath(FAM_A, `${FAM_A}/../${FAM_B}/secret.png`), /Forbidden/);
 });
 
-test('entities: validateAndPrepareScenes enforces 4 scenes and strips sentence_start/end', () => {
+test('entities: validateAndPrepareScenes allows 1 to 4 scenes and strips sentence_start/end', () => {
   const prepared = validateAndPrepareScenes({
     title: 'Mango Tree',
     scenes: [1, 2, 3, 4].map((pos) => ({
@@ -69,7 +69,19 @@ test('entities: validateAndPrepareScenes enforces 4 scenes and strips sentence_s
   assert.equal(prepared.scenes[0].audio_start, 2);
   assert.ok(prepared.scenes[0].id);
 
-  assert.throws(() => validateAndPrepareScenes({ title: 'Bad', scenes: [] }), /exactly 4 scenes/);
+  // A short story keeps its one scene, with the new story-understanding fields.
+  const one = validateAndPrepareScenes({
+    title: 'Short',
+    characters: [{ id: 'char_001', role: 'turtle', kind: 'animal', look: 'short neck', extra: 'dropped' }],
+    scenes: [{ position: 1, text: 'Pip swam.', details: { when: 'today', mainAction: 'char_001 swims' } }],
+  });
+  assert.equal(one.scenes.length, 1);
+  assert.deepEqual(one.scenes[0].details, { when: 'today', mainAction: 'char_001 swims' });
+  assert.deepEqual(one.characters[0], { id: 'char_001', role: 'turtle', name: null, clothing: null, kind: 'animal', look: 'short neck' });
+
+  const scene = (position) => ({ position, text: `Sentence ${position}.` });
+  assert.throws(() => validateAndPrepareScenes({ title: 'Bad', scenes: [] }), /1 to 4 scenes, received 0/);
+  assert.throws(() => validateAndPrepareScenes({ title: 'Bad', scenes: [1, 2, 3, 4, 5].map(scene) }), /1 to 4 scenes, received 5/);
 });
 
 test('storyService: pure-bytes Doria pipeline, approval guard, non-overwrite regen, and failure record', async () => {

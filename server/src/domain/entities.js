@@ -50,7 +50,9 @@ export function validateFamilyRole(role = 'storyteller') {
   return role;
 }
 
-export const REQUIRED_SCENE_COUNT = 4;
+// A story has as many scenes as it really has, from 1 to 4. Scenes are never invented to fill a count.
+export const MIN_SCENES = 1;
+export const MAX_SCENES = 4;
 export const MAX_REFERENCE_IMAGES = 4;
 
 export function makeUuid() {
@@ -84,6 +86,14 @@ export function canGenerateColoringPages(story) {
 
 const optionalText = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
+// Facts the story understanding step adds to each character. Kept when present, never required,
+// so older stories without them still load.
+const CHARACTER_FACTS = ['kind', 'gender', 'genderProof', 'knownLook', 'look', 'outfit', 'outfitStatus', 'work', 'ageThen', 'ageNow', 'coupleWith'];
+
+/** Copies the listed keys that hold a non-empty string. */
+const pickText = (source, keys) =>
+  Object.fromEntries(keys.map((k) => [k, optionalText(source[k])]).filter(([, v]) => v !== null));
+
 /** Story-level people from the SceneDivider. Ids such as "char_001" are local to the story. */
 function prepareStoryCharacters(characters) {
   if (!Array.isArray(characters)) return [];
@@ -94,6 +104,7 @@ function prepareStoryCharacters(characters) {
       role: optionalText(c.role) ?? 'person',
       name: optionalText(c.name),
       clothing: optionalText(c.clothing),
+      ...pickText(c, CHARACTER_FACTS),
     }));
 }
 
@@ -106,17 +117,23 @@ function prepareSceneCharacters(characters) {
       character_id: c.character_id,
       life_stage: optionalText(c.life_stage) ?? 'unknown',
       action: optionalText(c.action) ?? '',
+      ...pickText(c, ['where', 'status', 'kind']),
     }));
 }
 
+/** Scene facts from story understanding (place, weather, feelings...). Plain data, kept as given. */
+const prepareSceneDetails = (details) =>
+  details && typeof details === 'object' && !Array.isArray(details) ? structuredClone(details) : {};
+
 /**
- * Validates SceneDivider output and strips `sentence_start` / `sentence_end`
+ * Validates SceneDivider output (1 to 4 scenes) and strips `sentence_start` / `sentence_end`
  * (used for validation only, never stored in DB). Keeps the story's characters and each
  * scene's structured details (characters, setting, time, objects) for the prompt builder.
  */
 export function validateAndPrepareScenes(divided) {
-  if (!divided || !Array.isArray(divided.scenes) || divided.scenes.length !== REQUIRED_SCENE_COUNT) {
-    throw new Error(`SceneDivider must return exactly ${REQUIRED_SCENE_COUNT} scenes.`);
+  const count = Array.isArray(divided?.scenes) ? divided.scenes.length : 0;
+  if (count < MIN_SCENES || count > MAX_SCENES) {
+    throw new Error(`A story needs ${MIN_SCENES} to ${MAX_SCENES} scenes, received ${count}.`);
   }
 
   const scenes = divided.scenes.map((raw, index) => {
@@ -149,6 +166,7 @@ export function validateAndPrepareScenes(divided) {
       setting: optionalText(raw.setting),
       time: optionalText(raw.time),
       objects: Array.isArray(raw.objects) ? raw.objects.map(optionalText).filter(Boolean) : [],
+      details: prepareSceneDetails(raw.details),
     };
   });
 
