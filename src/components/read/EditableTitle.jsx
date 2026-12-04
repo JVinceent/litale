@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Pencil, X } from 'lucide-react';
+import { CheckIcon, CloseIcon, PencilIcon } from '../icons';
 
 const MAX_TITLE = 60;
 
@@ -80,7 +80,7 @@ export default function EditableTitle({ title, onSave, as: Heading = 'h2', class
             disabled={isSaving}
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-litale-forest bg-litale-forest text-litale-on-forest shadow-sm hover:bg-litale-forest-hover disabled:opacity-60"
           >
-            <Check aria-hidden="true" className="h-6 w-6" strokeWidth={3} />
+            <CheckIcon aria-hidden="true" className="h-6 w-6" strokeWidth={3} />
           </button>
           <button
             type="button"
@@ -89,7 +89,7 @@ export default function EditableTitle({ title, onSave, as: Heading = 'h2', class
             onClick={cancel}
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-[1.5px] border-litale-forest bg-litale-card text-litale-forest hover:bg-litale-mint disabled:opacity-60"
           >
-            <X aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
+            <CloseIcon aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
           </button>
         </form>
         {error && (
@@ -119,7 +119,7 @@ export default function EditableTitle({ title, onSave, as: Heading = 'h2', class
         aria-label={`Rename “${title}”`}
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[1.5px] border-litale-forest bg-litale-card text-litale-forest transition-colors duration-200 hover:bg-litale-mint"
       >
-        <Pencil aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+        <PencilIcon aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
       </button>
     </div>
   );

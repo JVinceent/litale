@@ -1,4 +1,5 @@
-import { Check, CircleAlert, LoaderCircle } from 'lucide-react';
+import { CircleAlert, LoaderCircle } from 'lucide-react';
+import { CheckIcon } from '../icons';
 
 const LABELS = {
   working: 'AI is shaping the story...',
@@ -14,7 +15,7 @@ export default function DraftStatusPill({ status }) {
       className="inline-flex min-h-[48px] items-center gap-2 rounded-full border-2 border-litale-forest bg-litale-butter px-5 text-lg font-semibold text-litale-ink"
     >
       {status === 'ready' ? (
-        <Check aria-hidden="true" className="h-5 w-5 shrink-0 text-litale-forest" strokeWidth={3} />
+        <CheckIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-litale-forest" strokeWidth={3} />
       ) : status === 'failed' ? (
         <CircleAlert aria-hidden="true" className="h-5 w-5 shrink-0 text-litale-stop" strokeWidth={2.5} />
       ) : (

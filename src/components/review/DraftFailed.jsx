@@ -1,4 +1,5 @@
-import { CircleAlert, Mic, RotateCcw } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
+import { MicIcon, RestartIcon } from '../icons';
 import Card from '../ui/Card';
 import Eyebrow from '../ui/Eyebrow';
 import PillButton from '../ui/PillButton';
@@ -12,12 +13,12 @@ import PillButton from '../ui/PillButton';
 export default function DraftFailed({ failure, onRecordAgain, onRetry }) {
   const recordFirst = failure.suggest === 'record';
   const record = (
-    <PillButton key="record" variant={recordFirst ? 'primary' : 'secondary'} icon={Mic} onClick={onRecordAgain}>
+    <PillButton key="record" variant={recordFirst ? 'primary' : 'secondary'} icon={MicIcon} onClick={onRecordAgain}>
       Record again
     </PillButton>
   );
   const retry = (
-    <PillButton key="retry" variant={recordFirst ? 'secondary' : 'primary'} icon={RotateCcw} onClick={onRetry}>
+    <PillButton key="retry" variant={recordFirst ? 'secondary' : 'primary'} icon={RestartIcon} onClick={onRetry}>
       Try again
     </PillButton>
   );
@@ -36,7 +37,7 @@ export default function DraftFailed({ failure, onRecordAgain, onRetry }) {
 
       {failure.transcript.length > 0 && (
         <div className="rounded-2xl border border-litale-card-line bg-litale-wash p-5">
-          <Eyebrow>What Pagong heard</Eyebrow>
+          <Eyebrow>What Toto heard</Eyebrow>
           <div lang="fil" className="mt-3 flex flex-col gap-3 text-lg leading-relaxed text-litale-ink/85">
             {failure.transcript.map((paragraph, i) => (
               <p key={i}>{paragraph}</p>

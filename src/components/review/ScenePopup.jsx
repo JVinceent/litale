@@ -1,14 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Check,
-  ImageOff,
-  LoaderCircle,
-  MessageCircleQuestion,
-  Pencil,
-  RefreshCw,
-  WandSparkles,
-  X,
-} from 'lucide-react';
+import { ImageOff, LoaderCircle, MessageCircleQuestion, RefreshCw } from 'lucide-react';
+import { CheckIcon, CloseIcon, PencilIcon, WandIcon } from '../icons';
 import PillButton from '../ui/PillButton';
 import WhoIsWho from './WhoIsWho';
 import { hasPictureDetails, isBackupPage } from '../../domain/story';
@@ -207,7 +199,7 @@ export default function ScenePopup({
             aria-label="Close"
             className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-litale-forest text-litale-forest hover:bg-litale-mint"
           >
-            <X aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
+            <CloseIcon aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
           </button>
         </div>
 
@@ -218,7 +210,7 @@ export default function ScenePopup({
             <PillButton
               size="md"
               variant="secondary"
-              icon={isEditing ? Check : Pencil}
+              icon={isEditing ? CheckIcon : PencilIcon}
               aria-pressed={isEditing}
               onClick={() => setIsEditing((v) => !v)}
             >
@@ -289,7 +281,7 @@ export default function ScenePopup({
                 <p className="font-semibold">Suggested change</p>
                 <PictureDetails scene={proposal} labelOf={labelOf} />
                 <div className="flex flex-wrap gap-3">
-                  <PillButton size="md" icon={Check} onClick={applyProposal}>
+                  <PillButton size="md" icon={CheckIcon} onClick={applyProposal}>
                     Use this
                   </PillButton>
                   <PillButton size="md" variant="secondary" onClick={() => setProposal(null)}>
@@ -311,7 +303,7 @@ export default function ScenePopup({
           )}
           <div className="flex flex-wrap gap-3">
             {entry.state === 'empty' ? (
-              <PillButton size="md" icon={WandSparkles} onClick={onGenerate} disabled={busy || Boolean(problem)}>
+              <PillButton size="md" icon={WandIcon} onClick={onGenerate} disabled={busy || Boolean(problem)}>
                 Generate
               </PillButton>
             ) : (
@@ -326,13 +318,13 @@ export default function ScenePopup({
               </PillButton>
             )}
             {entry.state === 'ready' && (
-              <PillButton size="md" icon={Check} onClick={onAccept} disabled={busy}>
+              <PillButton size="md" icon={CheckIcon} onClick={onAccept} disabled={busy}>
                 Accept
               </PillButton>
             )}
             {entry.state === 'accepted' && (
               <span className="inline-flex items-center gap-1 self-center rounded-full bg-litale-mint px-4 py-2 text-base font-semibold text-litale-mint-ink">
-                <Check aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} /> Accepted
+                <CheckIcon aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} /> Accepted
               </span>
             )}
           </div>

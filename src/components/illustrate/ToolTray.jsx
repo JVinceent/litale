@@ -1,4 +1,5 @@
-import { Redo2, Trash2, Undo2 } from 'lucide-react';
+import { Redo2 } from 'lucide-react';
+import { ClearIcon, UndoIcon } from '../icons';
 import { BRUSH_SIZES, MODE_TOOLS } from '../../constants/illustrate';
 
 const Divider = () => <span aria-hidden="true" className="hidden h-12 w-px shrink-0 bg-litale-line sm:block" />;
@@ -102,7 +103,7 @@ export default function ToolTray({
           title="Undo (Ctrl+Z)"
           className={actionButton}
         >
-          <Undo2 aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
+          <UndoIcon aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
           Undo
         </button>
         {onRedo && (
@@ -119,7 +120,7 @@ export default function ToolTray({
           </button>
         )}
         <button type="button" onClick={onClear} disabled={!canClear} title="Clear this page (you can undo it)" className={actionButton}>
-          <Trash2 aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
+          <ClearIcon aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
           Clear
         </button>
       </div>

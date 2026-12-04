@@ -1,11 +1,11 @@
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { PauseIcon, PlayIcon, RestartIcon } from '../icons';
 import PillButton from '../ui/PillButton';
-import PagongMascot from '../assets/PagongMascot';
+import PagongMascot from '../mascot/PagongMascot';
 
 /** Read-aloud button, narrator label, and a calm progress bar with Pagong at the end. */
 export default function AudioControlBar({ isPlaying, isFinished, progress, narratorName, languageLabel, onToggle }) {
   const percent = Math.round(progress * 100);
-  const icon = isPlaying ? Pause : isFinished ? RotateCcw : Play;
+  const icon = isPlaying ? PauseIcon : isFinished ? RestartIcon : PlayIcon;
   const inLanguage = languageLabel ? ` (${languageLabel})` : '';
   const label = isPlaying ? 'Pause' : isFinished ? 'Read again' : 'Read aloud';
 
@@ -43,7 +43,7 @@ export default function AudioControlBar({ isPlaying, isFinished, progress, narra
             />
           </div>
         </div>
-        <PagongMascot mood="reading" size="xs" />
+        <PagongMascot mood="reading" isPlaying={isPlaying} size="xs" />
       </div>
     </section>
   );

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import TopNav from './components/layout/TopNav';
+import AmbientScenery from './components/layout/AmbientScenery';
 import LandingPage from './screens/LandingPage';
 import AuthScreen from './screens/AuthScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
@@ -435,6 +436,18 @@ export default function App() {
     goToStep('record');
   }, [goToStep]);
 
+  // Scenery motion: 'magic' for welcomes (landing, sign-in, onboarding, the how-it-works
+  // tutorial), 'calm' on Steps 1–4 so the background never competes with Lola's voice,
+  // coloring or reading.
+  const isWelcomeView =
+    authStatus === 'loading' ||
+    authStatus === 'unauthenticated' ||
+    authStatus === 'needs_onboarding' ||
+    showAuthScreen ||
+    showTutorial ||
+    currentStep === HOME;
+  const sceneryMotion = isWelcomeView ? 'magic' : 'calm';
+
   const renderStep = () => {
     if (authStatus === 'loading') {
       return (
@@ -542,46 +555,53 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <TopNav
-        currentStep={currentStep}
-        onStepChange={async (step) => {
-          if (step !== currentStep && !(await confirmLeaveIfDirty())) return;
-          setShowAuthScreen(false);
-          setShowTutorial(false);
-          goToStep(step);
-        }}
-        onOpenStoryTree={async () => {
-          if (currentStep !== 'read' && !(await confirmLeaveIfDirty())) return;
-          setShowAuthScreen(false);
-          setShowTutorial(false);
-          openStoryTree();
-        }}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        authUser={currentUser}
-        isSignedIn={hasStoredSession}
-        onOpenAuth={authStatus === 'authenticated' && !hasStoredSession ? () => setShowAuthScreen(true) : null}
-        onSignOut={hasStoredSession ? handleSignOut : null}
-        onOpenTutorial={
-          authStatus === 'authenticated'
-            ? () => {
-                setShowAuthScreen(false);
-                setShowTutorial((open) => !open);
-              }
-            : null
-        }
-      />
-      <main
-        id="main"
-        ref={mainRef}
-        tabIndex={-1}
-        className="mx-auto max-w-7xl px-5 py-8 focus:outline-none focus-visible:ring-0 sm:px-8 sm:py-10"
-      >
-        {/* Keyed by step so each screen fades in gently when it appears. */}
-        <div key={currentStep} className="animate-fade-in">
-          {renderStep()}
-        </div>
-      </main>
+      {/* The Wishing Garden behind every screen (z-0, above the body's background):
+          follows the TopNav theme toggle, and stays calm while a story is being made or read. */}
+      <AmbientScenery theme={theme} motionMode={sceneryMotion} />
+      {/* Foreground UI layer, in front of the scenery. Toasts, dialogs and the book-opening
+          overlay render outside it at z-40 and above, so they stay on top. */}
+      <div className="relative z-10">
+        <TopNav
+          currentStep={currentStep}
+          onStepChange={async (step) => {
+            if (step !== currentStep && !(await confirmLeaveIfDirty())) return;
+            setShowAuthScreen(false);
+            setShowTutorial(false);
+            goToStep(step);
+          }}
+          onOpenStoryTree={async () => {
+            if (currentStep !== 'read' && !(await confirmLeaveIfDirty())) return;
+            setShowAuthScreen(false);
+            setShowTutorial(false);
+            openStoryTree();
+          }}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          authUser={currentUser}
+          isSignedIn={hasStoredSession}
+          onOpenAuth={authStatus === 'authenticated' && !hasStoredSession ? () => setShowAuthScreen(true) : null}
+          onSignOut={hasStoredSession ? handleSignOut : null}
+          onOpenTutorial={
+            authStatus === 'authenticated'
+              ? () => {
+                  setShowAuthScreen(false);
+                  setShowTutorial((open) => !open);
+                }
+              : null
+          }
+        />
+        <main
+          id="main"
+          ref={mainRef}
+          tabIndex={-1}
+          className="mx-auto max-w-7xl px-5 py-8 focus:outline-none focus-visible:ring-0 sm:px-8 sm:py-10"
+        >
+          {/* Keyed by step so each screen fades in gently when it appears. */}
+          <div key={currentStep} className="animate-fade-in">
+            {renderStep()}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

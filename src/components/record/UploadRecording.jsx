@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileAudio, Upload, X } from 'lucide-react';
+import { FileAudio, Upload } from 'lucide-react';
+import { CloseIcon } from '../icons';
 import PillButton from '../ui/PillButton';
 import { AUDIO_UPLOAD_EXTENSIONS, checkAudioUpload } from '../../domain/story';
 import { formatTime } from '../../utils/formatTime';
@@ -77,7 +78,7 @@ export default function UploadRecording({ disabled, isSaving, onUse }) {
             aria-label="Remove this file"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-litale-forest text-litale-forest hover:bg-litale-mint disabled:opacity-60"
           >
-            <X aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} />
+            <CloseIcon aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} />
           </button>
         </div>
         <audio controls src={chosen.url} aria-label={`Listen to ${chosen.file.name}`} className="w-full" />

@@ -1,9 +1,9 @@
 import { formatTime, formatTimeSpoken } from '../../utils/formatTime';
 
 const STATUS_COPY = {
-  idle: 'Pagong is ready to listen…',
-  recording: 'Pagong is listening…',
-  paused: 'Pagong is waiting for you…',
+  idle: 'Toto is ready to listen…',
+  recording: 'Toto is listening…',
+  paused: 'Toto is waiting for you…',
 };
 
 export default function RecordingStatus({ status, elapsedSeconds }) {

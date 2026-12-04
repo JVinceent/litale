@@ -1,15 +1,6 @@
 import { useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  Check,
-  Copy,
-  FileEdit,
-  Mic,
-  Palette,
-  Sparkles,
-} from 'lucide-react';
+import { Copy } from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon, BookIcon, CheckIcon, MicIcon, PaletteIcon, PencilIcon, SparkleIcon } from '../icons';
 import Card from '../ui/Card';
 import PillButton from '../ui/PillButton';
 
@@ -21,7 +12,7 @@ const TUTORIAL_SLIDES = [
     description:
       'Press the microphone and tell a memory in English or Tagalog, or upload an existing voice recording. No need to type — Litale turns your voice into scenes automatically.',
     tip: 'Tip: Pick a story prompt card if you want an easy starting idea.',
-    icon: Mic,
+    icon: MicIcon,
   },
   {
     id: 'review',
@@ -30,7 +21,7 @@ const TUTORIAL_SLIDES = [
     description:
       'Read through the scenes Litale prepared, tweak any names or details, and choose who appears in each scene. Once approved, Litale draws clean black-and-white coloring pages.',
     tip: 'Tip: Use "Ask" on any scene if you want to adjust what appears in the picture.',
-    icon: FileEdit,
+    icon: PencilIcon,
   },
   {
     id: 'illustrate',
@@ -39,7 +30,7 @@ const TUTORIAL_SLIDES = [
     description:
       'Tap areas to fill them with warm colors or draw freely with the crayon tool. Everything auto-saves as you color so you can pause and come back anytime.',
     tip: 'Tip: Great for elders and kids to color side by side on a tablet or laptop.',
-    icon: Palette,
+    icon: PaletteIcon,
   },
   {
     id: 'read',
@@ -48,7 +39,7 @@ const TUTORIAL_SLIDES = [
     description:
       'Open your finished storybook to read page by page with voice narration, customize the cover, and revisit every saved tale in your shared Family Story Tree.',
     tip: 'Tip: Anyone in your family with your invite code can read and add new tales.',
-    icon: BookOpen,
+    icon: BookIcon,
   },
 ];
 
@@ -74,7 +65,7 @@ export default function TutorialWalkthrough({
           tip: family.inviteCode
             ? 'Share your family invite code below anytime so relatives can join.'
             : null,
-          icon: Sparkles,
+          icon: SparkleIcon,
           inviteCode: family.inviteCode || null,
         },
         ...TUTORIAL_SLIDES,
@@ -159,7 +150,7 @@ export default function TutorialWalkthrough({
                 type="button"
                 variant="secondary"
                 size="sm"
-                icon={copied ? Check : Copy}
+                icon={copied ? CheckIcon : Copy}
                 onClick={handleCopyCode}
               >
                 {copied ? 'Copied!' : 'Copy'}
@@ -180,7 +171,7 @@ export default function TutorialWalkthrough({
               type="button"
               variant="secondary"
               size="sm"
-              icon={ArrowLeft}
+              icon={ArrowLeftIcon}
               onClick={() => setIndex((i) => Math.max(0, i - 1))}
             >
               Back
@@ -194,7 +185,7 @@ export default function TutorialWalkthrough({
               type="button"
               variant="primary"
               size="md"
-              icon={ArrowRight}
+              icon={ArrowRightIcon}
               iconPosition="end"
               onClick={() => setIndex((i) => Math.min(slides.length - 1, i + 1))}
             >
@@ -214,7 +205,7 @@ export default function TutorialWalkthrough({
                 type="button"
                 variant="primary"
                 size="md"
-                icon={Mic}
+                icon={MicIcon}
                 onClick={() => onFinish({ startRecording: true })}
               >
                 Start Your First Tale
