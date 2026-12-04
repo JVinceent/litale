@@ -6,6 +6,7 @@ import { CoverSticker } from './read/BookCover';
 import { bindingColorFor, coverStyleFor } from '../constants/covers';
 import { DEFAULT_LANGUAGE, sceneText } from '../constants/languages';
 import { splitWords } from '../hooks/useReadAloud';
+import { useScenePages } from '../hooks/useScenePages';
 
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
@@ -39,7 +40,7 @@ export const toDocumentRect = (rect) => ({
 });
 
 /** Inert copy of the real Scene 1 spread at its final size, offset so one half shows through a page-sized window. */
-function SpreadSlice({ book, scenes, words, binding, width, height, offsetLeft }) {
+function SpreadSlice({ book, scenes, words, pages, binding, width, height, offsetLeft }) {
   return (
     <div inert="" className="absolute top-0" style={{ left: `${offsetLeft}px`, width: `${width}px`, height: `${height}px` }}>
       <StorybookCard
@@ -48,6 +49,7 @@ function SpreadSlice({ book, scenes, words, binding, width, height, offsetLeft }
         sceneIndex={0}
         activeWord={-1}
         illustrations={book.illustrations ?? {}}
+        pages={pages}
         binding={binding}
         onPrev={() => {}}
         onNext={() => {}}
@@ -215,13 +217,15 @@ export default function BookOpenTransition({ book, sourceRect, targetRect, langu
   );
   const previewWords = useMemo(() => previewScenes.map((scene) => splitWords(scene.text)), [previewScenes]);
 
+  const { pages } = useScenePages(book);
+
   if (reduceMotion) return null;
 
   const cover = coverStyleFor(book);
   const binding = bindingColorFor(book);
   const firstScene = book.scenes?.[0];
   const narrator = book.narratorName ?? 'Lola';
-  const slice = { book, scenes: previewScenes, words: previewWords, binding, width: T.width, height: T.height };
+  const slice = { book, scenes: previewScenes, words: previewWords, pages, binding, width: T.width, height: T.height };
   const hasPages = previewScenes.length > 0;
   const hidden = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
 
