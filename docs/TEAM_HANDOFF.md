@@ -1,10 +1,9 @@
-# Litale — Team Integration & Handoff Guide (For Bool & Doria)
+# Litale — Architecture & Integration Guide
 
-> **Maintained by:** Perez (Backend & Architecture)
 > **Base branch:** `staging`
 > **Stack:** React 18 + Vite + Tailwind CSS (`src/`) · Node.js ES Modules + Express + Supabase (`server/`)
 
-This document covers everything **Bool (Frontend / UI)** and **Doria (AI & Family Characters)** need to work on top of `staging` cleanly without stepping on each other's code.
+This document covers the architecture boundaries, shared contracts, and local setup for **Frontend / UI**, **Backend & Architecture**, and **AI & Media Pipeline** contributors working on top of `staging`.
 
 ---
 
@@ -50,8 +49,8 @@ Both `src/` (frontend) and `server/src/` (backend) follow **Hexagonal Architectu
 ### Shared IDs (UUID v4 / Supabase `gen_random_uuid()`)
 | ID | Created By |
 |---|---|
-| `familyId`, `storyId`, `sceneId`, `generationId`, `artworkId` | **Backend (Perez)** |
-| `characterId` | **Doria** |
+| `familyId`, `storyId`, `sceneId`, `generationId`, `artworkId` | **Backend Core** |
+| `characterId` | **Family Characters Service** |
 
 ### Private Supabase Storage Layout
 All 3 buckets are **private** (no public URLs). Database tables store **file paths only**; the backend verifies family membership and returns **short-lived signed URLs** (`audioUrl`, `rawUrl`, `pageUrl`, `artworkUrl`, `url`).
@@ -73,7 +72,7 @@ Final coloring pages **cannot** be generated until **both** the story draft and 
 
 ---
 
-## 2. Handoff for Bool (Frontend / UI)
+## 2. Frontend / UI Guide
 
 ### Golden Rules for Frontend Code
 1. **Never call `fetch()` or Supabase directly inside screens/components.** Use `useAppServices()` from `src/adapters/inbound/AppServicesContext.jsx` (and add new use cases/adapter methods in `src/application/` + `src/adapters/outbound/http/` when connecting new endpoints).
@@ -89,17 +88,14 @@ Final coloring pages **cannot** be generated until **both** the story draft and 
    # Browser mic: "auto" (real MediaRecorder + automatic mock fallback) | "mock"
    VITE_RECORDER_MODE=auto
    ```
-3. **Doria-owned frontend ports (`src/adapters/outbound/fake/doriaFakeAdapters.js`) stay fake** for now until Doria's endpoints/character flows are wired through the backend.
+3. **Offline fake AI adapters live in `src/adapters/outbound/fake/fakeAiAdapters.js`** for `VITE_API_MODE=mock` and automated tests; in `VITE_API_MODE=http` the frontend calls the backend REST endpoints.
 
-### Wiring Supabase Auth (Sign-In & Family Onboarding)
-When you build the Sign-In / Family screens:
-1. Ask Perez for the **Supabase Project URL** and **Publishable key (`sb_publishable_...`)** *(never the Secret key)*.
-2. Use `@supabase/supabase-js` on the frontend **only for Auth sign-in/sign-up** to obtain `session.access_token`.
-3. Pass the token getter into `createAppServices({ getAuthToken })` in `src/main.jsx` — every `httpClient` request will automatically include `Authorization: Bearer <token>`.
-4. **First-time user onboarding flow:**
-   - After login, call `GET /api/auth/me`.
-   - If it returns **`403`** (`"User does not belong to a family yet"`), show the **Create Family** screen and `POST /api/families` with `{ name, displayName, role }`.
-   - Once created, `GET /api/auth/me` and all `/api/*` endpoints work normally.
+### Authentication & Family Onboarding
+Authentication is proxied through the backend `/api/auth/*` endpoints behind the `AuthPort` contract (the frontend never imports `@supabase/supabase-js` directly):
+1. `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout` issue and manage session tokens stored via `src/adapters/outbound/browser/sessionStore.js`.
+2. `createHttpClient` automatically attaches `Authorization: Bearer <token>` on every API request.
+3. **First-time user onboarding flow:**
+   - After sign-in/sign-up, if `needsOnboarding: true` (or `GET /api/auth/me` returns `403` `NO_FAMILY`), `OnboardingScreen` lets the user create a family (`POST /api/families`) or join via 6-character invite code (`POST /api/families/join`), then guides them through `TutorialWalkthrough`.
 
 ### Backend REST API Reference
 Full spec also lives in `server/API.md`. Base URL: `http://localhost:3000`.
@@ -139,27 +135,24 @@ Full spec also lives in `server/API.md`. Base URL: `http://localhost:3000`.
 | `POST /api/files` | `multipart/form-data`: `file`, `kind`, `storyId?`, `sceneId?` | `201` `{ bucket, key, path, url }` |
 | `GET /api/files/:encodedKey` | `encodeURIComponent("<bucket>/<familyId>/...")` | `200` `{ url }` *(**`403`** on cross-family path)* |
 
-### Remaining UI Screens Owned by Bool
-- **Sign-In / Sign-Up & Create Family** screen (Supabase Auth + `POST /api/families`).
-- **Scenes UI update:** support Doria's 4-scene shape (`position` 1–4, `text`, `visual`, `audio_start`/`audio_end`, plus `characters`, `setting`, `time`, `objects` to send back unchanged or corrected on approval) and generated 1024×768 coloring pages (`pageUrl`) + **Accept / Reject / Regenerate** controls per scene.
-- **Character Approval screen** (between Step 2 Review and Step 3 Illustrate) — coordinate final fields with Doria once `FamilyCharacters` is defined.
+### UI Polish Notes
+- Default functional screens (`AuthScreen.jsx`, `OnboardingScreen.jsx`, `TutorialWalkthrough.jsx`, `ToastStack.jsx`, `ConfirmDialog.jsx`) use Litale's shared `Card`, `PillButton`, and Tailwind tokens so visual styling can be updated freely without changing application logic.
+- **Character Approval / Reference UI** can be expanded once the `FamilyCharacters` schema is finalized.
 
 ---
 
-## 3. Handoff for Doria (AI & Family Characters)
+## 3. AI & Media Pipeline Guide
 
-### Where Your Code Plugs Into `server/`
-The Node.js backend (`server/`, `"type": "module"`) is already wired for your ES modules behind hexagonal ports:
+### Where AI Adapters Plug Into `server/`
+The Node.js backend (`server/`, `"type": "module"`) wires all AI modules behind hexagonal ports:
 
 - **Port contracts:** `server/src/domain/ports.js`
 - **Entities & validators:** `server/src/domain/entities.js`
 - **Storage path builders:** `server/src/domain/storagePaths.js`
-- **Orchestration service (already written):** `server/src/application/storyService.js`
-- **Current fake adapters (reference shapes):** `server/src/adapters/outbound/fake/doriaFakeAdapters.js`
-- **Composition root (swap fakes → your real adapters here):** `server/src/config/container.js`
-
-Recommended folder for your real adapters when merging into this repo:
-`server/src/adapters/outbound/doria/`
+- **Orchestration service:** `server/src/application/storyService.js`
+- **Offline fake adapters:** `server/src/adapters/outbound/fake/fakeAiAdapters.js`
+- **Real AI adapters:** `server/src/adapters/outbound/ai/`
+- **Composition root:** `server/src/config/container.js`
 
 ### Exact Backend Port Signatures (Pure Data / Bytes Only)
 Your AI adapters **do not** touch Supabase Storage or story/scene/coloring_page tables — `storyService.js` loads bytes from private buckets, calls your adapter, uploads outputs, and writes DB rows.
@@ -226,25 +219,24 @@ CLOUDFLARE_ACCOUNT_ID=
 CLOUDFLARE_API_TOKEN=
 ```
 
-### Still Open for Doria
-1. ~~Port the image cleanup Python script to a Node ES module implementing `ImageCleaner.clean(imageBytes) -> Uint8Array`.~~ Done: `server/src/adapters/outbound/doria/sharpImageCleaner.js`.
-2. Define the **`FamilyCharacters`** port interface + character tables/migrations (intentionally **omitted** from `server/supabase/schema.sql`).
+### Open Items
+1. ~~Port the image cleanup script to a Node ES module implementing `ImageCleaner.clean(imageBytes) -> Uint8Array`.~~ Done: `server/src/adapters/outbound/ai/sharpImageCleaner.js`.
+2. Define the **`FamilyCharacters`** port interface + character tables/migrations (currently omitted from `server/supabase/schema.sql`).
 3. Confirm whether character reference images (`{familyId}/characters/{characterId}/{lifeStage}_{view}.png`) will be uploaded through `FileStorage` or a dedicated character upload endpoint once `FamilyCharacters` is defined.
-4. Plug your 4 AI adapters into `server/src/config/container.js` and run `npm --prefix server test`.
 
 ---
 
 ## 4. Database Schema Status (`server/supabase/schema.sql`)
 
 Already applied to Supabase (with RLS enabled + 3 private buckets):
-- `families`
+- `families` (with 6-character `invite_code`)
 - `family_members`
-- `stories` (`audio_path`, `transcript`, `word_timings`, `story_approved`, `characters_approved`, `approved_character_ids`, `illustrations`)
-- `scenes` (`id`, `story_id`, `position` 1–4, `title`, `text`, `visual`, `audio_start`, `audio_end`)
+- `stories` (`audio_path`, `transcript`, `word_timings`, `story_approved`, `characters_approved`, `approved_character_ids`, `illustrations`, `kept_pages`, `page_history`, `cover`, `story_notes`, `story_characters`)
+- `scenes` (`id`, `story_id`, `position` 1–4, `title`, `text`, `visual`, `audio_start`, `audio_end`, `details`)
 - `coloring_pages` (`generation_id`, `scene_id`, `story_id`, `family_id`, `status`, `raw_path`, `page_path`, `width`, `height`, `model`, `seed`, `characters`, `error_message`)
 - `artworks` (`id`, `family_id`, `scene_id`, `artwork_path`)
 
-*Character tables are intentionally NOT in `schema.sql` — owned by Doria.*
+*Character reference tables are intentionally omitted from `schema.sql` until finalized.*
 
 ---
 

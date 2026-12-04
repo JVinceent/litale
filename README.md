@@ -77,7 +77,7 @@ litale/
         │   └── outbound/
         │       ├── memory/                # Zero-setup local development and tests
         │       ├── supabase/              # Postgres, Auth, private Storage
-        │       ├── doria/                 # Real AI adapters (Groq, OpenAI, Cloudflare)
+        │       ├── ai/                    # Real AI adapters (Groq, OpenAI, Cloudflare)
         │       └── fake/                  # Offline AI adapters (used when keys are not set)
         └── config/container.js            # Backend composition root
 ```

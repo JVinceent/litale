@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Palette } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Palette, RefreshCw } from 'lucide-react';
 import Eyebrow from '../components/ui/Eyebrow';
 import PillButton from '../components/ui/PillButton';
 import LanguageToggle from '../components/ui/LanguageToggle';
@@ -9,17 +9,35 @@ import FamilyBookshelf from '../components/read/FamilyBookshelf';
 import CustomizeCoverDialog from '../components/read/CustomizeCoverDialog';
 import EditableTitle from '../components/read/EditableTitle';
 import { CoverSticker } from '../components/read/BookCover';
+import BookOpenTransition, { toDocumentRect } from '../components/BookOpenTransition';
 import { useReadAloud } from '../hooks/useReadAloud';
 import { useScenePages } from '../hooks/useScenePages';
 import { isReadableStory } from '../domain/story';
-import { coverStyleFor } from '../constants/covers';
+import { bindingColorFor } from '../constants/covers';
 import { DEFAULT_LANGUAGE, getLanguage, hasTagalog, sceneText } from '../constants/languages';
 
-const OPENING_MS = 400; // the spread's 300 ms scale-in, plus a little slack
-const DEFAULT_BINDING = '#2B6E38';
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Bring the spread into view (centred, or top-aligned if it's taller than the
+ * screen) unless it's already fully visible. Returns its DOCUMENT rect, which
+ * the scroll doesn't change — so the floating book can't drift.
+ */
+function scrollSpreadIntoView(spread) {
+  const rect = spread.getBoundingClientRect();
+  const target = toDocumentRect(rect);
+  const vh = window.innerHeight;
+  if (rect.top < 0 || rect.bottom > vh) {
+    spread.scrollIntoView({
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      block: rect.height <= vh ? 'center' : 'start',
+    });
+  }
+  return target;
+}
 
 /** The open book + read-aloud bar. Keyed by story id so playback resets per book. */
-function StoryReader({ story, language: chosenLanguage, voiceId, isOpening }) {
+function StoryReader({ story, language: chosenLanguage, voiceId, spreadRef, isHidden }) {
   // A story with one version only is always read in the storyteller's own words.
   const isBilingual = hasTagalog(story.scenes);
   const language = isBilingual ? chosenLanguage : DEFAULT_LANGUAGE;
@@ -30,23 +48,28 @@ function StoryReader({ story, language: chosenLanguage, voiceId, isOpening }) {
   );
   const lang = getLanguage(language);
   const reader = useReadAloud(scenes, { storyId: story.id, language, voiceId });
-  const cover = coverStyleFor(story);
 
   return (
     <div className="flex flex-col gap-5">
-      <StorybookCard
-        scenes={scenes}
-        sceneWords={reader.sceneWords}
-        sceneIndex={reader.sceneIndex}
-        activeWord={reader.wordIndex}
-        illustrations={story.illustrations ?? {}}
-        pages={pages}
-        htmlLang={isBilingual ? lang.htmlLang : 'fil'}
-        binding={story.cover?.theme ? cover.bg : DEFAULT_BINDING}
-        isOpening={isOpening}
-        onPrev={() => reader.goToScene(Math.max(reader.sceneIndex - 1, 0))}
-        onNext={() => reader.goToScene(Math.min(reader.sceneIndex + 1, scenes.length - 1))}
-      />
+      {/* While a shelf book floats in, the live spread waits invisibly underneath,
+          then fades in as the overlay fades out — no double image. */}
+      <div
+        ref={spreadRef}
+        className={`transition-opacity ease-out motion-reduce:duration-300 ${isHidden ? 'opacity-0 duration-0' : 'opacity-100 duration-[400ms]'}`}
+      >
+        <StorybookCard
+          scenes={scenes}
+          sceneWords={reader.sceneWords}
+          sceneIndex={reader.sceneIndex}
+          activeWord={reader.wordIndex}
+          illustrations={story.illustrations ?? {}}
+          pages={pages}
+          htmlLang={isBilingual ? lang.htmlLang : 'fil'}
+          binding={bindingColorFor(story)}
+          onPrev={() => reader.goToScene(Math.max(reader.sceneIndex - 1, 0))}
+          onNext={() => reader.goToScene(Math.min(reader.sceneIndex + 1, scenes.length - 1))}
+        />
+      </div>
       <AudioControlBar
         isPlaying={reader.isPlaying}
         isFinished={reader.isFinished}
@@ -75,36 +98,48 @@ function StoryReader({ story, language: chosenLanguage, voiceId, isOpening }) {
 export default function ReadScreen({
   stories,
   isLoading = false,
+  loadError = '',
+  onRetryLoad,
   activeStoryId,
   voiceId = null,
   onSelectStory,
   onAddTale,
   onUpdateCover,
+  onDeleteStory = null,
 }) {
   const readable = stories.filter(isReadableStory);
   const story = readable.find((s) => s.id === activeStoryId) ?? readable[0] ?? null;
   // Kept here so the chosen language stays put when a child opens another book.
   const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
-  const [openingId, setOpeningId] = useState(null);
+  // A shelf book on its way to the reader: { story, sourceRect, targetRect, revealed } (document coords)
+  const [opening, setOpening] = useState(null);
   const [customizing, setCustomizing] = useState(null); // { storyId, focusTitle }
-  const readerRef = useRef(null);
-  const openingTimer = useRef(0);
+  const readerSpreadRef = useRef(null);
 
-  useEffect(() => () => clearTimeout(openingTimer.current), []);
+  // The new book has rendered (invisibly) — measure where its spread will land,
+  // scroll there, and launch the floating book toward it.
+  useLayoutEffect(() => {
+    if (!opening || opening.targetRect || opening.story.id !== story?.id || !readerSpreadRef.current) return;
+    const targetRect = scrollSpreadIntoView(readerSpreadRef.current);
+    setOpening((o) => (o && o.story.id === opening.story.id ? { ...o, targetRect } : o));
+  }, [opening, story?.id]);
 
   const narrator = story?.narratorName ?? 'Lola';
   const customizingStory = customizing ? stories.find((s) => s.id === customizing.storyId) ?? null : null;
 
-  const handleSelectStory = (picked) => {
-    onSelectStory(picked);
+  const handleSelectStory = (picked, event) => {
+    onSelectStory(picked); // the new book opens at Scene 1 (the reader is keyed by story)
     if (!picked.scenes?.length || picked.id === story?.id) return;
-    setOpeningId(picked.id);
-    clearTimeout(openingTimer.current);
-    openingTimer.current = setTimeout(() => setOpeningId(null), OPENING_MS);
-    // The shelf sits below the book — bring the opening book into view.
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    readerRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    const bookRect = event?.currentTarget?.getBoundingClientRect();
+    if (!bookRect) {
+      readerSpreadRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+      return;
+    }
+    setOpening({ story: picked, sourceRect: toDocumentRect(bookRect), targetRect: null, revealed: false });
   };
+
+  const isOpeningThis = opening && opening.story.id === story?.id;
+  const openingLanguage = opening?.story && hasTagalog(opening.story.scenes) ? language : DEFAULT_LANGUAGE;
 
   return (
     <div className="flex flex-col gap-4">
@@ -146,15 +181,28 @@ export default function ReadScreen({
           )}
         </header>
 
-        <div ref={readerRef} className="relative scroll-mt-6">
+        <div className="relative">
           {story ? (
             <StoryReader
               key={story.id}
               story={story}
               language={language}
               voiceId={voiceId}
-              isOpening={openingId === story.id}
+              spreadRef={readerSpreadRef}
+              isHidden={Boolean(isOpeningThis && !opening.revealed)}
             />
+          ) : loadError ? (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-4 rounded-3xl border border-litale-stop/40 bg-litale-page p-8 text-lg"
+            >
+              <p className="font-medium text-litale-ink">{loadError}</p>
+              {onRetryLoad && (
+                <PillButton variant="secondary" size="md" icon={RefreshCw} onClick={onRetryLoad}>
+                  Try again
+                </PillButton>
+              )}
+            </div>
           ) : (
             <p className="rounded-3xl border border-litale-nook-line bg-litale-page p-8 text-lg">
               {isLoading ? 'Opening your family library…' : 'No finished books yet. Record a tale to make the first one!'}
@@ -167,9 +215,22 @@ export default function ReadScreen({
           readingId={story?.id}
           onSelectStory={handleSelectStory}
           onRenameStory={(s) => setCustomizing({ storyId: s.id, focusTitle: true })}
+          onDeleteStory={onDeleteStory}
           onAddTale={onAddTale}
         />
       </div>
+
+      {isOpeningThis && opening.targetRect && (
+        <BookOpenTransition
+          key={opening.story.id}
+          book={opening.story}
+          sourceRect={opening.sourceRect}
+          targetRect={opening.targetRect}
+          language={openingLanguage}
+          onReveal={() => setOpening((o) => (o ? { ...o, revealed: true } : o))}
+          onComplete={() => setOpening(null)}
+        />
+      )}
 
       <CustomizeCoverDialog
         story={customizingStory}

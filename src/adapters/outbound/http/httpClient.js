@@ -71,6 +71,8 @@ export function createHttpClient({ baseUrl = '', getAuthToken = null, fetchImpl 
         body: JSON.stringify(payload),
       }),
 
+    delete: (path, options) => request(path, { ...options, method: 'DELETE' }),
+
     postForm: (path, formData, options) =>
       request(path, {
         ...options,

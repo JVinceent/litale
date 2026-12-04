@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildScenePrompt, PAGE_STYLE } from '../src/adapters/outbound/doria/scenePromptBuilder.js';
+import { buildScenePrompt, PAGE_STYLE } from '../src/adapters/outbound/ai/scenePromptBuilder.js';
 import { fixture } from './helpers/aiAdapterTestUtils.js';
 
 const reviewed = fixture('jeep.reviewed-scenes.json');

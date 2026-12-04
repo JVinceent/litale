@@ -14,7 +14,6 @@ function drawStroke(ctx, { color, size, points, erase = false }) {
   ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
   ctx.strokeStyle = erase ? '#000' : color;
   ctx.fillStyle = erase ? '#000' : color;
-  ctx.fillStyle = color;
   ctx.lineWidth = size;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

@@ -10,7 +10,7 @@
  *   - coloringPages (scene pictures made by the backend)
  *   - sceneAssistant ("Ask": the backend revises a scene's picture details on request)
  *
- * Owned by Doria (separate repo — ports + FAKE adapters ONLY here):
+ * AI & media pipeline ports (backend-proxied in HTTP mode, fake adapters offline):
  *   - speechToText
  *   - sceneDivider
  *   - familyCharacters
@@ -20,15 +20,16 @@
 
 export const PORT_METHODS = Object.freeze({
   // Main repo ports
-  storyRepository: ['listStories', 'createStoryFromRecording', 'saveStory'],
-  auth: ['getCurrentUser'],
+  storyRepository: ['listStories', 'createStoryFromRecording', 'saveStory', 'deleteStory'],
+  auth: ['getCurrentUser', 'getSession', 'signIn', 'signUp', 'refreshSession', 'signOut'],
+  family: ['createFamily', 'joinFamily', 'getMyFamily', 'getFamilyStats'],
   fileStorage: ['uploadFile', 'getFileUrl'],
   audioRecorder: ['start', 'pause', 'resume', 'stop', 'reset', 'getLevel'],
   voiceNarrator: ['synthesizeVoice'],
   coloringPages: ['generate', 'list', 'review'],
   sceneAssistant: ['reviseScene'],
 
-  // Doria-owned ports (fake adapters only until integration)
+  // AI & character pipeline ports
   speechToText: ['transcribe'],
   sceneDivider: ['divideIntoScenes'],
   familyCharacters: ['extractFromStory', 'listFamilyCharacters', 'saveCharacter', 'approveStoryCharacters'],
@@ -65,8 +66,36 @@ export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[por
  *
  * @typedef {Object} AuthPort
  * @property {() => Promise<import('./story').Storyteller>} getCurrentUser
+ * @property {() => Promise<{
+ *   status: 'authenticated'|'unauthenticated'|'needs_onboarding',
+ *   user: import('./story').Storyteller|null,
+ *   hasStoredSession: boolean,
+ * }>} getSession
+ * @property {(input: { email: string, password: string }) => Promise<{
+ *   user: import('./story').Storyteller,
+ *   familyId: string|null,
+ *   needsOnboarding: boolean,
+ * }>} signIn
+ * @property {(input: { email: string, password: string, name?: string }) => Promise<{
+ *   user: import('./story').Storyteller,
+ *   familyId: string|null,
+ *   needsOnboarding: boolean,
+ *   emailConfirmationRequired?: boolean,
+ * }>} signUp
+ * @property {() => Promise<{
+ *   user: import('./story').Storyteller,
+ *   familyId: string|null,
+ *   needsOnboarding: boolean,
+ * }>} refreshSession
+ * @property {() => Promise<{ signedOut: boolean }>} signOut
  *
- * @typedef {Object} FileStoragePort  (shared storage boundary; confirm final shape with Doria)
+ * @typedef {Object} FamilyPort
+ * @property {(input: { name: string, displayName?: string, role?: 'storyteller'|'guardian'|'child', voiceId?: string|null }) => Promise<{ family: Object, member: Object }>} createFamily
+ * @property {(input: { inviteCode: string, displayName?: string, role?: 'storyteller'|'guardian'|'child', voiceId?: string|null }) => Promise<{ family: Object, member: Object }>} joinFamily
+ * @property {() => Promise<{ family: Object, members: Object[] }>} getMyFamily
+ * @property {() => Promise<{ totalStories: number, completedBooks: number, totalArtworks: number, memberCount: number }>} getFamilyStats
+ *
+ * @typedef {Object} FileStoragePort  (private file storage boundary)
  * @property {(input: {
  *   familyId: string,
  *   storyId?: string|null,
@@ -117,7 +146,7 @@ export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[por
  * }) => Promise<import('./story').Scene>} reviseScene
  *   A proposal only: same `id` and `text`, revised picture details. Nothing is saved.
  *
- * ── Doria-owned ports (ports + fake adapters only) ───────────────────────────
+ * ── AI & character pipeline ports ────────────────────────────────────────────
  *
  * @typedef {Object} SpeechToTextPort
  * @property {(input: {

@@ -8,10 +8,17 @@ if (existsSync(envPath) && typeof process.loadEnvFile === 'function') {
   process.loadEnvFile(envPath);
 }
 
-const { config, storyService, familyService, authVerifier, signedFileReader } = createBackendContainer({
+const { config, storyService, familyService, authService, authVerifier, signedFileReader } = createBackendContainer({
   env: process.env,
 });
-const app = createApp({ storyService, familyService, authVerifier, signedFileReader, corsOrigin: config.corsOrigin });
+const app = createApp({
+  storyService,
+  familyService,
+  authService,
+  authVerifier,
+  signedFileReader,
+  corsOrigin: config.corsOrigin,
+});
 
 app.listen(config.port, () => {
   console.log(`Litale backend listening on http://localhost:${config.port} (storage=${config.storageMode}, auth=${config.authMode}, pictures=${config.pictures})`);

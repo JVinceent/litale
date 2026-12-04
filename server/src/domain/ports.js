@@ -7,7 +7,7 @@
  *   - fileStorage
  *   - authVerifier
  *
- * Owned by Doria (imported ES module adapters — pure data/bytes ONLY, no DB or storage):
+ * AI & media pipeline ports (pure data/bytes ONLY, no DB or storage):
  *   - speechToText:          transcribe(audio) -> Transcript
  *   - sceneDivider:          divide(transcript) -> { title, characters, scenes (1 to 4), notes }
  *   - illustrationGenerator: generate(prompt, referenceImages) -> Uint8Array | { bytes, model?, seed?, width?, height? }
@@ -17,7 +17,7 @@
  *   - builtinCharacterFaces: load(design, lifeStage) -> Uint8Array (PNG face reference)
  *   - sceneReviser:          revise({ scene, storyCharacters, request }) -> picture details
  *                            ({ visual, characters, setting, time, objects })
- *   - familyCharacters:      TBD by Doria (no character tables or endpoints here)
+ *   - familyCharacters:      reserved for future character reference management
  */
 
 export const PORT_METHODS = Object.freeze({
@@ -26,6 +26,7 @@ export const PORT_METHODS = Object.freeze({
     'getStoryById',
     'createStory',
     'saveStory',
+    'deleteStory',
     'saveColoringPage',
     'listColoringPages',
     'updateColoringPageStatus',
@@ -34,15 +35,22 @@ export const PORT_METHODS = Object.freeze({
   ],
   familyRepository: [
     'createFamilyWithOwner',
+    'joinFamilyByCode',
     'ensureFamily',
     'getFamilyById',
+    'updateFamily',
     'listFamilyMembers',
     'addFamilyMember',
+    'updateFamilyMember',
+    'removeFamilyMember',
+    'getFamilyStats',
+    'findMembershipByUserId',
   ],
   fileStorage: ['uploadBytes', 'downloadBytes', 'createSignedUrl'],
   authVerifier: ['verifyRequest', 'verifyUserOnly'],
+  authProvider: ['signUp', 'signIn', 'refreshSession', 'signOut'],
 
-  // Doria pure data/bytes ports
+  // Pure data/bytes AI pipeline ports
   speechToText: ['transcribe'],
   sceneDivider: ['divide'],
   illustrationGenerator: ['generate'],

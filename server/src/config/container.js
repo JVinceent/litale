@@ -1,14 +1,17 @@
 import { createStoryService } from '../application/storyService.js';
 import { createFamilyService } from '../application/familyService.js';
+import { createAuthService } from '../application/authService.js';
 import { createMemoryStoryRepository } from '../adapters/outbound/memory/memoryStoryRepository.js';
 import { createMemoryFamilyRepository } from '../adapters/outbound/memory/memoryFamilyRepository.js';
 import { createMemoryFileStorage } from '../adapters/outbound/memory/memoryFileStorage.js';
 import { createMemoryAuthVerifier } from '../adapters/outbound/memory/memoryAuthVerifier.js';
+import { createMemoryAuthProvider } from '../adapters/outbound/memory/memoryAuthProvider.js';
 import { createSupabaseAdminClient } from '../adapters/outbound/supabase/supabaseClient.js';
 import { createSupabaseStoryRepository } from '../adapters/outbound/supabase/supabaseStoryRepository.js';
 import { createSupabaseFamilyRepository } from '../adapters/outbound/supabase/supabaseFamilyRepository.js';
 import { createSupabaseFileStorage } from '../adapters/outbound/supabase/supabaseFileStorage.js';
 import { createSupabaseAuthVerifier } from '../adapters/outbound/supabase/supabaseAuthVerifier.js';
+import { createSupabaseAuthProvider } from '../adapters/outbound/supabase/supabaseAuthProvider.js';
 import { createDevFamilyAuthVerifier, DEFAULT_DEV_FAMILY } from '../adapters/outbound/supabase/devFamilyAuthVerifier.js';
 import {
   createFakeIllustrationGenerator,
@@ -16,18 +19,18 @@ import {
   createFakeSceneDivider,
   createFakeSceneReviser,
   createFakeSpeechToText,
-} from '../adapters/outbound/fake/doriaFakeAdapters.js';
-import { createGroqSceneReviser } from '../adapters/outbound/doria/groqSceneReviser.js';
-import { createGroqSpeechToText } from '../adapters/outbound/doria/groqSpeechToText.js';
-import { createGroqSceneDivider } from '../adapters/outbound/doria/groqSceneDivider.js';
-import { createCloudflareIllustrationGenerator } from '../adapters/outbound/doria/cloudflareIllustrationGenerator.js';
-import { createScenePromptBuilder } from '../adapters/outbound/doria/scenePromptBuilder.js';
-import { createSharpImageCleaner } from '../adapters/outbound/doria/sharpImageCleaner.js';
-import { createBuiltinCharacterFaces } from '../adapters/outbound/doria/builtinCharacterFaces.js';
-import { createOpenAiIllustrationGenerator } from '../adapters/outbound/doria/openaiIllustrationGenerator.js';
-import { createFallbackIllustrationGenerator } from '../adapters/outbound/doria/fallbackIllustrationGenerator.js';
-import { createStoryWordsPromptBuilder } from '../adapters/outbound/doria/storyWordsPromptBuilder.js';
-import { createAssetStylePages } from '../adapters/outbound/doria/assetStylePages.js';
+} from '../adapters/outbound/fake/fakeAiAdapters.js';
+import { createGroqSceneReviser } from '../adapters/outbound/ai/groqSceneReviser.js';
+import { createGroqSpeechToText } from '../adapters/outbound/ai/groqSpeechToText.js';
+import { createGroqSceneDivider } from '../adapters/outbound/ai/groqSceneDivider.js';
+import { createCloudflareIllustrationGenerator } from '../adapters/outbound/ai/cloudflareIllustrationGenerator.js';
+import { createScenePromptBuilder } from '../adapters/outbound/ai/scenePromptBuilder.js';
+import { createSharpImageCleaner } from '../adapters/outbound/ai/sharpImageCleaner.js';
+import { createBuiltinCharacterFaces } from '../adapters/outbound/ai/builtinCharacterFaces.js';
+import { createOpenAiIllustrationGenerator } from '../adapters/outbound/ai/openaiIllustrationGenerator.js';
+import { createFallbackIllustrationGenerator } from '../adapters/outbound/ai/fallbackIllustrationGenerator.js';
+import { createStoryWordsPromptBuilder } from '../adapters/outbound/ai/storyWordsPromptBuilder.js';
+import { createAssetStylePages } from '../adapters/outbound/ai/assetStylePages.js';
 
 // The approved line thickness of a coloring page, in pixels on a 1024 px wide page.
 const PAGE_LINE_WIDTH = 7;
@@ -37,7 +40,7 @@ const PAGE_LINE_WIDTH = 7;
  *
  * - STORAGE_MODE=memory (default): zero-setup local dev & automated tests.
  * - STORAGE_MODE=supabase: real Supabase Postgres + Auth + private Storage signed URLs.
- * - Doria's pure data/bytes AI adapters are used when their API keys are set
+ * - Pure data/bytes AI adapters are used when their API keys are set
  *   (GROQ_API_KEY for speech, story understanding and scene edits).
  * - Pictures: OPENAI_API_KEY draws with GPT Image 2.6 from the story's words, the checked facts
  *   and the style pages in server/assets/style. With CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN
@@ -56,6 +59,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
   let familyRepository;
   let fileStorage;
   let authVerifier;
+  let authProvider;
 
   if (storageMode === 'supabase') {
     const supabase = createSupabaseAdminClient({
@@ -65,6 +69,10 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     storyRepository = createSupabaseStoryRepository(supabase);
     familyRepository = createSupabaseFamilyRepository(supabase);
     fileStorage = createSupabaseFileStorage(supabase);
+    authProvider = createSupabaseAuthProvider({
+      url: env.SUPABASE_URL,
+      apiKey: env.SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_ROLE_KEY,
+    });
     // AUTH_MODE=dev: one test family and no login, until the login screen exists. Local use only.
     if (env.AUTH_MODE === 'dev') {
       if (env.NODE_ENV === 'production') {
@@ -82,9 +90,10 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     }
   } else {
     storyRepository = createMemoryStoryRepository();
-    familyRepository = createMemoryFamilyRepository();
+    familyRepository = createMemoryFamilyRepository({ storyRepository });
     fileStorage = createMemoryFileStorage({ baseUrl: env.PUBLIC_BASE_URL ?? `http://localhost:${port}` });
-    authVerifier = createMemoryAuthVerifier({ familyRepository });
+    authProvider = createMemoryAuthProvider();
+    authVerifier = createMemoryAuthVerifier({ familyRepository, authProvider });
   }
 
   const useOpenAi = Boolean(env.OPENAI_API_KEY);
@@ -110,8 +119,9 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     familyRepository,
     fileStorage,
     authVerifier,
+    authProvider,
 
-    // Doria-owned AI ports: real adapters when keys are configured, fakes otherwise.
+    // AI ports: real adapters when keys are configured, fakes otherwise.
     speechToText: env.GROQ_API_KEY
       ? createGroqSpeechToText({ apiKey: env.GROQ_API_KEY })
       : createFakeSpeechToText(),
@@ -152,10 +162,16 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     familyRepository: ports.familyRepository,
   });
 
+  const authService = createAuthService({
+    authProvider: ports.authProvider,
+    familyRepository: ports.familyRepository,
+  });
+
   return {
     config: { storageMode, pictures, authMode: storageMode === 'supabase' ? (env.AUTH_MODE === 'dev' ? 'dev' : 'supabase') : 'memory', port, corsOrigin },
     storyService,
     familyService,
+    authService,
     authVerifier: ports.authVerifier,
     // Only memory storage can serve its own signed URLs (local development).
     signedFileReader: typeof ports.fileStorage.readSignedFile === 'function' ? ports.fileStorage : null,

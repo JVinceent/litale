@@ -12,7 +12,7 @@ import {
   createFakeImageCleaner,
   createFakeSceneDivider,
   createFakeSpeechToText,
-} from '../src/adapters/outbound/fake/doriaFakeAdapters.js';
+} from '../src/adapters/outbound/fake/fakeAiAdapters.js';
 
 function makeUseCases(coloringPages) {
   return createStoryUseCases({

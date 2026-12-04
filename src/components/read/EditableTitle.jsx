@@ -15,6 +15,7 @@ const MAX_TITLE = 60;
 export default function EditableTitle({ title, onSave, as: Heading = 'h2', className = '' }) {
   const [draft, setDraft] = useState(null); // string while editing
   const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState('');
   const inputRef = useRef(null);
   const isEditing = draft !== null;
 
@@ -22,16 +23,24 @@ export default function EditableTitle({ title, onSave, as: Heading = 'h2', class
     if (isEditing) inputRef.current?.select();
   }, [isEditing]);
 
+  const cancel = () => {
+    setDraft(null);
+    setError('');
+  };
+
   const save = async () => {
     const next = draft.trim();
     if (!next || next === title) {
-      setDraft(null);
+      cancel();
       return;
     }
+    setError('');
     setIsSaving(true);
     try {
       await onSave(next);
       setDraft(null);
+    } catch (err) {
+      setError(err?.message || "Couldn't rename this book right now. Please try again.");
     } finally {
       setIsSaving(false);
     }
@@ -39,45 +48,56 @@ export default function EditableTitle({ title, onSave, as: Heading = 'h2', class
 
   if (isEditing) {
     return (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
-        }}
-        className={`flex flex-wrap items-center gap-2 ${className}`}
-      >
-        <label htmlFor="book-title-input" className="sr-only">
-          Book title
-        </label>
-        <input
-          id="book-title-input"
-          ref={inputRef}
-          type="text"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === 'Escape' && setDraft(null)}
-          maxLength={MAX_TITLE}
-          autoComplete="off"
-          disabled={isSaving}
-          className="min-h-[56px] min-w-0 flex-1 rounded-2xl border-2 border-litale-forest bg-litale-card px-4 text-2xl font-bold text-litale-ink focus:outline-none sm:text-3xl"
-        />
-        <button
-          type="submit"
-          aria-label="Save title"
-          disabled={isSaving}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-litale-forest bg-litale-forest text-litale-on-forest shadow-sm hover:bg-litale-forest-hover"
+      <div className={`flex flex-col gap-2 ${className}`}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
+          className="flex flex-wrap items-center gap-2"
         >
-          <Check aria-hidden="true" className="h-6 w-6" strokeWidth={3} />
-        </button>
-        <button
-          type="button"
-          aria-label="Cancel renaming"
-          onClick={() => setDraft(null)}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-[1.5px] border-litale-forest bg-litale-card text-litale-forest hover:bg-litale-mint"
-        >
-          <X aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
-        </button>
-      </form>
+          <label htmlFor="book-title-input" className="sr-only">
+            Book title
+          </label>
+          <input
+            id="book-title-input"
+            ref={inputRef}
+            type="text"
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              if (error) setError('');
+            }}
+            onKeyDown={(e) => e.key === 'Escape' && cancel()}
+            maxLength={MAX_TITLE}
+            autoComplete="off"
+            disabled={isSaving}
+            className="min-h-[56px] min-w-0 flex-1 rounded-2xl border-2 border-litale-forest bg-litale-card px-4 text-2xl font-bold text-litale-ink focus:outline-none sm:text-3xl"
+          />
+          <button
+            type="submit"
+            aria-label="Save title"
+            disabled={isSaving}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-litale-forest bg-litale-forest text-litale-on-forest shadow-sm hover:bg-litale-forest-hover disabled:opacity-60"
+          >
+            <Check aria-hidden="true" className="h-6 w-6" strokeWidth={3} />
+          </button>
+          <button
+            type="button"
+            aria-label="Cancel renaming"
+            disabled={isSaving}
+            onClick={cancel}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-[1.5px] border-litale-forest bg-litale-card text-litale-forest hover:bg-litale-mint disabled:opacity-60"
+          >
+            <X aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
+          </button>
+        </form>
+        {error && (
+          <p role="alert" className="text-base font-medium text-litale-ink">
+            {error}
+          </p>
+        )}
+      </div>
     );
   }
 

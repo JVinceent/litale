@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 
 import { createBackendContainer } from '../src/config/container.js';
 import { createApp } from '../src/adapters/inbound/http/createApp.js';
-import { createGroqSceneDivider } from '../src/adapters/outbound/doria/groqSceneDivider.js';
-import { createGroqSpeechToText } from '../src/adapters/outbound/doria/groqSpeechToText.js';
+import { createGroqSceneDivider } from '../src/adapters/outbound/ai/groqSceneDivider.js';
+import { createGroqSpeechToText } from '../src/adapters/outbound/ai/groqSpeechToText.js';
 import { fakeFetch } from './helpers/aiAdapterTestUtils.js';
 
 const FAM = '11111111-1111-4111-8111-111111111111';

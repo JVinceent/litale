@@ -30,7 +30,7 @@ const badRequest = (message) => Object.assign(new Error(message), { statusCode: 
 /**
  * Backend Hexagon Application Service.
  *
- * Core owns storage + persistence; Doria's AI adapters only receive/return
+ * Core owns storage + persistence; AI adapters only receive/return
  * plain data or bytes and NEVER touch Supabase Storage or DB tables.
  */
 export function createStoryService({
@@ -187,6 +187,12 @@ export function createStoryService({
       return hydrateStory(story);
     },
 
+    async deleteStory({ familyId, storyId }) {
+      await requireOwnedStory(familyId, storyId);
+      await storyRepository.deleteStory({ familyId, storyId });
+      return { deleted: true, id: storyId };
+    },
+
     async createStoryFromRecording({
       familyId,
       audioBuffer = null,
@@ -245,7 +251,7 @@ export function createStoryService({
     },
 
     /**
-     * Loads private recording bytes → Doria SpeechToText → Doria SceneDivider →
+     * Loads private recording bytes → SpeechToText → SceneDivider →
      * validates 4 scenes (dropping sentence_start/sentence_end) → persists to DB.
      * The transcript of a story without scenes is stored before dividing, so a failure
      * does not lose it.

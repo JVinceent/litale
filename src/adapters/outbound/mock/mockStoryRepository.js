@@ -57,5 +57,11 @@ export function createMockStoryRepository({ seedStories = SAMPLE_STORIES, delayM
       table.set(saved.id, saved);
       return clone(saved);
     },
+
+    async deleteStory({ storyId }) {
+      await wait(Math.round(delayMs * 0.5));
+      table.delete(storyId);
+      return { deleted: true, id: storyId };
+    },
   };
 }

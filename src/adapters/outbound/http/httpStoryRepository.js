@@ -43,5 +43,9 @@ export function createHttpStoryRepository(httpClient) {
     async saveStory(story) {
       return httpClient.putJson(`/api/stories/${encodeURIComponent(story.id)}`, story);
     },
+
+    async deleteStory({ storyId }) {
+      return httpClient.delete(`/api/stories/${encodeURIComponent(storyId)}`);
+    },
   };
 }

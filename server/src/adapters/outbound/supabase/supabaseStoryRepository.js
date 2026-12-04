@@ -90,7 +90,7 @@ function toStoryRow(story) {
 
 /**
  * Supabase Postgres StoryRepository adapter.
- * Stores file paths only (never public URLs). Character tables are NOT managed here (owned by Doria).
+ * Stores file paths only (never public URLs). Character tables are managed separately.
  */
 export function createSupabaseStoryRepository(supabase) {
   const syncScenes = async (storyId, scenes) => {
@@ -118,7 +118,8 @@ export function createSupabaseStoryRepository(supabase) {
       objects: scene.objects ?? [],
       details: scene.details ?? {},
     }));
-    const { error } = await supabase.from('scenes').upsert(rows, { onConflict: 'id' });
+    if (!rows.length) return;
+    const { error } = await supabase.from('scenes').upsert(rows, { onConflict: 'story_id,position' });
     if (error) throw new Error(`Supabase scenes upsert failed: ${error.message}`);
   };
 
@@ -164,6 +165,15 @@ export function createSupabaseStoryRepository(supabase) {
       if (error) throw new Error(`Supabase saveStory failed: ${error.message}`);
       await syncScenes(story.id, story.scenes);
       return this.getStoryById({ familyId: story.familyId, storyId: story.id });
+    },
+
+    async deleteStory({ familyId, storyId }) {
+      const { error } = await supabase
+        .from('stories')
+        .delete()
+        .eq('id', storyId)
+        .eq('family_id', familyId);
+      if (error) throw new Error(`Supabase deleteStory failed: ${error.message}`);
     },
 
     async saveColoringPage({ familyId, storyId, page }) {

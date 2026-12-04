@@ -14,9 +14,16 @@ const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next
  * Express HTTP Inbound Adapter (driving adapter).
  * Exposes main-repo owned routes: auth, families, stories, workflow approvals,
  * coloring page storage/review, artworks, and private signed URLs.
- * Character CRUD routes are omitted until Doria defines FamilyCharacters.
+ * Character CRUD routes are omitted until the FamilyCharacters service is finalized.
  */
-export function createApp({ storyService, familyService, authVerifier, signedFileReader = null, corsOrigin = '*' }) {
+export function createApp({
+  storyService,
+  familyService,
+  authService = null,
+  authVerifier,
+  signedFileReader = null,
+  corsOrigin = '*',
+}) {
   assertPort('authVerifier', authVerifier);
 
   const app = express();
@@ -26,6 +33,55 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', service: 'litale-backend' });
   });
+
+  // ── Public Auth (signup, login, token refresh, logout) ──────────────────────
+  if (authService) {
+    app.post(
+      '/api/auth/signup',
+      asyncRoute(async (req, res) => {
+        const result = await authService.signUp({
+          email: req.body?.email,
+          password: req.body?.password,
+          name: req.body?.name,
+        });
+        res.status(201).json(result);
+      }),
+    );
+
+    app.post(
+      '/api/auth/login',
+      asyncRoute(async (req, res) => {
+        const result = await authService.login({
+          email: req.body?.email,
+          password: req.body?.password,
+        });
+        res.json(result);
+      }),
+    );
+
+    app.post(
+      '/api/auth/refresh',
+      asyncRoute(async (req, res) => {
+        const result = await authService.refresh({
+          refreshToken: req.body?.refreshToken,
+        });
+        res.json(result);
+      }),
+    );
+
+    app.post(
+      '/api/auth/logout',
+      asyncRoute(async (req, res) => {
+        const header = req.headers?.authorization ?? '';
+        const accessToken = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
+        const result = await authService.logout({
+          accessToken,
+          refreshToken: req.body?.refreshToken ?? null,
+        });
+        res.json(result);
+      }),
+    );
+  }
 
   // Memory storage only: serve its signed URLs so images load in the browser during local
   // development. Supabase serves its own signed URLs, so this route is not mounted there.
@@ -59,6 +115,21 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
     }),
   );
 
+  app.post(
+    '/api/families/join',
+    asyncRoute(async (req, res) => {
+      const user = await authVerifier.verifyUserOnly(req);
+      const joined = await familyService.joinFamilyByCode({
+        userId: user.id,
+        inviteCode: req.body?.inviteCode,
+        displayName: req.body?.displayName || user.name,
+        role: req.body?.role || 'storyteller',
+        voiceId: req.body?.voiceId ?? null,
+      });
+      res.status(200).json(joined);
+    }),
+  );
+
   // ── Family-scoped auth middleware for all remaining /api/* routes ───────────
   app.use(
     '/api',
@@ -81,6 +152,25 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
     }),
   );
 
+  app.patch(
+    '/api/families/me',
+    asyncRoute(async (req, res) => {
+      const updated = await familyService.renameFamily({
+        familyId: req.user.familyId,
+        name: req.body?.name,
+      });
+      res.json(updated);
+    }),
+  );
+
+  app.get(
+    '/api/families/stats',
+    asyncRoute(async (req, res) => {
+      const stats = await familyService.getFamilyStats({ familyId: req.user.familyId });
+      res.json(stats);
+    }),
+  );
+
   app.post(
     '/api/families/members',
     asyncRoute(async (req, res) => {
@@ -92,6 +182,31 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
         voiceId: req.body?.voiceId ?? null,
       });
       res.status(201).json(member);
+    }),
+  );
+
+  app.patch(
+    '/api/families/members/:memberId',
+    asyncRoute(async (req, res) => {
+      const updated = await familyService.updateMember({
+        familyId: req.user.familyId,
+        memberId: req.params.memberId,
+        displayName: req.body?.displayName,
+        role: req.body?.role,
+        voiceId: req.body?.voiceId,
+      });
+      res.json(updated);
+    }),
+  );
+
+  app.delete(
+    '/api/families/members/:memberId',
+    asyncRoute(async (req, res) => {
+      const removed = await familyService.removeMember({
+        familyId: req.user.familyId,
+        memberId: req.params.memberId,
+      });
+      res.json(removed);
     }),
   );
 
@@ -141,6 +256,17 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
         patch: req.body ?? {},
       });
       res.json(saved);
+    }),
+  );
+
+  app.delete(
+    '/api/stories/:id',
+    asyncRoute(async (req, res) => {
+      const removed = await storyService.deleteStory({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+      });
+      res.json(removed);
     }),
   );
 
@@ -308,8 +434,14 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
 
   // Centralized error handler
   app.use((err, _req, res, _next) => {
+    if (err?.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'File is too large. Maximum size is 25 MB.' });
+    }
+    if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+      return res.status(400).json({ error: 'Invalid JSON request body.' });
+    }
     const status = err.statusCode ?? 500;
-    res.status(status).json({
+    return res.status(status).json({
       error: err.message || 'Internal server error',
       ...(err.statusCode && err.code ? { code: err.code } : {}),
       ...(err.statusCode && err.details ? { details: err.details } : {}),

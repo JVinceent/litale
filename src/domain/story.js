@@ -2,8 +2,8 @@
  * Pure domain entities & business rules for Litale.
  * Zero React, DOM, fetch, or storage imports allowed in `src/domain/`.
  *
- * NOTE: Draft shapes from Doria's AI/character work (Transcript, DraftScene,
- * ColoringPage, FamilyCharacter) are marked DRAFT and may change once agreed.
+ * NOTE: AI/character data shapes (Transcript, DraftScene,
+ * ColoringPage, FamilyCharacter) follow the shared backend API contract.
  */
 
 export const STORY_STATUS = Object.freeze({
@@ -36,22 +36,22 @@ export const MIN_SCENES = 1;
 export const MAX_SCENES = 4;
 
 /**
- * @typedef {Object} TranscriptWord  DRAFT (Doria · SpeechToText)
+ * @typedef {Object} TranscriptWord  (SpeechToText)
  * @property {string} word
  * @property {number} start   seconds
  * @property {number} end     seconds
  *
- * @typedef {Object} TranscriptData  DRAFT (Doria · SpeechToText)
+ * @typedef {Object} TranscriptData  (SpeechToText)
  * @property {string} text
  * @property {TranscriptWord[]} words
  *
  * @typedef {Object} Scene
- * @property {string} id                 Stable sceneId (shared with Doria's parts)
- * @property {number} [position]         1..4 (Doria · SceneDivider draft)
+ * @property {string} id                 Stable sceneId
+ * @property {number} [position]         1..4 (SceneDivider)
  * @property {string} title              Short caption (UI fallback)
  * @property {string} text               What the child reads
  * @property {string} [textTl]           The same words in Tagalog, when there is a second version
- * @property {string} [visual]           Drawing description (Doria · SceneDivider draft)
+ * @property {string} [visual]           Drawing description (SceneDivider)
  * @property {number} [sentence_start]   Draft boundary index
  * @property {number} [sentence_end]     Draft boundary index
  * @property {number} [audio_start]      Seconds (when transcript has timestamps)
@@ -77,7 +77,7 @@ export const MAX_SCENES = 4;
  * @property {string} created_at
  * @property {string|null} error_message
  *
- * @typedef {Object} FamilyCharacter  DRAFT (Doria · FamilyCharacters)
+ * @typedef {Object} FamilyCharacter  (FamilyCharacters)
  * @property {string} id
  * @property {string} familyId
  * @property {string} name
@@ -99,7 +99,7 @@ export const MAX_SCENES = 4;
  *
  * @typedef {Object} Story
  * @property {string} id                 storyId
- * @property {string} [familyId]         familyId (shared with Doria's parts)
+ * @property {string} [familyId]         Owning family id
  * @property {string} title
  * @property {string} narratorName
  * @property {string|null} promptId
@@ -112,7 +112,7 @@ export const MAX_SCENES = 4;
  * @property {string} createdAt
  * @property {string} [updatedAt]
  * @property {string[]} [transcript]          Paragraphs for current Review UI
- * @property {TranscriptData} [transcriptData] Doria draft shape ({ text, words })
+ * @property {TranscriptData} [transcriptData] Structured transcript ({ text, words })
  * @property {Scene[]} [scenes]
  * @property {Object<string,ColoringPage>} [coloringPages]  sceneId → coloring page
  * @property {Object<string,SceneArtwork>} [illustrations]  sceneId → child artwork
@@ -243,7 +243,7 @@ export function areCharactersApproved(story) {
 }
 
 /**
- * Workflow rule (from Doria handoff):
+ * Workflow rule:
  * Final coloring pages are generated ONLY after both the story and its characters are approved.
  */
 export function canGenerateColoringPages(story) {

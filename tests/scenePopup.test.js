@@ -15,7 +15,7 @@ import {
   createFakeImageCleaner,
   createFakeSceneDivider,
   createFakeSpeechToText,
-} from '../src/adapters/outbound/fake/doriaFakeAdapters.js';
+} from '../src/adapters/outbound/fake/fakeAiAdapters.js';
 import { createAppServices } from '../src/config/container.js';
 
 const scene = {

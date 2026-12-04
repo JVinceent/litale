@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import TopNav from './components/layout/TopNav';
 import LandingPage from './screens/LandingPage';
+import AuthScreen from './screens/AuthScreen';
+import OnboardingScreen from './screens/OnboardingScreen';
+import TutorialWalkthrough from './components/onboarding/TutorialWalkthrough';
 import RecordScreen from './screens/RecordScreen';
 import ReviewScreen from './screens/ReviewScreen';
 import IllustrateScreen from './screens/IllustrateScreen';
@@ -11,6 +14,7 @@ import { isReadableStory, upsertStoryInList } from './domain/story';
 import { currentEntry, replaceEntry, useBrowserHistory } from './hooks/useBrowserHistory';
 import { useTheme } from './hooks/useTheme';
 import { useAppServices } from './adapters/inbound/AppServicesContext';
+import { usePopup } from './adapters/inbound/PopupContext';
 
 const DEFAULT_STORYTELLER = { id: 'local-lola', familyId: 'local-family', name: 'Lola', voiceId: null };
 
@@ -24,56 +28,210 @@ const DEFAULT_STORYTELLER = { id: 'local-lola', familyId: 'local-family', name: 
  * All backend & AI operations go through `useAppServices().storyUseCases`.
  */
 export default function App() {
-  const { storyUseCases } = useAppServices();
+  const { storyUseCases, authUseCases, familyUseCases } = useAppServices();
+  const popup = usePopup();
 
   const [currentUser, setCurrentUser] = useState(DEFAULT_STORYTELLER);
+  const [authStatus, setAuthStatus] = useState('loading'); // 'loading' | 'authenticated' | 'unauthenticated' | 'needs_onboarding'
+  const [hasStoredSession, setHasStoredSession] = useState(false);
+  const [showAuthScreen, setShowAuthScreen] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
   const [firstEntry] = useState(currentEntry);
   const [currentStep, setCurrentStep] = useState(firstEntry.step);
   const [stories, setStories] = useState([]);
   const [storiesLoaded, setStoriesLoaded] = useState(false);
+  const [storiesError, setStoriesError] = useState('');
   const [activeStoryId, setActiveStoryId] = useState(firstEntry.storyId);
   // Changes only when another tale is opened, so saving a new draft (which gives it an id)
   // does not reset the Review screen and its open scene popup.
   const [reviewKey, setReviewKey] = useState(0);
   const [scrollToTree, setScrollToTree] = useState(false);
   const mainRef = useRef(null);
+  const hasUnsavedWorkRef = useRef(false);
   const { theme, toggleTheme } = useTheme();
+
+  const handleDirtyChange = useCallback((isDirty) => {
+    hasUnsavedWorkRef.current = Boolean(isDirty);
+  }, []);
 
   const activeStory = stories.find((s) => s.id === activeStoryId) ?? null;
   // The newest copy of the open book, for saves that finish after the screen moved on.
   const activeStoryRef = useRef(activeStory);
   activeStoryRef.current = activeStory;
 
-  useEffect(() => {
-    let active = true;
-    storyUseCases
-      .getCurrentStoryteller()
-      .then((user) => {
-        if (active && user?.name) setCurrentUser(user);
-      })
-      .catch(() => {});
-
-    storyUseCases
+  const loadStories = useCallback(() => {
+    setStoriesLoaded(false);
+    setStoriesError('');
+    return storyUseCases
       .loadStoryTree()
       .then((tree) => {
-        if (active) setStories(tree);
+        setStories(tree);
       })
-      .catch(() => {})
+      .catch(() => {
+        const msg = "Couldn't open your family library right now. Please check your connection and try again.";
+        setStoriesError(msg);
+        popup.notifyError(msg, 'Connection issue');
+      })
       .finally(() => {
-        if (active) setStoriesLoaded(true);
+        setStoriesLoaded(true);
       });
+  }, [storyUseCases, popup]);
+
+  useEffect(() => {
+    let active = true;
+    const bootstrap = async () => {
+      try {
+        const session = await authUseCases.restoreSession();
+        if (!active) return;
+
+        setHasStoredSession(Boolean(session.hasStoredSession));
+        if (session.user?.name) setCurrentUser(session.user);
+
+        if (session.status === 'unauthenticated') {
+          setAuthStatus('unauthenticated');
+          setStories([]);
+          setStoriesLoaded(true);
+          return;
+        }
+
+        if (session.status === 'needs_onboarding') {
+          setAuthStatus('needs_onboarding');
+          setStories([]);
+          setStoriesLoaded(true);
+          return;
+        }
+
+        setAuthStatus('authenticated');
+        await loadStories();
+      } catch {
+        if (!active) return;
+        // Network/server unreachable: stay usable and let loadStories report the connection error cleanly.
+        setAuthStatus('authenticated');
+        await loadStories();
+      }
+    };
+
+    bootstrap();
 
     return () => {
       active = false;
     };
-  }, [storyUseCases]);
+  }, [authUseCases, loadStories]);
+
+  const handleAuthSuccess = useCallback(
+    async (result, { isSignUp = false } = {}) => {
+      if (result?.emailConfirmationRequired) return result;
+      if (result?.user?.name) setCurrentUser(result.user);
+      setHasStoredSession(true);
+      setShowAuthScreen(false);
+      if (result?.needsOnboarding) {
+        setAuthStatus('needs_onboarding');
+        setStories([]);
+        setStoriesLoaded(true);
+        popup.notifySuccess('Account created! Set up your family to begin.');
+      } else {
+        setAuthStatus('authenticated');
+        await loadStories();
+        popup.notifySuccess(
+          isSignUp
+            ? `Welcome to Litale, ${result?.user?.name || 'Storyteller'}!`
+            : `Welcome back, ${result?.user?.name || 'Storyteller'}!`,
+        );
+      }
+      return result;
+    },
+    [loadStories, popup],
+  );
+
+  const handleSignIn = useCallback(
+    async (credentials) => {
+      const result = await authUseCases.signIn(credentials);
+      return handleAuthSuccess(result, { isSignUp: false });
+    },
+    [authUseCases, handleAuthSuccess],
+  );
+
+  const handleSignUp = useCallback(
+    async (details) => {
+      const result = await authUseCases.signUp(details);
+      return handleAuthSuccess(result, { isSignUp: true });
+    },
+    [authUseCases, handleAuthSuccess],
+  );
+
+  const handleSignOut = useCallback(async () => {
+    const ok = await popup.confirm({
+      title: 'Sign out of Litale?',
+      message: 'You can sign back in anytime to open your Family Story Tree.',
+      confirmLabel: 'Sign out',
+      cancelLabel: 'Stay signed in',
+      tone: 'danger',
+    });
+    if (!ok) return;
+
+    await authUseCases.signOut();
+    hasUnsavedWorkRef.current = false;
+    setHasStoredSession(false);
+    setAuthStatus('unauthenticated');
+    setShowAuthScreen(false);
+    setShowTutorial(false);
+    setStories([]);
+    setActiveStoryId(null);
+    setStoriesLoaded(true);
+    popup.notifyInfo('You have been signed out.');
+  }, [authUseCases, popup]);
 
   const goToStep = useCallback((stepId) => {
+    hasUnsavedWorkRef.current = false;
     setCurrentStep(stepId);
     window.scrollTo({ top: 0 });
     // Move focus to the new screen so screen-reader users hear where they are.
     requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
   }, []);
+
+  const confirmLeaveIfDirty = useCallback(async () => {
+    if (!hasUnsavedWorkRef.current) return true;
+    return popup.confirm({
+      title: 'Leave without saving?',
+      message: 'You have an unsaved recording or edits on this step. Leaving now may discard your changes.',
+      confirmLabel: 'Leave step',
+      cancelLabel: 'Stay here',
+      tone: 'danger',
+    });
+  }, [popup]);
+
+  const handleCreateFamily = useCallback(
+    async (payload) => {
+      const result = await familyUseCases.createFamily(payload);
+      popup.notifySuccess(`Created "${result.family.name}"!`);
+      return result;
+    },
+    [familyUseCases, popup],
+  );
+
+  const handleJoinFamily = useCallback(
+    async (payload) => {
+      const result = await familyUseCases.joinFamily(payload);
+      popup.notifySuccess(`Joined "${result.family.name}"!`);
+      return result;
+    },
+    [familyUseCases, popup],
+  );
+
+  const handleOnboardingComplete = useCallback(
+    async ({ family, member, startRecording }) => {
+      setCurrentUser((prev) => ({
+        ...prev,
+        familyId: family.id,
+        name: member?.displayName || prev.name,
+        voiceId: member?.voiceId ?? prev.voiceId ?? null,
+      }));
+      setAuthStatus('authenticated');
+      await loadStories();
+      goToStep(startRecording ? 'record' : HOME);
+    },
+    [loadStories, goToStep],
+  );
 
   // The browser's Back and Forward buttons.
   const showEntry = useCallback(
@@ -128,9 +286,10 @@ export default function App() {
       });
       upsertStory(story);
       setReviewKey((k) => k + 1);
+      popup.notifySuccess('Recording saved! Preparing your story scenes…');
       goToStep('review');
     },
-    [storyUseCases, currentUser.familyId, currentUser.name, stories.length, upsertStory, goToStep],
+    [storyUseCases, currentUser.familyId, currentUser.name, stories.length, upsertStory, popup, goToStep],
   );
 
   // Step 2: "Save Transcript" / "Save Changes" — keep edits in the active story right away.
@@ -145,9 +304,10 @@ export default function App() {
         existingCount: stories.length,
       });
       upsertStory(saved);
+      popup.notifySuccess('Draft changes saved.');
       return saved;
     },
-    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory],
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, popup],
   );
 
   // Step 2: "Generate" in a scene popup saves and approves the draft first.
@@ -182,9 +342,10 @@ export default function App() {
         saved = await storyUseCases.savePictures({ story: saved, pages });
       }
       upsertStory(saved);
+      popup.notifySuccess('Story approved! Ready to color together.');
       goToStep('illustrate');
     },
-    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, goToStep],
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, popup, goToStep],
   );
 
   // Step 3 → 4
@@ -199,9 +360,10 @@ export default function App() {
         existingCount: stories.length,
       });
       upsertStory(saved);
+      popup.notifySuccess('Storybook saved to your Family Story Tree!');
       goToStep('read');
     },
-    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, goToStep],
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, popup, goToStep],
   );
 
   // Step 3, while coloring: keep the child's work saved without finishing the book.
@@ -230,10 +392,41 @@ export default function App() {
     async (storyId, { title, cover }) => {
       const story = stories.find((s) => s.id === storyId);
       if (!story) return;
-      const saved = await storyUseCases.updateBook({ story, title, cover });
-      setStories((prev) => upsertStoryInList(prev, saved));
+      try {
+        const saved = await storyUseCases.updateBook({ story, title, cover });
+        setStories((prev) => upsertStoryInList(prev, saved));
+        popup.notifySuccess('Book cover updated.');
+      } catch (err) {
+        popup.notifyError(err?.message || "Couldn't update that book right now.", 'Update failed');
+        throw err;
+      }
     },
-    [storyUseCases, stories],
+    [storyUseCases, stories, popup],
+  );
+
+  // Step 4: delete a story from the Family Story Tree (with confirmation dialog).
+  const handleDeleteStory = useCallback(
+    async (story) => {
+      if (!story?.id) return;
+      const confirmed = await popup.confirm({
+        title: `Delete "${story.title}"?`,
+        message: 'This permanently removes the story, its recording, and its coloring pages from your family library.',
+        confirmLabel: 'Delete story',
+        cancelLabel: 'Keep story',
+        tone: 'danger',
+      });
+      if (!confirmed) return;
+
+      try {
+        await storyUseCases.deleteStory({ storyId: story.id });
+        setStories((prev) => prev.filter((s) => s.id !== story.id));
+        if (activeStoryId === story.id) setActiveStoryId(null);
+        popup.notifySuccess(`"${story.title}" was deleted.`);
+      } catch (err) {
+        popup.notifyError(err?.message || "Couldn't delete that story right now.", 'Delete failed');
+      }
+    },
+    [storyUseCases, activeStoryId, popup],
   );
 
   const handleAddTale = useCallback(() => {
@@ -243,6 +436,49 @@ export default function App() {
   }, [goToStep]);
 
   const renderStep = () => {
+    if (authStatus === 'loading') {
+      return (
+        <p role="status" className="py-16 text-center text-xl font-medium text-litale-ink">
+          Checking your session…
+        </p>
+      );
+    }
+
+    if (authStatus === 'unauthenticated' || showAuthScreen) {
+      return (
+        <AuthScreen
+          onSignIn={handleSignIn}
+          onSignUp={handleSignUp}
+          onCancel={showAuthScreen && authStatus === 'authenticated' ? () => setShowAuthScreen(false) : null}
+        />
+      );
+    }
+
+    if (authStatus === 'needs_onboarding') {
+      return (
+        <OnboardingScreen
+          defaultDisplayName={currentUser.name}
+          onCreateFamily={handleCreateFamily}
+          onJoinFamily={handleJoinFamily}
+          onComplete={handleOnboardingComplete}
+          onSignOut={handleSignOut}
+        />
+      );
+    }
+
+    if (showTutorial) {
+      return (
+        <TutorialWalkthrough
+          memberName={currentUser.name}
+          onFinish={({ startRecording }) => {
+            setShowTutorial(false);
+            goToStep(startRecording ? 'record' : HOME);
+          }}
+          onSkip={() => setShowTutorial(false)}
+        />
+      );
+    }
+
     if (awaitingStory) {
       return (
         <p role="status" className="py-16 text-center text-xl font-medium text-litale-ink">
@@ -261,6 +497,7 @@ export default function App() {
             onPrepareForPictures={handlePrepareForPictures}
             onApprove={handleApproveDraft}
             onRecordAgain={handleAddTale}
+            onDirtyChange={handleDirtyChange}
           />
         );
       case 'illustrate':
@@ -271,6 +508,7 @@ export default function App() {
             voiceId={currentUser.voiceId}
             onDone={handleSaveIllustrations}
             onAutosave={handleAutosaveIllustrations}
+            onDirtyChange={handleDirtyChange}
           />
         );
       case 'read':
@@ -278,15 +516,24 @@ export default function App() {
           <ReadScreen
             stories={stories}
             isLoading={!storiesLoaded}
+            loadError={storiesError}
+            onRetryLoad={loadStories}
             activeStoryId={activeStoryId}
             voiceId={currentUser.voiceId}
             onSelectStory={handleSelectStory}
             onAddTale={handleAddTale}
             onUpdateCover={handleUpdateCover}
+            onDeleteStory={handleDeleteStory}
           />
         );
       case 'record':
-        return <RecordScreen userName={currentUser.name} onSaveRecording={handleSaveRecording} />;
+        return (
+          <RecordScreen
+            userName={currentUser.name}
+            onSaveRecording={handleSaveRecording}
+            onDirtyChange={handleDirtyChange}
+          />
+        );
       case HOME:
       default:
         return <LandingPage onStartRecording={() => goToStep('record')} onOpenStoryTree={() => goToStep('read')} />;
@@ -297,10 +544,32 @@ export default function App() {
     <div className="min-h-screen">
       <TopNav
         currentStep={currentStep}
-        onStepChange={goToStep}
-        onOpenStoryTree={openStoryTree}
+        onStepChange={async (step) => {
+          if (step !== currentStep && !(await confirmLeaveIfDirty())) return;
+          setShowAuthScreen(false);
+          setShowTutorial(false);
+          goToStep(step);
+        }}
+        onOpenStoryTree={async () => {
+          if (currentStep !== 'read' && !(await confirmLeaveIfDirty())) return;
+          setShowAuthScreen(false);
+          setShowTutorial(false);
+          openStoryTree();
+        }}
         theme={theme}
         onToggleTheme={toggleTheme}
+        authUser={currentUser}
+        isSignedIn={hasStoredSession}
+        onOpenAuth={authStatus === 'authenticated' && !hasStoredSession ? () => setShowAuthScreen(true) : null}
+        onSignOut={hasStoredSession ? handleSignOut : null}
+        onOpenTutorial={
+          authStatus === 'authenticated'
+            ? () => {
+                setShowAuthScreen(false);
+                setShowTutorial((open) => !open);
+              }
+            : null
+        }
       />
       <main
         id="main"

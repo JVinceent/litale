@@ -1,10 +1,10 @@
 # AI Adapters (Speech-to-Text, Scene Division, Illustration)
 
-Real implementations of the Doria-owned AI ports in `server/src/domain/ports.js`. They follow
+Real implementations of the AI pipeline ports in `server/src/domain/ports.js`. They follow
 the contracts in `docs/TEAM_HANDOFF.md`: plain data and bytes in and out, no storage or database
 access, keys passed in by the composition root.
 
-| File (`server/src/adapters/outbound/doria/`) | Port | Service |
+| File (`server/src/adapters/outbound/ai/`) | Port | Service |
 |---|---|---|
 | `groqSpeechToText.js` | `speechToText.transcribe(audioBytes)` | Whisper Large v3 on Groq |
 | `groqSceneDivider.js` | `sceneDivider.divide(transcript)` | GPT-OSS-120B on Groq (3 requests; prompts in `storyUnderstandingPrompts.js`, checks in `server/src/domain/storyRules.js`) |
@@ -54,7 +54,7 @@ The API adapters use Node's built-in `fetch`, `FormData` and `Blob` (Node 18 or 
 
 **`sceneDivider.divide({ text, words })`** → the story, understood, with proof for each fact:
 
-Scene 3 of the jeep test story (`server/tests/fixtures/doria/jeep.understanding-responses.json`):
+Scene 3 of the jeep test story (`server/tests/fixtures/ai/jeep.understanding-responses.json`):
 
 ```js
 {
@@ -245,6 +245,6 @@ The adapter tests (`server/tests/speechToText.test.js`, `sceneDivider.test.js`,
 `storyRules.test.js`, `storyWordsPromptBuilder.test.js`, `openaiIllustrationGenerator.test.js`,
 `scenePromptBuilder.test.js`, `illustrationGenerator.test.js`, `imageCleaner.test.js`,
 `sceneReviser.test.js`) make no network calls and cost nothing. They use saved answers from
-real runs on the jeep test story in `server/tests/fixtures/doria/`
+real runs on the jeep test story in `server/tests/fixtures/ai/`
 (`jeep.understanding-responses.json` holds the three GPT-OSS answers), small made-up answers
 written in the test, or images built in the test.

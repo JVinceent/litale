@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import BookCover from './BookCover';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
@@ -27,7 +27,14 @@ const chunk = (items, size) =>
  * (or sends an unfinished one to Review); the pencil renames it; the bookend
  * starts a new tale.
  */
-export default function FamilyBookshelf({ stories, readingId, onSelectStory, onRenameStory, onAddTale }) {
+export default function FamilyBookshelf({
+  stories,
+  readingId,
+  onSelectStory,
+  onRenameStory,
+  onDeleteStory = null,
+  onAddTale,
+}) {
   const isWide = useMediaQuery('(min-width: 640px)');
   const isXL = useMediaQuery('(min-width: 1024px)');
   const perShelf = isXL ? 5 : isWide ? 4 : 2;
@@ -55,12 +62,28 @@ export default function FamilyBookshelf({ stories, readingId, onSelectStory, onR
                   {item.type === 'add' ? (
                     <AddTaleBookend onClick={onAddTale} />
                   ) : (
-                    <BookCover
-                      story={item.story}
-                      isReading={item.story.id === readingId}
-                      onOpen={() => onSelectStory(item.story)}
-                      onRename={() => onRenameStory(item.story)}
-                    />
+                    <div className="group relative">
+                      <BookCover
+                        story={item.story}
+                        isReading={item.story.id === readingId}
+                        onOpen={(event) => onSelectStory(item.story, event)}
+                        onRename={() => onRenameStory(item.story)}
+                      />
+                      {onDeleteStory && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteStory(item.story);
+                          }}
+                          aria-label={`Delete ${item.story.title}`}
+                          title="Delete story"
+                          className="absolute left-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-litale-card-line bg-litale-card/95 text-litale-stop shadow-sm transition-opacity hover:bg-litale-stop hover:text-white focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                        >
+                          <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={2.25} />
+                        </button>
+                      )}
+                    </div>
                   )}
                 </li>
               ))}

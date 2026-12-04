@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createGroqSceneDivider, splitSentences } from '../src/adapters/outbound/doria/groqSceneDivider.js';
+import { createGroqSceneDivider, splitSentences } from '../src/adapters/outbound/ai/groqSceneDivider.js';
 import {
   SCENES_SCHEMA, UNDERSTAND_SCHEMA, WORDS_SCHEMA,
-} from '../src/adapters/outbound/doria/storyUnderstandingPrompts.js';
+} from '../src/adapters/outbound/ai/storyUnderstandingPrompts.js';
 import { validateAndPrepareScenes } from '../src/domain/entities.js';
 import { fakeFetch, fixture } from './helpers/aiAdapterTestUtils.js';
 
