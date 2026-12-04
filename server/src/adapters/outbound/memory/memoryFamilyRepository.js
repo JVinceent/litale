@@ -55,6 +55,12 @@ export function createMemoryFamilyRepository() {
       return { family: clone(family), member: clone(member) };
     },
 
+    /** Adds the family if it is not there yet; an existing family is left as it is. */
+    async ensureFamily({ id, name }) {
+      if (!families.has(id)) families.set(id, { id, name, createdAt: new Date().toISOString() });
+      return clone(families.get(id));
+    },
+
     async getFamilyById({ familyId }) {
       const family = families.get(familyId);
       return family ? clone(family) : null;

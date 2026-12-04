@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 import { createBackendContainer } from '../src/config/container.js';
 import { createMemoryFileStorage } from '../src/adapters/outbound/memory/memoryFileStorage.js';
@@ -14,21 +15,23 @@ const FAM = '11111111-1111-4111-8111-111111111111';
 const STORYTELLER = '33333333-3333-4333-8333-333333333333';
 const ISKO = '44444444-4444-4444-8444-444444444444';
 const whisper = fixture('jeep.whisper-response.json');
-const divided = fixture('jeep.scene-divider-result.json');
+const jeep = fixture('jeep.understanding-responses.json');
+const reply = (content) => ({ body: { choices: [{ message: { content: JSON.stringify(content) } }] } });
+const JACKET = 2; // scene 3: Isko gives the storyteller his jacket
 const M4A = new Uint8Array([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]);
 
 // Real AI adapters with stand-in fetch functions, on the memory backend. No network.
-async function setup() {
+async function setup(env = {}) {
   const fileStorage = createMemoryFileStorage({ baseUrl: 'http://localhost:3000' });
   const imageFetch = fakeFetch({ body: { result: { image: Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64') } } });
   const { storyService } = createBackendContainer({
-    env: { STORAGE_MODE: 'memory' },
+    env: { STORAGE_MODE: 'memory', ...env },
     overrides: {
       fileStorage,
       speechToText: createGroqSpeechToText({ apiKey: 'k', fetchImpl: fakeFetch({ body: whisper }) }),
       sceneDivider: createGroqSceneDivider({
         apiKey: 'k',
-        fetchImpl: fakeFetch({ body: { choices: [{ message: { content: divided.content } }] } }),
+        fetchImpl: fakeFetch(reply(jeep.scenes), reply(jeep.understand), reply(jeep.words)),
       }),
       illustrationGenerator: createCloudflareIllustrationGenerator({ accountId: 'a', token: 't', fetchImpl: imageFetch }),
     },
@@ -46,18 +49,22 @@ async function setup() {
 
 test('scene details: story characters and per-scene details are kept through review', async () => {
   const { storyService, drafted } = await setup();
-  const expected = JSON.parse(divided.content);
+  const understood = jeep.understand.scenes[JACKET];
 
-  assert.deepEqual(drafted.storyCharacters.map((c) => c.id), expected.characters.map((c) => c.id));
-  const scene = drafted.scenes[1];
-  assert.equal(scene.setting, expected.scenes[1].setting);
-  assert.deepEqual(scene.objects, expected.scenes[1].objects);
-  assert.deepEqual(scene.characters, expected.scenes[1].characters);
+  assert.deepEqual(drafted.storyCharacters.map((c) => c.id), ['char_001', 'char_002']);
+  assert.equal(drafted.storyCharacters[1].name, 'Isko');
+  const scene = drafted.scenes[JACKET];
+  assert.equal(scene.setting, understood.place.value);
+  assert.ok(scene.objects.includes('jacket'));
+  assert.deepEqual(scene.characters.map((c) => c.character_id), ['char_002', 'char_001']);
+  assert.deepEqual(scene.details.handOver, { thing: 'jacket', from: 'char_002', to: 'char_001' });
   assert.equal('sentence_start' in scene, false);
+  // The parent's questions are saved with the story.
+  assert.ok(drafted.storyNotes.questions.length > 0);
 
   // The reviewer corrects an action and a character's role before approving.
   const corrected = drafted.scenes.map((s, i) =>
-    i === 1 ? { ...s, characters: s.characters.map((c) => ({ ...c, action: `${c.action} in the rain` })) } : s,
+    i === JACKET ? { ...s, characters: s.characters.map((c) => ({ ...c, action: `${c.action} in the rain` })) } : s,
   );
   const approved = await storyService.approveStoryDraft({
     familyId: FAM,
@@ -65,7 +72,8 @@ test('scene details: story characters and per-scene details are kept through rev
     scenes: corrected,
     characters: drafted.storyCharacters.map((c) => (c.id === 'char_001' ? { ...c, role: 'storyteller' } : c)),
   });
-  assert.match(approved.scenes[1].characters[0].action, /in the rain$/);
+  assert.match(approved.scenes[JACKET].characters[0].action, /in the rain$/);
+  assert.deepEqual(approved.scenes[JACKET].details.handOver, scene.details.handOver);
   assert.equal(approved.storyCharacters.find((c) => c.id === 'char_001').role, 'storyteller');
 });
 
@@ -87,7 +95,7 @@ test('coloring page: prompt and reference images come from scene data and the ca
     { storyCharacterId: 'char_001', characterId: STORYTELLER, design: 'female', lifeStage: 'adult' },
     { storyCharacterId: 'char_002', characterId: ISKO, design: 'male', lifeStage: 'adult' },
   ];
-  const scene = drafted.scenes[1]; // Isko gives the storyteller his jacket
+  const scene = drafted.scenes[JACKET];
 
   const page = await storyService.generateSceneColoringPage({ familyId: FAM, storyId: drafted.id, sceneId: scene.id, cast });
 
@@ -111,11 +119,56 @@ test('coloring page: prompt and reference images come from scene data and the ca
   assert.deepEqual(page.characters, order.map((characterId) => ({ characterId, life_stage: 'adult' })));
 });
 
+test('coloring page: built-in faces are not sent unless they are switched on', async () => {
+  const { storyService, imageFetch, drafted } = await setup();
+  await storyService.approveStoryDraft({ familyId: FAM, storyId: drafted.id, scenes: drafted.scenes });
+  await storyService.approveStoryCharacters({ familyId: FAM, storyId: drafted.id, characterIds: [] });
+  const cast = [
+    { storyCharacterId: 'char_001', design: 'female', lifeStage: 'adult' },
+    { storyCharacterId: 'char_002', design: 'male', lifeStage: 'elderly' },
+  ];
+
+  const page = await storyService.generateSceneColoringPage({ familyId: FAM, storyId: drafted.id, sceneId: drafted.scenes[JACKET].id, cast });
+
+  const form = imageFetch.calls[0].init.body;
+  assert.ok(form.get('prompt').startsWith(PAGE_STYLE));
+  assert.doesNotMatch(form.get('prompt'), /reference images/);
+  assert.equal(form.get('input_image_0'), null);
+  assert.equal(page.characters.length, 2, 'the page still records who is in it');
+});
+
+test('coloring page: a cast without characterId uses the built-in faces when switched on', async () => {
+  const { storyService, imageFetch, drafted } = await setup({ SEND_BUILTIN_FACES: 'true' });
+  await storyService.approveStoryDraft({ familyId: FAM, storyId: drafted.id, scenes: drafted.scenes });
+  await storyService.approveStoryCharacters({ familyId: FAM, storyId: drafted.id, characterIds: [] });
+  const cast = [
+    { storyCharacterId: 'char_001', design: 'female', lifeStage: 'adult' },
+    { storyCharacterId: 'char_002', design: 'male', lifeStage: 'elderly' },
+  ];
+  const scene = drafted.scenes[JACKET];
+
+  const page = await storyService.generateSceneColoringPage({ familyId: FAM, storyId: drafted.id, sceneId: scene.id, cast });
+
+  const castByStoryId = Object.fromEntries(cast.map((c) => [c.storyCharacterId, c]));
+  const expected = buildScenePrompt(scene, drafted.storyCharacters, castByStoryId);
+  const form = imageFetch.calls[0].init.body;
+  assert.equal(form.get('prompt'), expected.prompt);
+  for (const [i, ref] of expected.references.entries()) {
+    const sent = new Uint8Array(await form.get(`input_image_${i}`).arrayBuffer());
+    const face = await readFile(new URL(`../assets/characters/${ref.design}/${ref.lifeStage}_face.png`, import.meta.url));
+    assert.deepEqual(Buffer.from(sent), face);
+  }
+  assert.deepEqual(
+    page.characters,
+    expected.references.map((r) => ({ characterId: `builtin:${r.design}`, life_stage: r.lifeStage })),
+  );
+});
+
 test('coloring page: missing cast or legacy reference paths are rejected with 400', async () => {
   const { storyService, drafted } = await setup();
   await storyService.approveStoryDraft({ familyId: FAM, storyId: drafted.id, scenes: drafted.scenes });
   await storyService.approveStoryCharacters({ familyId: FAM, storyId: drafted.id, characterIds: [ISKO] });
-  const sceneId = drafted.scenes[1].id;
+  const sceneId = drafted.scenes[JACKET].id;
 
   await assert.rejects(
     storyService.generateSceneColoringPage({ familyId: FAM, storyId: drafted.id, sceneId }),

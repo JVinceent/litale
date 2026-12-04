@@ -8,9 +8,14 @@ if (existsSync(envPath) && typeof process.loadEnvFile === 'function') {
   process.loadEnvFile(envPath);
 }
 
-const { config, storyService, familyService, authVerifier } = createBackendContainer({ env: process.env });
-const app = createApp({ storyService, familyService, authVerifier, corsOrigin: config.corsOrigin });
+const { config, storyService, familyService, authVerifier, signedFileReader } = createBackendContainer({
+  env: process.env,
+});
+const app = createApp({ storyService, familyService, authVerifier, signedFileReader, corsOrigin: config.corsOrigin });
 
 app.listen(config.port, () => {
-  console.log(`Litale backend listening on http://localhost:${config.port} (storage=${config.storageMode})`);
+  console.log(`Litale backend listening on http://localhost:${config.port} (storage=${config.storageMode}, auth=${config.authMode})`);
+  if (config.authMode === 'dev') {
+    console.warn('AUTH_MODE=dev: no login, every request uses the test family. For local development only.');
+  }
 });

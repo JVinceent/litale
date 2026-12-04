@@ -5,12 +5,14 @@
  *   buildScenePrompt(scene, characters, cast) -> {
  *     prompt,
  *     references: [{ characterId, design, lifeStage, view: 'face' }],  // image 0, image 1, ...
+ *     characters: [{ characterId, design, lifeStage }],                 // everyone in the scene
  *     notes: [string],                                                  // for the reviewer
  *   }
  *
  * - scene: one scene from the SceneDivider (characters, setting, time, objects).
  * - characters: the SceneDivider's story-level list ({ id, role, name, clothing }).
- * - cast: { [characterId]: { design: 'female' | 'male', lifeStage } }, chosen by a person.
+ * - cast: { [characterId]: { design: 'female' | 'male', lifeStage, reference? } }, chosen by a
+ *   person. `reference: false` means no face image is sent, so words alone describe them.
  *   Ages always come from the cast, never from the model, because the model's ages are often
  *   wrong. Pass a different cast for a scene where someone is a different age.
  *
@@ -40,7 +42,7 @@ export const DESIGNS = {
 };
 
 // The approved page style.
-export const PAGE_STYLE = 'Professional children\'s coloring book page, landscape. Crisp, clean, smooth black outlines of even medium weight, a little bolder around the characters and finer in the background. Pure white inside every shape, with solid black only in the small eyes. Rounded, friendly cartoon drawing with clear, closed coloring areas. Large characters in the foreground and a tidy layered background drawn in simple outlines.';
+export const PAGE_STYLE = 'Simple kawaii children\'s coloring book page, landscape, black line art on pure white. Thick, smooth, rounded black outlines, almost the same thickness everywhere. Chubby characters with big round heads, short bodies, tiny solid dot eyes, a small simple mouth and two short cheek marks. Few objects and lots of empty white space. Every shape is large, closed and easy to color. Simple background only: puffy clouds, soft round hills, round bushes and small tufts of grass. No gray, no shading, no color, no texture, no tiny details.';
 
 // Trims a phrase and drops words that invite the model to color the page.
 const clean = (text) => String(text).trim().replace(/\b(colorful|colourful|vibrant|bright)\s+/gi, '').replace(/[.\s]+$/, '');
@@ -86,7 +88,8 @@ export function buildScenePrompt(scene, characters, cast) {
     ].filter(Boolean);
   });
   const count = ['No people.', 'Exactly one person.'][chosen.length] ?? `Exactly ${chosen.length} people.`;
-  const images = chosen.map((c, i) => `image ${i} is the ${c.noun}'s face`).join(' and ');
+  const pictured = chosen.filter((c) => c.reference !== false);
+  const images = pictured.map((c, i) => `image ${i} is the ${c.noun}'s face`).join(' and ');
 
   const prompt = [
     PAGE_STYLE,
@@ -96,12 +99,13 @@ export function buildScenePrompt(scene, characters, cast) {
     scene.time && `Time: ${clean(scene.time)}.`,
     scene.objects?.length && `Include: ${scene.objects.map(clean).join('; ')}.`,
     'No text, numbers or watermarks.',
-    chosen.length && `In the reference images, ${images}; copy only faces and hairstyles, drawn in the same black-and-white line art.`,
+    pictured.length && `In the reference images, ${images}; copy only faces and hairstyles, drawn in the same black-and-white line art.`,
   ].filter(Boolean).join(' ');
 
   return {
     prompt,
-    references: chosen.map((c) => ({ characterId: c.character_id, design: c.design, lifeStage: c.lifeStage, view: 'face' })),
+    references: pictured.map((c) => ({ characterId: c.character_id, design: c.design, lifeStage: c.lifeStage, view: 'face' })),
+    characters: chosen.map((c) => ({ characterId: c.character_id, design: c.design, lifeStage: c.lifeStage })),
     notes,
   };
 }

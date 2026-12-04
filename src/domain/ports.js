@@ -7,6 +7,8 @@
  *   - fileStorage
  *   - audioRecorder
  *   - voiceNarrator (optional narration port; fake adapter for now)
+ *   - coloringPages (scene pictures made by the backend)
+ *   - sceneAssistant ("Ask": the backend revises a scene's picture details on request)
  *
  * Owned by Doria (separate repo — ports + FAKE adapters ONLY here):
  *   - speechToText
@@ -21,8 +23,10 @@ export const PORT_METHODS = Object.freeze({
   storyRepository: ['listStories', 'createStoryFromRecording', 'saveStory'],
   auth: ['getCurrentUser'],
   fileStorage: ['uploadFile', 'getFileUrl'],
-  audioRecorder: ['start', 'pause', 'resume', 'stop', 'reset'],
+  audioRecorder: ['start', 'pause', 'resume', 'stop', 'reset', 'getLevel'],
   voiceNarrator: ['synthesizeVoice'],
+  coloringPages: ['generate', 'list', 'review'],
+  sceneAssistant: ['reviseScene'],
 
   // Doria-owned ports (fake adapters only until integration)
   speechToText: ['transcribe'],
@@ -78,6 +82,7 @@ export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[por
  * @property {() => void} resume
  * @property {() => Promise<Blob|null>} stop
  * @property {() => void} reset
+ * @property {() => number} getLevel  Loudness right now, 0 to 1; 0 unless a microphone is recording.
  *
  * @typedef {Object} VoiceNarratorPort
  * @property {(input: {
@@ -86,7 +91,31 @@ export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[por
  *   sceneId: string,
  *   text: string,
  *   voiceId?: string|null,
+ *   language?: 'en'|'tl',
  * }) => Promise<{ audioUrl: string|null, wordTimings: import('./story').WordTiming[]|null }>} synthesizeVoice
+ *
+ * @typedef {Object} ColoringPagesPort  (backend makes the page: prompt → image → cleanup)
+ * @property {(input: {
+ *   storyId: string,
+ *   sceneId: string,
+ *   cast: Array<{ storyCharacterId: string, design: 'female'|'male', lifeStage: string }>,
+ * }) => Promise<import('./story').ColoringPage & { pageUrl: string|null }>} generate
+ * @property {(input: { storyId: string, sceneId: string }) => Promise<import('./story').ColoringPage[]>} list
+ *   Newest first.
+ * @property {(input: {
+ *   storyId: string,
+ *   sceneId: string,
+ *   generationId: string,
+ *   status: 'accepted'|'rejected',
+ * }) => Promise<import('./story').ColoringPage>} review
+ *
+ * @typedef {Object} SceneAssistantPort
+ * @property {(input: {
+ *   storyId: string,
+ *   scene: import('./story').Scene,
+ *   request: string,
+ * }) => Promise<import('./story').Scene>} reviseScene
+ *   A proposal only: same `id` and `text`, revised picture details. Nothing is saved.
  *
  * ── Doria-owned ports (ports + fake adapters only) ───────────────────────────
  *

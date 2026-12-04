@@ -18,6 +18,8 @@ import { createMockStoryRepository } from '../src/adapters/outbound/mock/mockSto
 import { createMockAuthAdapter } from '../src/adapters/outbound/mock/mockAuthAdapter.js';
 import { createMockFileStorage } from '../src/adapters/outbound/mock/mockFileStorage.js';
 import { createMockVoiceNarrator } from '../src/adapters/outbound/mock/mockVoiceNarrator.js';
+import { createMockColoringPages } from '../src/adapters/outbound/mock/mockColoringPages.js';
+import { createMockSceneAssistant } from '../src/adapters/outbound/mock/mockSceneAssistant.js';
 import {
   createFakeFamilyCharacters,
   createFakeIllustrationGenerator,
@@ -33,6 +35,8 @@ function makeFastFakeUseCases() {
     auth: createMockAuthAdapter({ id: 'u1', familyId: 'fam-1', name: 'Lola', voiceId: 'v1' }),
     fileStorage: createMockFileStorage(),
     voiceNarrator: createMockVoiceNarrator(),
+    coloringPages: createMockColoringPages({ delayMs: 0 }),
+    sceneAssistant: createMockSceneAssistant({ delayMs: 0 }),
     speechToText: createFakeSpeechToText({ delayMs: 0 }),
     sceneDivider: createFakeSceneDivider({ delayMs: 0 }),
     familyCharacters: createFakeFamilyCharacters({ delayMs: 0 }),

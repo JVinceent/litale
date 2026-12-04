@@ -1,21 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import TopNav from './components/layout/TopNav';
+import LandingPage from './screens/LandingPage';
 import RecordScreen from './screens/RecordScreen';
 import ReviewScreen from './screens/ReviewScreen';
 import IllustrateScreen from './screens/IllustrateScreen';
 import ReadScreen from './screens/ReadScreen';
-import { DEFAULT_STEP } from './constants/steps';
+import { HOME } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
 import { isReadableStory, upsertStoryInList } from './domain/story';
+import { currentEntry, replaceEntry, useBrowserHistory } from './hooks/useBrowserHistory';
+import { useTheme } from './hooks/useTheme';
 import { useAppServices } from './adapters/inbound/AppServicesContext';
 
 const DEFAULT_STORYTELLER = { id: 'local-lola', familyId: 'local-family', name: 'Lola', voiceId: null };
 
 /**
  * App-level UI orchestration:
- *  - currentStep:    which of the 4 steps is shown
+ *  - currentStep:    'home' (the landing page, shown first) or one of the 4 steps
  *  - stories:        the Family Story Tree (loaded via storyUseCases)
  *  - activeStoryId:  the tale moving through Review → Illustrate → Read
+ *  Both are mirrored into browser history, so Back and Forward work and a reload stays put.
  *
  * All backend & AI operations go through `useAppServices().storyUseCases`.
  */
@@ -23,14 +27,22 @@ export default function App() {
   const { storyUseCases } = useAppServices();
 
   const [currentUser, setCurrentUser] = useState(DEFAULT_STORYTELLER);
-  const [currentStep, setCurrentStep] = useState(DEFAULT_STEP);
+  const [firstEntry] = useState(currentEntry);
+  const [currentStep, setCurrentStep] = useState(firstEntry.step);
   const [stories, setStories] = useState([]);
   const [storiesLoaded, setStoriesLoaded] = useState(false);
-  const [activeStoryId, setActiveStoryId] = useState(null);
+  const [activeStoryId, setActiveStoryId] = useState(firstEntry.storyId);
+  // Changes only when another tale is opened, so saving a new draft (which gives it an id)
+  // does not reset the Review screen and its open scene popup.
+  const [reviewKey, setReviewKey] = useState(0);
   const [scrollToTree, setScrollToTree] = useState(false);
   const mainRef = useRef(null);
+  const { theme, toggleTheme } = useTheme();
 
   const activeStory = stories.find((s) => s.id === activeStoryId) ?? null;
+  // The newest copy of the open book, for saves that finish after the screen moved on.
+  const activeStoryRef = useRef(activeStory);
+  activeStoryRef.current = activeStory;
 
   useEffect(() => {
     let active = true;
@@ -63,10 +75,31 @@ export default function App() {
     requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
   }, []);
 
+  // The browser's Back and Forward buttons.
+  const showEntry = useCallback(
+    ({ step, storyId }) => {
+      setActiveStoryId(storyId);
+      setReviewKey((k) => k + 1);
+      goToStep(step);
+    },
+    [goToStep],
+  );
+  useBrowserHistory({ step: currentStep, storyId: activeStoryId, onNavigate: showEntry });
+
+  // After a reload the open story arrives with the list. Review and Illustrate wait for it,
+  // and go to Record if it is gone (memory storage restarted).
+  const awaitingStory = (currentStep === 'review' || currentStep === 'illustrate') && activeStoryId && !activeStory;
+  useEffect(() => {
+    if (!awaitingStory || !storiesLoaded) return;
+    replaceEntry({ step: 'record', storyId: null });
+    setActiveStoryId(null);
+    goToStep('record');
+  }, [awaitingStory, storiesLoaded, goToStep]);
+
   const openStoryTree = useCallback(() => {
-    setCurrentStep('read');
+    goToStep('read');
     setScrollToTree(true);
-  }, []);
+  }, [goToStep]);
 
   // Scroll to the archive once the Read screen has rendered.
   useEffect(() => {
@@ -94,16 +127,50 @@ export default function App() {
         existingCount: stories.length,
       });
       upsertStory(story);
+      setReviewKey((k) => k + 1);
       goToStep('review');
     },
     [storyUseCases, currentUser.familyId, currentUser.name, stories.length, upsertStory, goToStep],
   );
 
-  // Step 2 → 3
+  // Step 2: "Save Transcript" / "Save Changes" — keep edits in the active story right away.
+  const handleSaveDraft = useCallback(
+    async ({ story, transcript, scenes }) => {
+      const saved = await storyUseCases.saveDraft({
+        story: story ?? activeStory,
+        familyId: currentUser.familyId,
+        transcript,
+        scenes,
+        narratorName: currentUser.name,
+        existingCount: stories.length,
+      });
+      upsertStory(saved);
+      return saved;
+    },
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory],
+  );
+
+  // Step 2: "Generate" in a scene popup saves and approves the draft first.
+  const handlePrepareForPictures = useCallback(
+    async ({ story, draft }) => {
+      const saved = await storyUseCases.prepareForPictures({
+        story: story ?? activeStory,
+        familyId: currentUser.familyId,
+        draft,
+        narratorName: currentUser.name,
+        existingCount: stories.length,
+      });
+      upsertStory(saved);
+      return saved;
+    },
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory],
+  );
+
+  // Step 2 → 3 (keeps the coloring pages the parent accepted in the scene popups)
   const handleApproveDraft = useCallback(
-    async ({ transcript, transcriptData, scenes }) => {
-      const saved = await storyUseCases.approveDraft({
-        story: activeStory,
+    async ({ story, transcript, transcriptData, scenes, pages = {} }) => {
+      let saved = await storyUseCases.approveDraft({
+        story: story ?? activeStory,
         familyId: currentUser.familyId,
         transcript,
         transcriptData,
@@ -111,6 +178,9 @@ export default function App() {
         narratorName: currentUser.name,
         existingCount: stories.length,
       });
+      if (Object.keys(pages).length) {
+        saved = await storyUseCases.savePictures({ story: saved, pages });
+      }
       upsertStory(saved);
       goToStep('illustrate');
     },
@@ -134,29 +204,63 @@ export default function App() {
     [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, goToStep],
   );
 
+  // Step 3, while coloring: keep the child's work saved without finishing the book.
+  const handleAutosaveIllustrations = useCallback(
+    async (illustrations) => {
+      const story = activeStoryRef.current;
+      if (!story?.id) return;
+      const saved = await storyUseCases.saveColoringProgress({ story, illustrations });
+      if (saved) upsertStory(saved);
+    },
+    [storyUseCases, upsertStory],
+  );
+
   // Family Story Tree: open a finished book, or finish an unreviewed one.
   const handleSelectStory = useCallback(
     (story) => {
       setActiveStoryId(story.id);
+      setReviewKey((k) => k + 1);
       if (!isReadableStory(story)) goToStep('review');
     },
     [goToStep],
   );
 
+  // Step 4: rename any book or change its cover. Doesn't switch the open book.
+  const handleUpdateCover = useCallback(
+    async (storyId, { title, cover }) => {
+      const story = stories.find((s) => s.id === storyId);
+      if (!story) return;
+      const saved = await storyUseCases.updateBook({ story, title, cover });
+      setStories((prev) => upsertStoryInList(prev, saved));
+    },
+    [storyUseCases, stories],
+  );
+
   const handleAddTale = useCallback(() => {
     setActiveStoryId(null);
+    setReviewKey((k) => k + 1);
     goToStep('record');
   }, [goToStep]);
 
   const renderStep = () => {
+    if (awaitingStory) {
+      return (
+        <p role="status" className="py-16 text-center text-xl font-medium text-litale-ink">
+          Opening your story…
+        </p>
+      );
+    }
     switch (currentStep) {
       case 'review':
         return (
           <ReviewScreen
-            key={activeStoryId ?? 'new'}
+            key={reviewKey}
             story={activeStory}
             userName={currentUser.name}
+            onSaveDraft={handleSaveDraft}
+            onPrepareForPictures={handlePrepareForPictures}
             onApprove={handleApproveDraft}
+            onRecordAgain={handleAddTale}
           />
         );
       case 'illustrate':
@@ -166,6 +270,7 @@ export default function App() {
             story={activeStory}
             voiceId={currentUser.voiceId}
             onDone={handleSaveIllustrations}
+            onAutosave={handleAutosaveIllustrations}
           />
         );
       case 'read':
@@ -177,17 +282,26 @@ export default function App() {
             voiceId={currentUser.voiceId}
             onSelectStory={handleSelectStory}
             onAddTale={handleAddTale}
+            onUpdateCover={handleUpdateCover}
           />
         );
       case 'record':
-      default:
         return <RecordScreen userName={currentUser.name} onSaveRecording={handleSaveRecording} />;
+      case HOME:
+      default:
+        return <LandingPage onStartRecording={() => goToStep('record')} onOpenStoryTree={() => goToStep('read')} />;
     }
   };
 
   return (
-    <div className="min-h-screen bg-litale-bg">
-      <TopNav currentStep={currentStep} onStepChange={goToStep} onOpenStoryTree={openStoryTree} />
+    <div className="min-h-screen">
+      <TopNav
+        currentStep={currentStep}
+        onStepChange={goToStep}
+        onOpenStoryTree={openStoryTree}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
       <main
         id="main"
         ref={mainRef}

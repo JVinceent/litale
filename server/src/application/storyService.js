@@ -11,6 +11,7 @@ import {
   validateAndPrepareScenes,
   validateColoringPageReviewStatus,
 } from '../domain/entities.js';
+import { appError } from '../domain/errors.js';
 import {
   BUCKETS,
   artworkPath,
@@ -22,6 +23,7 @@ import {
 } from '../domain/storagePaths.js';
 
 const DEFAULT_SIGNED_URL_TTL_SECONDS = 3600;
+const MAX_REVISION_REQUEST_LENGTH = 300;
 
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
 
@@ -39,8 +41,13 @@ export function createStoryService({
   illustrationGenerator,
   imageCleaner,
   scenePromptBuilder,
+  builtinCharacterFaces,
+  sceneReviser,
+  stylePages = null, // the user's own style pages, sent as reference images when the prompt asks
+  sendBuiltinFaces = false,
   signedUrlTtlSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS,
 }) {
+  if (stylePages) assertPort('stylePages', stylePages);
   assertPort('storyRepository', storyRepository);
   assertPort('fileStorage', fileStorage);
   assertPort('speechToText', speechToText);
@@ -48,6 +55,8 @@ export function createStoryService({
   assertPort('illustrationGenerator', illustrationGenerator);
   assertPort('imageCleaner', imageCleaner);
   assertPort('scenePromptBuilder', scenePromptBuilder);
+  assertPort('builtinCharacterFaces', builtinCharacterFaces);
+  assertPort('sceneReviser', sceneReviser);
 
   const hydrateStory = async (story) => {
     if (!story) return null;
@@ -89,24 +98,37 @@ export function createStoryService({
    *
    * Scenes from the real SceneDivider carry structured details (`setting`, `characters`).
    * Their prompt comes from the ScenePromptBuilder and their reference images from the
-   * reviewer's `cast`: [{ storyCharacterId: 'char_001', characterId, design, lifeStage }].
+   * reviewer's `cast`: [{ storyCharacterId: 'char_001', characterId?, design, lifeStage }].
+   * With `characterId` the face is the saved character's stored image. Without it, the person
+   * is described in words only, or by the built-in face when `sendBuiltinFaces` is on.
    * Older scenes without those details keep the previous behaviour (`visual` + `referencePaths`).
+   *
+   * Each reference is either { path } (private storage) or { design, lifeStage } (built-in).
    */
   const planScenePrompt = ({ familyId, story, scene, characters, referencePaths, cast }) => {
     const structured = typeof scene.setting === 'string' && Array.isArray(scene.characters);
     if (!structured) {
-      return { prompt: scene.visual ?? scene.text, referencePaths, characters };
+      return { prompt: scene.visual ?? scene.text, references: referencePaths.map((path) => ({ path })), characters };
     }
     if (referencePaths.length) {
       throw badRequest('This scene takes its reference images from `cast`; do not send `referencePaths`.');
     }
-    if (!Array.isArray(cast) || cast.some((c) => typeof c?.storyCharacterId !== 'string' || typeof c?.characterId !== 'string')) {
-      throw badRequest('`cast` must be a list of { storyCharacterId, characterId, design, lifeStage }.');
+    const validEntry = (c) =>
+      typeof c?.storyCharacterId === 'string' && (c.characterId == null || typeof c.characterId === 'string');
+    if (!Array.isArray(cast) || !cast.every(validEntry)) {
+      throw badRequest('`cast` must be a list of { storyCharacterId, characterId?, design, lifeStage }.');
     }
 
     const byStoryId = new Map(cast.map((c) => [c.storyCharacterId, c]));
     const castByStoryId = Object.fromEntries(
-      cast.map((c) => [c.storyCharacterId, { design: c.design, lifeStage: c.lifeStage ?? c.life_stage }]),
+      cast.map((c) => [
+        c.storyCharacterId,
+        {
+          design: c.design,
+          lifeStage: c.lifeStage ?? c.life_stage,
+          reference: Boolean(c.characterId) || sendBuiltinFaces,
+        },
+      ]),
     );
     let built;
     try {
@@ -115,14 +137,33 @@ export function createStoryService({
       throw badRequest(err.message);
     }
 
-    const picked = built.references.map((r) => ({ ...r, characterId: byStoryId.get(r.characterId).characterId }));
+    // A person without a cast entry (an animal, or someone described from the story's facts) has no saved image.
+    const savedId = (storyCharacterId) => byStoryId.get(storyCharacterId)?.characterId ?? null;
     return {
       prompt: built.prompt,
-      referencePaths: picked.map(({ characterId, lifeStage, view }) =>
-        characterRefPath({ familyId, characterId, lifeStage, view }),
+      styleSet: built.styleSet ?? null,
+      references: built.references.map(({ characterId, design, lifeStage, view }) =>
+        savedId(characterId)
+          ? { path: characterRefPath({ familyId, characterId: savedId(characterId), lifeStage, view }) }
+          : { design, lifeStage },
       ),
-      characters: picked.map(({ characterId, lifeStage }) => ({ characterId, lifeStage })),
+      characters: built.characters.map(({ characterId, design, lifeStage }) => ({
+        characterId: savedId(characterId) ?? (design ? `builtin:${design}` : `story:${characterId}`),
+        lifeStage,
+      })),
     };
+  };
+
+  /**
+   * A problem with the story itself (4xx) keeps its message. Anything else is logged and told
+   * in plain words. Either way the client gets what was heard, when there is a transcript.
+   */
+  const draftFailure = (err, transcript) => {
+    const details = { ...err.details, ...(transcript?.length ? { transcript } : {}) };
+    const extra = Object.keys(details).length ? details : undefined;
+    if (err.statusCode >= 400 && err.statusCode < 500) return Object.assign(err, { details: extra });
+    console.error('Story processing failed:', err);
+    return appError(502, 'AI_UNAVAILABLE', 'Could not shape the story right now. Please try again.', extra);
   };
 
   const requireOwnedStory = async (familyId, storyId) => {
@@ -206,6 +247,8 @@ export function createStoryService({
     /**
      * Loads private recording bytes → Doria SpeechToText → Doria SceneDivider →
      * validates 4 scenes (dropping sentence_start/sentence_end) → persists to DB.
+     * The transcript of a story without scenes is stored before dividing, so a failure
+     * does not lose it.
      */
     async transcribeAndDivideStory({ familyId, storyId }) {
       const story = await requireOwnedStory(familyId, storyId);
@@ -214,20 +257,42 @@ export function createStoryService({
         ? await fileStorage.downloadBytes({ bucket: BUCKETS.RECORDINGS, path: story.audio_path })
         : new Uint8Array();
 
-      const transcriptData = await speechToText.transcribe(audioBytes);
-      const rawDivided = await sceneDivider.divide(transcriptData);
-      const { title, characters, scenes } = validateAndPrepareScenes(rawDivided);
+      let transcriptData;
+      try {
+        transcriptData = await speechToText.transcribe(audioBytes);
+      } catch (err) {
+        throw draftFailure(err);
+      }
 
-      const saved = await storyRepository.saveStory({
+      const heard = {
         ...story,
-        title: story.title && story.title !== 'Untitled Tale' ? story.title : title,
-        storyCharacters: characters,
         transcript: transcriptData.text
           .split(/\n{2,}/)
           .map((p) => p.trim())
           .filter(Boolean),
         transcriptData,
         word_timings: transcriptData.words ?? null,
+      };
+      if (!story.scenes?.length) {
+        await storyRepository.saveStory({ ...heard, updatedAt: new Date().toISOString() });
+      }
+
+      let divided;
+      let notes;
+      try {
+        const answer = await sceneDivider.divide(transcriptData);
+        notes = answer?.notes ?? null; // questions for the parent, misheard words, plans
+        divided = validateAndPrepareScenes(answer);
+      } catch (err) {
+        throw draftFailure(err, heard.transcript);
+      }
+      const { title, characters, scenes } = divided;
+
+      const saved = await storyRepository.saveStory({
+        ...heard,
+        title: story.title && story.title !== 'Untitled Tale' ? story.title : title,
+        storyCharacters: characters,
+        storyNotes: notes,
         scenes,
         updatedAt: new Date().toISOString(),
       });
@@ -253,6 +318,50 @@ export function createStoryService({
         updatedAt: new Date().toISOString(),
       });
       return hydrateStory(saved);
+    },
+
+    /**
+     * "Ask": applies a parent's request to one scene's picture details. `scene` is the
+     * reviewer's current draft of that scene, which may hold unsaved edits. The result is a
+     * proposal only: nothing is saved, and the storyteller's words never change.
+     */
+    async reviseScene({ familyId, storyId, sceneId, scene, request }) {
+      const story = await requireOwnedStory(familyId, storyId);
+      const stored = story.scenes?.find((s) => s.id === sceneId);
+      if (!stored) {
+        const err = new Error(`Scene "${sceneId}" not found on story "${storyId}".`);
+        err.statusCode = 404;
+        throw err;
+      }
+      const wish = typeof request === 'string' ? request.trim() : '';
+      if (!wish || wish.length > MAX_REVISION_REQUEST_LENGTH) {
+        throw badRequest(`Say what should change, in 1 to ${MAX_REVISION_REQUEST_LENGTH} characters.`);
+      }
+      const base = scene && typeof scene === 'object' ? scene : stored;
+      if (typeof base.setting !== 'string' || !Array.isArray(base.characters)) {
+        throw badRequest('This scene has no picture details to change.');
+      }
+
+      let proposal;
+      try {
+        proposal = await sceneReviser.revise({ scene: base, storyCharacters: story.storyCharacters ?? [], request: wish });
+      } catch {
+        const err = new Error('Could not change the scene right now. Please try again.');
+        err.statusCode = 502;
+        throw err;
+      }
+      const { visual, characters, setting, time, objects } = proposal;
+      return {
+        ...base,
+        visual,
+        characters,
+        setting,
+        time,
+        objects,
+        id: stored.id,
+        position: stored.position,
+        text: base.text ?? stored.text,
+      };
     },
 
     async approveStoryCharacters({ familyId, storyId, characterIds = [] }) {
@@ -289,16 +398,24 @@ export function createStoryService({
 
       const plan = planScenePrompt({ familyId, story, scene, characters, referencePaths, cast });
 
-      if (plan.referencePaths.length > MAX_REFERENCE_IMAGES) {
+      if (plan.references.length > MAX_REFERENCE_IMAGES) {
         throw badRequest(`At most ${MAX_REFERENCE_IMAGES} character reference images are allowed.`);
       }
 
-      const referenceImages = await Promise.all(
-        plan.referencePaths.map((refPath) => {
-          assertFamilyOwnsPath(familyId, refPath);
-          return fileStorage.downloadBytes({ bucket: BUCKETS.ILLUSTRATIONS, path: refPath });
+      const characterImages = await Promise.all(
+        plan.references.map(({ path, design, lifeStage }) => {
+          if (!path) return builtinCharacterFaces.load(design, lifeStage);
+          assertFamilyOwnsPath(familyId, path);
+          return fileStorage.downloadBytes({ bucket: BUCKETS.ILLUSTRATIONS, path });
         }),
       );
+      // The style pages come first, because the prompt calls them "the reference images".
+      let styleImages = [];
+      if (plan.styleSet) {
+        if (!stylePages) throw new Error('This prompt needs style pages, but no style pages are set up.');
+        styleImages = await stylePages.load(plan.styleSet);
+      }
+      const referenceImages = [...styleImages, ...characterImages];
 
       const generationId = makeUuid();
       const rawPath = sceneRawPath({ familyId, sceneId, generationId });

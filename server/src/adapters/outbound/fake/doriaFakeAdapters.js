@@ -80,6 +80,14 @@ export function createFakeSceneDivider() {
         scenes: templates.map((scene, i) =>
           hasWords ? { ...scene, audio_start: i * 8, audio_end: (i + 1) * 8 } : scene,
         ),
+        // Same shape as the real divider's notes, so the parent's questions show offline too.
+        notes: {
+          questions: ['Did you say "Ambo" instead of "Ambu"?', 'Scene 1: was this at the mango tree in your yard?'],
+          unclearWords: [{ sentence: 3, word: 'Ambu', maybe: 'Ambo', matters: true }],
+          planned: [],
+          fixes: [],
+          warnings: [],
+        },
       };
     },
   };
@@ -110,6 +118,24 @@ export function createFakeImageCleaner() {
         throw new Error('ImageCleaner received empty image bytes.');
       }
       return new Uint8Array(FAKE_PNG_BYTES);
+    },
+  };
+}
+
+/** Keeps the scene as it is and notes the request in `visual`, so the flow works offline. */
+export function createFakeSceneReviser() {
+  return {
+    async revise({ scene, request }) {
+      if (typeof request !== 'string' || !request.trim()) {
+        throw new Error('SceneReviser needs a request from the parent.');
+      }
+      return {
+        visual: `${scene.visual ?? ''} (Requested: ${request.trim()})`.trim(),
+        characters: scene.characters ?? [],
+        setting: scene.setting ?? '',
+        time: scene.time ?? null,
+        objects: scene.objects ?? [],
+      };
     },
   };
 }

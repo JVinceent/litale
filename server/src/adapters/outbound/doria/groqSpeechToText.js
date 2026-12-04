@@ -8,6 +8,8 @@
  * because Groq needs a file name with the right extension.
  */
 
+import { appError } from '../../../domain/errors.js';
+
 const GROQ_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 export const SPEECH_TO_TEXT_MODEL = 'whisper-large-v3';
 
@@ -39,7 +41,7 @@ export function createGroqSpeechToText({ apiKey, model = SPEECH_TO_TEXT_MODEL, l
   return {
     async transcribe(audioBytes, { fileName } = {}) {
       if (!audioBytes || audioBytes.byteLength === 0) {
-        throw new Error('SpeechToText received empty audio bytes.');
+        throw appError(422, 'NO_SPEECH', 'The recording is empty: SpeechToText received empty audio bytes.');
       }
       const ext = detectAudioExtension(audioBytes);
       const name = fileName ?? (ext ? `recording.${ext}` : null);

@@ -18,8 +18,10 @@ export default function StoryPromptsCard({ selectedPromptId, onSelectPrompt }) {
                 type="button"
                 onClick={() => onSelectPrompt(id)}
                 aria-pressed={isSelected}
-                className={`flex min-h-[60px] w-full items-center gap-3 rounded-full border-2 bg-litale-butter px-6 text-left text-lg font-semibold text-litale-ink transition-colors duration-200 hover:bg-litale-butter-hover ${
-                  isSelected ? 'border-litale-ink' : 'border-litale-forest'
+                className={`flex min-h-[60px] w-full items-center gap-3 rounded-full text-left text-lg font-semibold transition-colors duration-200 ${
+                  isSelected
+                    ? 'border-2 border-litale-forest bg-litale-butter px-6 text-litale-ink'
+                    : 'border border-litale-cream-line bg-litale-cream px-[25px] text-litale-cream-ink hover:bg-litale-butter'
                 }`}
               >
                 <Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-litale-forest" strokeWidth={2.25} />

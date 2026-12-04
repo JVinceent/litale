@@ -16,7 +16,7 @@ const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next
  * coloring page storage/review, artworks, and private signed URLs.
  * Character CRUD routes are omitted until Doria defines FamilyCharacters.
  */
-export function createApp({ storyService, familyService, authVerifier, corsOrigin = '*' }) {
+export function createApp({ storyService, familyService, authVerifier, signedFileReader = null, corsOrigin = '*' }) {
   assertPort('authVerifier', authVerifier);
 
   const app = express();
@@ -26,6 +26,22 @@ export function createApp({ storyService, familyService, authVerifier, corsOrigi
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', service: 'litale-backend' });
   });
+
+  // Memory storage only: serve its signed URLs so images load in the browser during local
+  // development. Supabase serves its own signed URLs, so this route is not mounted there.
+  if (signedFileReader) {
+    app.get(
+      /^\/mock-signed\/([^/]+)\/(.+)$/,
+      asyncRoute(async (req, res) => {
+        const { bytes, contentType } = await signedFileReader.readSignedFile({
+          bucket: req.params[0],
+          path: req.params[1],
+          exp: req.query.exp,
+        });
+        res.type(contentType).send(Buffer.from(bytes));
+      }),
+    );
+  }
 
   // ── Onboarding: JWT-only (does not require existing family membership yet) ──
   app.post(
@@ -166,6 +182,21 @@ export function createApp({ storyService, familyService, authVerifier, corsOrigi
     }),
   );
 
+  // "Ask": a proposal for one scene's picture details; nothing is saved.
+  app.post(
+    '/api/stories/:id/scenes/:sceneId/revise',
+    asyncRoute(async (req, res) => {
+      const proposal = await storyService.reviseScene({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+        sceneId: req.params.sceneId,
+        scene: req.body?.scene,
+        request: req.body?.request,
+      });
+      res.json(proposal);
+    }),
+  );
+
   // ── Coloring Pages (per scene, append-only per generationId) ────────────────
   app.post(
     '/api/stories/:id/scenes/:sceneId/coloring-pages',
@@ -278,7 +309,11 @@ export function createApp({ storyService, familyService, authVerifier, corsOrigi
   // Centralized error handler
   app.use((err, _req, res, _next) => {
     const status = err.statusCode ?? 500;
-    res.status(status).json({ error: err.message || 'Internal server error' });
+    res.status(status).json({
+      error: err.message || 'Internal server error',
+      ...(err.statusCode && err.code ? { code: err.code } : {}),
+      ...(err.statusCode && err.details ? { details: err.details } : {}),
+    });
   });
 
   return app;

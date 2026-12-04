@@ -63,6 +63,14 @@ export function createHttpClient({ baseUrl = '', getAuthToken = null, fetchImpl 
         body: JSON.stringify(payload),
       }),
 
+    patchJson: (path, payload, options) =>
+      request(path, {
+        ...options,
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...(options?.headers ?? {}) },
+        body: JSON.stringify(payload),
+      }),
+
     postForm: (path, formData, options) =>
       request(path, {
         ...options,

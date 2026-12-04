@@ -1,3 +1,5 @@
+import { createAudioLevelMeter } from './audioLevelMeter.js';
+
 const PREFERRED_MIME_TYPES = [
   'audio/webm;codecs=opus',
   'audio/webm',
@@ -30,10 +32,13 @@ function supportsRealMic() {
 export function createMediaRecorderAdapter({ mode = 'auto' } = {}) {
   let mediaRecorder = null;
   let stream = null;
+  let meter = null;
   let chunks = [];
   let activeMode = 'mock';
 
   const cleanup = () => {
+    meter?.close();
+    meter = null;
     if (stream) {
       stream.getTracks().forEach((track) => track.stop());
       stream = null;
@@ -65,6 +70,7 @@ export function createMediaRecorderAdapter({ mode = 'auto' } = {}) {
           if (event.data && event.data.size > 0) chunks.push(event.data);
         };
         mediaRecorder.start(250);
+        meter = createAudioLevelMeter(stream);
         activeMode = 'mic';
         return { mode: 'mic' };
       } catch (err) {
@@ -73,6 +79,12 @@ export function createMediaRecorderAdapter({ mode = 'auto' } = {}) {
         const reason = err?.name === 'NotAllowedError' ? 'permission-denied' : 'mic-unavailable';
         return { mode: 'mock', fallbackReason: reason };
       }
+    },
+
+    /** How loud the microphone is right now, 0 to 1; 0 unless a real recording is running. */
+    getLevel() {
+      if (activeMode !== 'mic' || mediaRecorder?.state !== 'recording') return 0;
+      return meter?.read() ?? 0;
     },
 
     pause() {
