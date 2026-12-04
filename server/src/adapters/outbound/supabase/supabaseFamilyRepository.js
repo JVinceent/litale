@@ -47,6 +47,15 @@ export function createSupabaseFamilyRepository(supabase) {
       return { family: mapFamilyRow(famRow), member: mapMemberRow(memRow) };
     },
 
+    /** Adds the family if it is not there yet; an existing family is left as it is. */
+    async ensureFamily({ id, name }) {
+      const { error } = await supabase
+        .from('families')
+        .upsert({ id, name }, { onConflict: 'id', ignoreDuplicates: true });
+      if (error) throw new Error(`Supabase ensureFamily failed: ${error.message}`);
+      return this.getFamilyById({ familyId: id });
+    },
+
     async getFamilyById({ familyId }) {
       const { data, error } = await supabase.from('families').select('*').eq('id', familyId).maybeSingle();
       if (error) throw new Error(`Supabase getFamilyById failed: ${error.message}`);

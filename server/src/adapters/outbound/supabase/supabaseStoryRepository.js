@@ -34,6 +34,9 @@ function mapStoryRow(row, sceneRows = []) {
     storyNotes: row.story_notes ?? null,
     scenes: sceneRows.length ? sceneRows.sort((a, b) => a.position - b.position).map(mapSceneRow) : undefined,
     illustrations: row.illustrations ?? {},
+    coloringPages: row.kept_pages ?? {},
+    coloringPageHistory: row.page_history ?? {},
+    cover: row.cover ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at ?? undefined,
   };
@@ -78,6 +81,9 @@ function toStoryRow(story) {
     story_characters: story.storyCharacters ?? [],
     story_notes: story.storyNotes ?? {},
     illustrations: story.illustrations ?? {},
+    kept_pages: story.coloringPages ?? {},
+    page_history: story.coloringPageHistory ?? {},
+    cover: story.cover ?? null,
     updated_at: story.updatedAt ?? new Date().toISOString(),
   };
 }
@@ -89,6 +95,14 @@ function toStoryRow(story) {
 export function createSupabaseStoryRepository(supabase) {
   const syncScenes = async (storyId, scenes) => {
     if (!Array.isArray(scenes)) return;
+    // Scenes no longer in the story are removed first, so they do not stay forever and their
+    // positions are free for the scenes being saved.
+    const keep = scenes.map((scene) => scene.id).filter(Boolean);
+    let removal = supabase.from('scenes').delete().eq('story_id', storyId);
+    if (keep.length) removal = removal.not('id', 'in', `(${keep.join(',')})`);
+    const { error: removeError } = await removal;
+    if (removeError) throw new Error(`Supabase scenes cleanup failed: ${removeError.message}`);
+
     const rows = scenes.map((scene, index) => ({
       id: scene.id,
       story_id: storyId,

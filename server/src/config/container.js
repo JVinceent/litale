@@ -9,6 +9,7 @@ import { createSupabaseStoryRepository } from '../adapters/outbound/supabase/sup
 import { createSupabaseFamilyRepository } from '../adapters/outbound/supabase/supabaseFamilyRepository.js';
 import { createSupabaseFileStorage } from '../adapters/outbound/supabase/supabaseFileStorage.js';
 import { createSupabaseAuthVerifier } from '../adapters/outbound/supabase/supabaseAuthVerifier.js';
+import { createDevFamilyAuthVerifier, DEFAULT_DEV_FAMILY } from '../adapters/outbound/supabase/devFamilyAuthVerifier.js';
 import {
   createFakeIllustrationGenerator,
   createFakeImageCleaner,
@@ -62,7 +63,21 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     storyRepository = createSupabaseStoryRepository(supabase);
     familyRepository = createSupabaseFamilyRepository(supabase);
     fileStorage = createSupabaseFileStorage(supabase);
-    authVerifier = createSupabaseAuthVerifier(supabase);
+    // AUTH_MODE=dev: one test family and no login, until the login screen exists. Local use only.
+    if (env.AUTH_MODE === 'dev') {
+      if (env.NODE_ENV === 'production') {
+        throw new Error('AUTH_MODE=dev has no login and must not run in production.');
+      }
+      authVerifier = createDevFamilyAuthVerifier({
+        familyRepository,
+        family: {
+          id: env.DEV_FAMILY_ID || DEFAULT_DEV_FAMILY.id,
+          name: env.DEV_FAMILY_NAME || DEFAULT_DEV_FAMILY.name,
+        },
+      });
+    } else {
+      authVerifier = createSupabaseAuthVerifier(supabase);
+    }
   } else {
     storyRepository = createMemoryStoryRepository();
     familyRepository = createMemoryFamilyRepository();
@@ -131,7 +146,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
   });
 
   return {
-    config: { storageMode, port, corsOrigin },
+    config: { storageMode, authMode: storageMode === 'supabase' ? (env.AUTH_MODE === 'dev' ? 'dev' : 'supabase') : 'memory', port, corsOrigin },
     storyService,
     familyService,
     authVerifier: ports.authVerifier,

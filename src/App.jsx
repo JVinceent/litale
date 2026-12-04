@@ -40,6 +40,9 @@ export default function App() {
   const { theme, toggleTheme } = useTheme();
 
   const activeStory = stories.find((s) => s.id === activeStoryId) ?? null;
+  // The newest copy of the open book, for saves that finish after the screen moved on.
+  const activeStoryRef = useRef(activeStory);
+  activeStoryRef.current = activeStory;
 
   useEffect(() => {
     let active = true;
@@ -201,6 +204,17 @@ export default function App() {
     [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, goToStep],
   );
 
+  // Step 3, while coloring: keep the child's work saved without finishing the book.
+  const handleAutosaveIllustrations = useCallback(
+    async (illustrations) => {
+      const story = activeStoryRef.current;
+      if (!story?.id) return;
+      const saved = await storyUseCases.saveColoringProgress({ story, illustrations });
+      if (saved) upsertStory(saved);
+    },
+    [storyUseCases, upsertStory],
+  );
+
   // Family Story Tree: open a finished book, or finish an unreviewed one.
   const handleSelectStory = useCallback(
     (story) => {
@@ -256,6 +270,7 @@ export default function App() {
             story={activeStory}
             voiceId={currentUser.voiceId}
             onDone={handleSaveIllustrations}
+            onAutosave={handleAutosaveIllustrations}
           />
         );
       case 'read':
