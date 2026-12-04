@@ -1,5 +1,8 @@
 import { createFakeSceneDivider, createFakeSpeechToText } from '../fake/doriaFakeAdapters.js';
 
+// Long enough for the server to wait out the scene model's "too many requests" replies.
+const PROCESS_TIMEOUT_MS = 120_000;
+
 /**
  * HTTP adapters for SpeechToText + SceneDivider backed by `POST /api/stories/:id/process`.
  *
@@ -20,7 +23,11 @@ export function createHttpStoryPipelineAdapters(httpClient) {
           // User navigated straight to Review without recording first
           return fakeStt.transcribe({ storyId, audioUrl });
         }
-        const story = await httpClient.postJson(`/api/stories/${encodeURIComponent(storyId)}/process`, {});
+        const story = await httpClient.postJson(
+          `/api/stories/${encodeURIComponent(storyId)}/process`,
+          {},
+          { signal: AbortSignal.timeout(PROCESS_TIMEOUT_MS) },
+        );
         processedCache.set(storyId, story);
 
         if (story.transcriptData?.text) return story.transcriptData;

@@ -35,11 +35,18 @@ export default function RecordScreen({ userName, onSaveRecording }) {
     if (isActive && document.activeElement === document.body) document.getElementById('stop-save')?.focus();
   }, [isActive]);
 
+  // What Pagong says after trying to start: listening, or why the microphone is not.
+  const startedMessage = (result) => {
+    if (result?.fallbackReason === 'permission-denied') return MASCOT_MESSAGES.micBlocked(userName);
+    if (result?.fallbackReason) return MASCOT_MESSAGES.micMissing(userName);
+    return MASCOT_MESSAGES.recording(userName);
+  };
+
   const handleMicToggle = async () => {
     setConfirmingRestart(false);
     const wasRecording = recorder.isRecording;
-    await recorder.toggle();
-    setMascotMessage(wasRecording ? MASCOT_MESSAGES.paused(userName) : MASCOT_MESSAGES.recording(userName));
+    const result = await recorder.toggle();
+    setMascotMessage(wasRecording ? MASCOT_MESSAGES.paused(userName) : startedMessage(result));
   };
 
   // Starting over throws away the current recording, so ask once — gently,
@@ -51,8 +58,7 @@ export default function RecordScreen({ userName, onSaveRecording }) {
       return;
     }
     setConfirmingRestart(false);
-    await recorder.start();
-    setMascotMessage(MASCOT_MESSAGES.recording(userName));
+    setMascotMessage(startedMessage(await recorder.start()));
   };
 
   const handleSelectPrompt = (promptId) => {
@@ -109,7 +115,7 @@ export default function RecordScreen({ userName, onSaveRecording }) {
             disabled={isSaving}
           />
           <div className="flex w-full flex-col items-center gap-4">
-            <Waveform active={recorder.isRecording} />
+            <Waveform active={recorder.isRecording} getLevel={recorder.getLevel} />
             <RecordingStatus status={recorder.status} elapsedSeconds={recorder.elapsedSeconds} />
           </div>
         </div>

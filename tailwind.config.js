@@ -54,11 +54,6 @@ export default {
         },
       },
       keyframes: {
-        // Slow, gentle bar breathing — no flashing, no sudden jumps.
-        breathe: {
-          '0%, 100%': { transform: 'scaleY(0.45)' },
-          '50%': { transform: 'scaleY(1)' },
-        },
         // Screen-to-screen: a soft fade with a tiny lift.
         'fade-in': {
           '0%': { opacity: '0', transform: 'translateY(8px)' },
@@ -73,7 +68,6 @@ export default {
         'book-in': { '0%': { opacity: '0', transform: 'scale(0.98)' }, '100%': { opacity: '1', transform: 'scale(1)' } },
       },
       animation: {
-        breathe: 'breathe 1.8s ease-in-out infinite',
         'fade-in': 'fade-in 0.35s ease-out both',
         'page-fade-out': 'page-fade-out 0.2s ease-in-out both',
         'page-fade-in': 'page-fade-in 0.2s ease-in-out both',

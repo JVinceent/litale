@@ -7,6 +7,8 @@ export const MASCOT_MESSAGES = {
   paused: (name) => `Take a little rest, ${name}. Tap the microphone when you're ready.`,
   nothingToSave: (name) => `Let's record a little first, ${name}. Tap the yellow microphone to begin.`,
   saving: () => 'Tucking your story somewhere safe…',
+  micBlocked: (name) => `I can't hear you yet, ${name}. Allow the microphone in your browser, then try again.`,
+  micMissing: (name) => `I can't find a working microphone, ${name}. Check it, or upload a recording below.`,
   confirmRestart: (name) =>
     `Start a brand-new tale, ${name}? Tap “Yes, start over” and I'll listen from the beginning.`,
 };

@@ -14,7 +14,10 @@
  * The checks test the format only. A person must still review the story facts and ages.
  */
 
+import { appError } from '../../../domain/errors.js';
+
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const MIN_SENTENCES = 4; // one for each scene
 export const SCENE_DIVIDER_MODEL = 'openai/gpt-oss-120b';
 
 export const LIFE_STAGES = ['infant', 'child', 'teen', 'adult', 'middle_aged', 'elderly'];
@@ -216,8 +219,13 @@ export function createGroqSceneDivider({
   return {
     async divide(transcript) {
       const { sentences, times } = splitSentences(transcript);
-      if (sentences.length < 4) {
-        throw new Error(`SceneDivider needs at least 4 sentences, found ${sentences.length}.`);
+      if (sentences.length < MIN_SENTENCES) {
+        throw appError(
+          422,
+          'STORY_TOO_SHORT',
+          `The story is too short: it needs at least ${MIN_SENTENCES} sentences, found ${sentences.length}.`,
+          { sentenceCount: sentences.length, minSentences: MIN_SENTENCES },
+        );
       }
 
       const res = await chat({

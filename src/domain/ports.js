@@ -23,7 +23,7 @@ export const PORT_METHODS = Object.freeze({
   storyRepository: ['listStories', 'createStoryFromRecording', 'saveStory'],
   auth: ['getCurrentUser'],
   fileStorage: ['uploadFile', 'getFileUrl'],
-  audioRecorder: ['start', 'pause', 'resume', 'stop', 'reset'],
+  audioRecorder: ['start', 'pause', 'resume', 'stop', 'reset', 'getLevel'],
   voiceNarrator: ['synthesizeVoice'],
   coloringPages: ['generate', 'list', 'review'],
   sceneAssistant: ['reviseScene'],
@@ -82,6 +82,7 @@ export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[por
  * @property {() => void} resume
  * @property {() => Promise<Blob|null>} stop
  * @property {() => void} reset
+ * @property {() => number} getLevel  Loudness right now, 0 to 1; 0 unless a microphone is recording.
  *
  * @typedef {Object} VoiceNarratorPort
  * @property {(input: {
