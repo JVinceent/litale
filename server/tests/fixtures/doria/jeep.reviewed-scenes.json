@@ -1,0 +1,157 @@
+{
+  "note": "Jeep scenes after a person corrected them, and the prompts the approved style produced (cast: char_001 female adult, char_002 male adult).",
+  "characters": [
+    {
+      "id": "char_001",
+      "role": "grandparent",
+      "name": null,
+      "clothing": null
+    },
+    {
+      "id": "char_002",
+      "role": "grandfather",
+      "name": "Isko",
+      "clothing": null
+    }
+  ],
+  "scenes": [
+    {
+      "position": 1,
+      "characters": [
+        {
+          "character_id": "char_001",
+          "life_stage": "unknown",
+          "action": "boards the jeepney"
+        },
+        {
+          "character_id": "char_002",
+          "life_stage": "middle_aged",
+          "action": "sits at the wheel of his jeepney"
+        }
+      ],
+      "setting": "Calamba, Laguna, beside a jeepney",
+      "time": null,
+      "objects": [
+        "colorful jeepney"
+      ]
+    },
+    {
+      "position": 2,
+      "characters": [
+        {
+          "character_id": "char_002",
+          "life_stage": "middle_aged",
+          "action": "gives a jacket to char_001"
+        },
+        {
+          "character_id": "char_001",
+          "life_stage": "elderly",
+          "action": "receives a jacket from char_002"
+        }
+      ],
+      "setting": "outside during rain",
+      "time": null,
+      "objects": [
+        "jacket",
+        "wet books"
+      ]
+    },
+    {
+      "position": 3,
+      "characters": [
+        {
+          "character_id": "char_001",
+          "life_stage": "elderly",
+          "action": "places handwritten letters into a wooden trunk"
+        }
+      ],
+      "setting": "beside a wooden trunk",
+      "time": null,
+      "objects": [
+        "handwritten letters",
+        "wooden trunk"
+      ]
+    },
+    {
+      "position": 4,
+      "characters": [
+        {
+          "character_id": "char_002",
+          "life_stage": "middle_aged",
+          "action": "offers a dozen roses to char_001"
+        },
+        {
+          "character_id": "char_001",
+          "life_stage": "elderly",
+          "action": "accepts the roses"
+        }
+      ],
+      "setting": "in front of the jeepney",
+      "time": null,
+      "objects": [
+        "dozen roses",
+        "jeepney"
+      ]
+    }
+  ],
+  "cast": {
+    "char_001": {
+      "design": "female",
+      "lifeStage": "adult"
+    },
+    "char_002": {
+      "design": "male",
+      "lifeStage": "adult"
+    }
+  },
+  "expected": [
+    {
+      "prompt": "Simple kawaii children's coloring book page, landscape, black line art on pure white. Thick, smooth, rounded black outlines, almost the same thickness everywhere. Chubby characters with big round heads, short bodies, tiny solid dot eyes, a small simple mouth and two short cheek marks. Few objects and lots of empty white space. Every shape is large, closed and easy to color. Simple background only: puffy clouds, soft round hills, round bushes and small tufts of grass. No gray, no shading, no color, no texture, no tiny details. Exactly 2 people. The young woman has long wavy side-parted hair and teardrop earrings. The young woman wears a simple house dress with short sleeves, a plain round neckline, and sandals. The young woman boards the jeepney. The young man has short tousled side-swept hair. The young man wears a short-sleeved button shirt, trousers and sandals. The young man sits at the wheel of his jeepney. Setting: Calamba, Laguna, beside a jeepney. Include: jeepney. No text, numbers or watermarks. In the reference images, image 0 is the young woman's face and image 1 is the young man's face; copy only faces and hairstyles, drawn in the same black-and-white line art.",
+      "references": [
+        {
+          "design": "female",
+          "lifeStage": "adult"
+        },
+        {
+          "design": "male",
+          "lifeStage": "adult"
+        }
+      ]
+    },
+    {
+      "prompt": "Simple kawaii children's coloring book page, landscape, black line art on pure white. Thick, smooth, rounded black outlines, almost the same thickness everywhere. Chubby characters with big round heads, short bodies, tiny solid dot eyes, a small simple mouth and two short cheek marks. Few objects and lots of empty white space. Every shape is large, closed and easy to color. Simple background only: puffy clouds, soft round hills, round bushes and small tufts of grass. No gray, no shading, no color, no texture, no tiny details. Exactly 2 people. The young man has short tousled side-swept hair. The young man wears a short-sleeved button shirt, trousers and sandals. The young man gives a jacket to the young woman. The young woman has long wavy side-parted hair and teardrop earrings. The young woman wears a simple house dress with short sleeves, a plain round neckline, and sandals. The young woman receives a jacket from the young man. Setting: outside during rain. Include: jacket; wet books. No text, numbers or watermarks. In the reference images, image 0 is the young man's face and image 1 is the young woman's face; copy only faces and hairstyles, drawn in the same black-and-white line art.",
+      "references": [
+        {
+          "design": "male",
+          "lifeStage": "adult"
+        },
+        {
+          "design": "female",
+          "lifeStage": "adult"
+        }
+      ]
+    },
+    {
+      "prompt": "Simple kawaii children's coloring book page, landscape, black line art on pure white. Thick, smooth, rounded black outlines, almost the same thickness everywhere. Chubby characters with big round heads, short bodies, tiny solid dot eyes, a small simple mouth and two short cheek marks. Few objects and lots of empty white space. Every shape is large, closed and easy to color. Simple background only: puffy clouds, soft round hills, round bushes and small tufts of grass. No gray, no shading, no color, no texture, no tiny details. Exactly one person. The young woman has long wavy side-parted hair and teardrop earrings. The young woman wears a simple house dress with short sleeves, a plain round neckline, and sandals. The young woman places handwritten letters into a wooden trunk. Setting: beside a wooden trunk. Include: handwritten letters; wooden trunk. No text, numbers or watermarks. In the reference images, image 0 is the young woman's face; copy only faces and hairstyles, drawn in the same black-and-white line art.",
+      "references": [
+        {
+          "design": "female",
+          "lifeStage": "adult"
+        }
+      ]
+    },
+    {
+      "prompt": "Simple kawaii children's coloring book page, landscape, black line art on pure white. Thick, smooth, rounded black outlines, almost the same thickness everywhere. Chubby characters with big round heads, short bodies, tiny solid dot eyes, a small simple mouth and two short cheek marks. Few objects and lots of empty white space. Every shape is large, closed and easy to color. Simple background only: puffy clouds, soft round hills, round bushes and small tufts of grass. No gray, no shading, no color, no texture, no tiny details. Exactly 2 people. The young man has short tousled side-swept hair. The young man wears a short-sleeved button shirt, trousers and sandals. The young man offers a dozen roses to the young woman. The young woman has long wavy side-parted hair and teardrop earrings. The young woman wears a simple house dress with short sleeves, a plain round neckline, and sandals. The young woman accepts the roses. Setting: in front of the jeepney. Include: dozen roses; jeepney. No text, numbers or watermarks. In the reference images, image 0 is the young man's face and image 1 is the young woman's face; copy only faces and hairstyles, drawn in the same black-and-white line art.",
+      "references": [
+        {
+          "design": "male",
+          "lifeStage": "adult"
+        },
+        {
+          "design": "female",
+          "lifeStage": "adult"
+        }
+      ]
+    }
+  ]
+}

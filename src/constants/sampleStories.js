@@ -18,10 +18,30 @@ export const MANGO_TREE_STORY = {
     'Tawa kami nang tawa hanggang tawagin na kami ni Inay para mag-almusal.',
   ],
   scenes: [
-    { id: 'sun', title: 'Waving at the sun', text: 'Every morning, Lola climbed the mango tree and waved at the sun.' },
-    { id: 'leaves', title: 'Finding mangoes', text: 'She looked closely at the green leaves to find sweet, yellow mangoes.' },
-    { id: 'share', title: 'Sharing the fruit', text: 'She shared the juicy fruit with her little brother under the shade.' },
-    { id: 'laugh', title: 'Laughing together', text: 'They laughed together until it was time for breakfast.' },
+    {
+      id: 'sun',
+      title: 'Waving at the sun',
+      text: 'Every morning, Lola climbed the mango tree and waved at the sun.',
+      textTl: 'Tuwing umaga, umaakyat si Lola sa puno ng mangga at kumakaway sa araw.',
+    },
+    {
+      id: 'leaves',
+      title: 'Finding mangoes',
+      text: 'She looked closely at the green leaves to find sweet, yellow mangoes.',
+      textTl: 'Tinitingnan niyang mabuti ang berdeng dahon para makahanap ng matamis at dilaw na mangga.',
+    },
+    {
+      id: 'share',
+      title: 'Sharing the fruit',
+      text: 'She shared the juicy fruit with her little brother under the shade.',
+      textTl: 'Ibinahagi niya ang makatas na prutas sa bunsong kapatid sa lilim ng puno.',
+    },
+    {
+      id: 'laugh',
+      title: 'Laughing together',
+      text: 'They laughed together until it was time for breakfast.',
+      textTl: 'Nagtawanan sila hanggang oras na para mag-almusal.',
+    },
   ],
   illustrations: {},
 };
@@ -42,10 +62,30 @@ export const PAPAS_BOAT_STORY = {
     'Paglubog ng araw, umuwi siya na puno ang lambat. Proud na proud siya, and that was his very first catch.',
   ],
   scenes: [
-    { id: 'build', title: 'Building the boat', text: 'Papa built a little wooden boat on the beach.' },
-    { id: 'sail', title: 'Sailing out', text: 'He sailed out early, when the sea was calm.' },
-    { id: 'fish', title: 'Jumping fish', text: 'Silver fish jumped and splashed beside the boat.' },
-    { id: 'harbor', title: 'Home at sunset', text: 'At sunset, Papa sailed home with a full net.' },
+    {
+      id: 'build',
+      title: 'Building the boat',
+      text: 'Papa built a little wooden boat on the beach.',
+      textTl: 'Gumawa si Papa ng maliit na bangkang kahoy sa tabing-dagat.',
+    },
+    {
+      id: 'sail',
+      title: 'Sailing out',
+      text: 'He sailed out early, when the sea was calm.',
+      textTl: 'Maaga siyang pumalaot, habang kalmado pa ang dagat.',
+    },
+    {
+      id: 'fish',
+      title: 'Jumping fish',
+      text: 'Silver fish jumped and splashed beside the boat.',
+      textTl: 'Tumalon at nagtilamsik ang mga pilak na isda sa tabi ng bangka.',
+    },
+    {
+      id: 'harbor',
+      title: 'Home at sunset',
+      text: 'At sunset, Papa sailed home with a full net.',
+      textTl: 'Paglubog ng araw, umuwi si Papa na puno ang lambat.',
+    },
   ],
   illustrations: {},
 };

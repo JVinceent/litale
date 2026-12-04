@@ -1,8 +1,11 @@
-/** Small uppercase, tracked label above a heading (e.g. "STEP 1 · RECORD"). */
+/**
+ * Small label above a heading (e.g. "Step 1 · Record"). Sentence case with
+ * natural letter spacing, so early readers and grandparents see real word shapes.
+ */
 export default function Eyebrow({ children, className = '' }) {
   return (
     <p
-      className={`text-base font-semibold uppercase tracking-[0.18em] text-litale-forest-muted ${className}`}
+      className={`text-base font-semibold tracking-normal text-litale-forest-muted ${className}`}
     >
       {children}
     </p>

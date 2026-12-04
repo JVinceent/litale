@@ -5,9 +5,15 @@ import { useEffect, useRef } from 'react';
 const WIDTH = 1000;
 const HEIGHT = 750;
 
-/** Draw one stroke with midpoint curves so lines look smooth, not jagged. */
-function drawStroke(ctx, { color, size, points }) {
-  ctx.strokeStyle = color;
+/**
+ * Draw one stroke with midpoint curves so lines look smooth, not jagged.
+ * Eraser strokes (`erase: true`) cut through earlier strokes instead of painting.
+ */
+function drawStroke(ctx, { color, size, points, erase = false }) {
+  ctx.save();
+  ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+  ctx.strokeStyle = erase ? '#000' : color;
+  ctx.fillStyle = erase ? '#000' : color;
   ctx.fillStyle = color;
   ctx.lineWidth = size;
   ctx.lineCap = 'round';
@@ -18,6 +24,7 @@ function drawStroke(ctx, { color, size, points }) {
     ctx.beginPath();
     ctx.arc(x, y, size / 2, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
     return;
   }
 
@@ -31,21 +38,33 @@ function drawStroke(ctx, { color, size, points }) {
   const [lx, ly] = points[points.length - 1];
   ctx.lineTo(lx, ly);
   ctx.stroke();
+  ctx.restore();
 }
 
 /**
  * Freehand drawing surface (mouse, touch, or stylus).
  *
  * Props
- *  - strokes: [{ color, size, points: [[x, y], …] }] already saved
- *  - onAddStroke(stroke): called when a finger/pen lifts
+ *  - strokes: [{ color, size, points: [[x, y], …], erase? }] already saved
+ *  - onAddStroke(stroke, { clientX, clientY, isTap }): called when a finger/pen lifts
+ *  - erase: new strokes rub out instead of painting
  *  - enabled: when false the canvas only displays and lets clicks pass through
  */
-export default function StrokeCanvas({ strokes, onAddStroke, color, size, enabled = true, label, className = '' }) {
+export default function StrokeCanvas({
+  strokes,
+  onAddStroke,
+  color,
+  size,
+  erase = false,
+  enabled = true,
+  label,
+  className = '',
+}) {
   const canvasRef = useRef(null);
   const baseRef = useRef(null); // offscreen copy of saved strokes
   const currentRef = useRef(null); // stroke being drawn right now
   const frameRef = useRef(0);
+  const downRef = useRef(null); // where the stroke started, in page pixels
 
   const getBase = () => {
     if (!baseRef.current) {
@@ -94,7 +113,8 @@ export default function StrokeCanvas({ strokes, onAddStroke, color, size, enable
     if (!enabled || (event.pointerType === 'mouse' && event.button !== 0)) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    currentRef.current = { color, size, points: [toPoint(event)] };
+    downRef.current = { clientX: event.clientX, clientY: event.clientY };
+    currentRef.current = erase ? { color: '#000000', size, points: [toPoint(event)], erase: true } : { color, size, points: [toPoint(event)] };
     scheduleRender();
   };
 
@@ -110,7 +130,11 @@ export default function StrokeCanvas({ strokes, onAddStroke, color, size, enable
     if (!stroke) return;
     currentRef.current = null;
     drawStroke(getBase().getContext('2d'), stroke); // keep it visible until the parent re-renders
-    onAddStroke(stroke);
+    // A tap barely moves: lets the eraser also clear a filled shape.
+    const xs = stroke.points.map((p) => p[0]);
+    const ys = stroke.points.map((p) => p[1]);
+    const isTap = Math.max(...xs) - Math.min(...xs) < 14 && Math.max(...ys) - Math.min(...ys) < 14;
+    onAddStroke(stroke, { ...downRef.current, isTap });
   };
 
   return (
@@ -125,7 +149,7 @@ export default function StrokeCanvas({ strokes, onAddStroke, color, size, enable
       onPointerUp={finishStroke}
       onPointerCancel={finishStroke}
       onLostPointerCapture={finishStroke}
-      className={`touch-none ${enabled ? 'cursor-crosshair' : 'pointer-events-none'} ${className}`}
+      className={`touch-none ${enabled ? (erase ? 'cursor-cell' : 'cursor-crosshair') : 'pointer-events-none'} ${className}`}
     />
   );
 }
