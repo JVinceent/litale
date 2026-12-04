@@ -28,7 +28,13 @@ otherwise, so local development and tests run offline without keys.
 |---|---|
 | `GROQ_API_KEY` | `speechToText`, `sceneDivider`, `sceneReviser` |
 | `OPENAI_API_KEY` | `illustrationGenerator` (GPT Image 2.6), `scenePromptBuilder` (story words), `imageCleaner` |
-| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | `illustrationGenerator` (FLUX), `imageCleaner`; only when `OPENAI_API_KEY` is empty |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | `illustrationGenerator` (FLUX), `imageCleaner`. With `OPENAI_API_KEY` set too, FLUX is only the backup when GPT Image fails |
+
+When both keys are set, `fallbackIllustrationGenerator.js` tries GPT Image 2.6 first. If it fails
+(an outage, or the prepaid credit has run out), FLUX draws the page with the same prompt and the
+style pages made smaller than 512×512 (at most 4). The page's `model` then ends in ` (backup)`, and
+the scene popup tells the parent the style may look different. If both fail, the page is saved as
+failed with both errors. The server prints which setup it uses at startup (`pictures=...`).
 
 `imageCleaner` needs no key, but it is switched on together with a real generator, because the
 fake generator returns placeholder bytes instead of an image.

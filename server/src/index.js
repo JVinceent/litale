@@ -14,7 +14,7 @@ const { config, storyService, familyService, authVerifier, signedFileReader } = 
 const app = createApp({ storyService, familyService, authVerifier, signedFileReader, corsOrigin: config.corsOrigin });
 
 app.listen(config.port, () => {
-  console.log(`Litale backend listening on http://localhost:${config.port} (storage=${config.storageMode}, auth=${config.authMode})`);
+  console.log(`Litale backend listening on http://localhost:${config.port} (storage=${config.storageMode}, auth=${config.authMode}, pictures=${config.pictures})`);
   if (config.authMode === 'dev') {
     console.warn('AUTH_MODE=dev: no login, every request uses the test family. For local development only.');
   }

@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import PillButton from '../ui/PillButton';
 import WhoIsWho from './WhoIsWho';
-import { hasPictureDetails } from '../../domain/story';
+import { hasPictureDetails, isBackupPage } from '../../domain/story';
 
 const fieldClass =
   'w-full rounded-2xl border-2 border-litale-forest bg-litale-card px-4 py-3 text-lg leading-relaxed text-litale-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-litale-forest';
@@ -89,6 +89,7 @@ function Picture({ entry, number }) {
   const { state, page, error } = entry;
   const hasImage = (state === 'ready' || state === 'accepted') && page?.pageUrl;
   return (
+    <div className="flex flex-col gap-2">
     <div
       className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-2xl border border-litale-border bg-litale-wash"
       aria-live="polite"
@@ -109,6 +110,12 @@ function Picture({ entry, number }) {
         </span>
       )}
       {state === 'empty' && <span className="px-6 text-center text-lg text-litale-forest-muted">No picture yet</span>}
+    </div>
+    {hasImage && isBackupPage(page) && (
+      <p className="text-base text-litale-forest-muted">
+        Drawn with the backup model, so the style may look different. Try again for the usual style.
+      </p>
+    )}
     </div>
   );
 }
