@@ -152,3 +152,296 @@
       drop-shadow(0 0 10px rgba(252, 232, 155, 0.55));
   }
 }
+
+/* ── Ambient scenery (AmbientScenery.jsx): "The Wishing Garden" ─────────────
+   data-theme="day|night" crossfades the scenes (the night scene fades over the day
+   one); the hidden scene's animations are paused. data-motion="calm" hides the
+   extra accents and slows or stills the rest. Keyframes are prefixed `scenery-`
+   so they can't collide with Tailwind's own (e.g. `spin`). */
+@layer components {
+  .ambient-scenery .scene {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .ambient-scenery .scene > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .ambient-scenery .day-scene {
+    z-index: 0;
+  }
+
+  .ambient-scenery .night-scene {
+    z-index: 1;
+    opacity: 0;
+    transition: opacity 700ms ease-in-out;
+  }
+
+  .ambient-scenery[data-theme='night'] .night-scene {
+    opacity: 1;
+  }
+
+  .ambient-scenery[data-theme='day'] .night-scene .animated,
+  .ambient-scenery[data-theme='night'] .day-scene .animated {
+    animation-play-state: paused;
+  }
+
+  /* plants, trees and bushes pivot at their base */
+  .ambient-scenery .sway,
+  .ambient-scenery .canopy,
+  .ambient-scenery .wing,
+  .ambient-scenery .bush {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+  }
+
+  .ambient-scenery .sway {
+    animation: scenery-sway var(--dur, 5s) ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .ambient-scenery .canopy {
+    animation: scenery-canopy 9s ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .ambient-scenery .bush {
+    animation: scenery-canopy 7s ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .ambient-scenery .cloud {
+    animation: scenery-cloud var(--dur, 48s) ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .ambient-scenery .ray {
+    animation: scenery-ray 14s ease-in-out infinite alternate;
+    transform-origin: 1160px 0;
+  }
+
+  .ambient-scenery .drift {
+    opacity: 0;
+    animation: scenery-drift var(--dur, 14s) linear infinite;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .ambient-scenery .spin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: scenery-spin 8s ease-in-out infinite alternate;
+  }
+
+  .ambient-scenery .float {
+    animation: scenery-float var(--dur, 8s) ease-in-out infinite;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .ambient-scenery .twinkle {
+    animation: scenery-twinkle var(--dur, 9s) ease-in-out infinite;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .ambient-scenery .flutter {
+    animation: scenery-flutter var(--dur, 13s) ease-in-out infinite;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .ambient-scenery .wing {
+    transform-origin: center;
+    animation: scenery-wing 1.6s ease-in-out infinite alternate;
+  }
+
+  /* Meteors only fly at night, so their cycle restarts each time night falls. */
+  .ambient-scenery .meteor {
+    opacity: 0;
+  }
+
+  .ambient-scenery[data-theme='night'] .meteor {
+    animation: scenery-meteor 15s linear infinite;
+    animation-delay: var(--delay, 0s);
+  }
+
+  /* Calm mode (Steps 1–4): fewer, slower accents so nothing competes with the story. */
+  .ambient-scenery[data-motion='calm'] .extra {
+    display: none;
+  }
+
+  .ambient-scenery[data-motion='calm'] .sway {
+    animation-duration: 9s;
+  }
+
+  .ambient-scenery[data-motion='calm'] .canopy,
+  .ambient-scenery[data-motion='calm'] .bush,
+  .ambient-scenery[data-motion='calm'] .wing {
+    animation: none;
+  }
+
+  .ambient-scenery[data-motion='calm'] .drift {
+    animation-duration: 24s;
+  }
+
+  .ambient-scenery[data-motion='calm'][data-theme='night'] .meteor {
+    animation-duration: 60s;
+    animation-delay: var(--calm-delay, 0s);
+  }
+
+  /* Reduced motion: the base layer already stops every animation and transition;
+     hide what would freeze mid-flight and leave the glows softly lit. */
+  @media (prefers-reduced-motion: reduce) {
+    .ambient-scenery .drift,
+    .ambient-scenery .meteor {
+      opacity: 0 !important;
+    }
+
+    .ambient-scenery .float,
+    .ambient-scenery .twinkle {
+      opacity: 0.5;
+    }
+  }
+}
+
+@keyframes scenery-sway {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes scenery-canopy {
+  from {
+    transform: rotate(-2deg) translateX(-3px);
+  }
+  to {
+    transform: rotate(2deg) translateX(4px);
+  }
+}
+
+@keyframes scenery-cloud {
+  from {
+    transform: translateX(-50px);
+  }
+  to {
+    transform: translateX(60px);
+  }
+}
+
+@keyframes scenery-ray {
+  from {
+    transform: rotate(-2deg);
+    opacity: 0.12;
+  }
+  to {
+    transform: rotate(3deg);
+    opacity: 0.26;
+  }
+}
+
+@keyframes scenery-drift {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--alpha, 0.7);
+  }
+  35% {
+    transform: translate(100px, -24px);
+  }
+  65% {
+    transform: translate(205px, 45px);
+    opacity: var(--alpha, 0.7);
+  }
+  100% {
+    transform: translate(320px, 110px);
+    opacity: 0;
+  }
+}
+
+@keyframes scenery-spin {
+  from {
+    transform: rotate(-40deg);
+  }
+  to {
+    transform: rotate(160deg);
+  }
+}
+
+@keyframes scenery-float {
+  0%,
+  100% {
+    transform: translate(0, 0);
+    opacity: 0.25;
+  }
+  35% {
+    transform: translate(14px, -20px);
+    opacity: 0.8;
+  }
+  70% {
+    transform: translate(28px, -9px);
+    opacity: 0.5;
+  }
+}
+
+@keyframes scenery-twinkle {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+
+@keyframes scenery-flutter {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(38px, -28px);
+  }
+  50% {
+    transform: translate(85px, -10px);
+  }
+  75% {
+    transform: translate(35px, 15px);
+  }
+}
+
+@keyframes scenery-wing {
+  from {
+    transform: scaleX(0.65);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes scenery-meteor {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  2% {
+    opacity: 0.8;
+  }
+  7% {
+    opacity: 0.95;
+  }
+  13.33% {
+    transform: translate(220px, 120px);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(220px, 120px);
+    opacity: 0;
+  }
+}
