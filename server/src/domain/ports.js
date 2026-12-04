@@ -9,10 +9,11 @@
  *
  * Owned by Doria (imported ES module adapters — pure data/bytes ONLY, no DB or storage):
  *   - speechToText:          transcribe(audio) -> Transcript
- *   - sceneDivider:          divide(transcript) -> Scenes
+ *   - sceneDivider:          divide(transcript) -> { title, characters, scenes (1 to 4), notes }
  *   - illustrationGenerator: generate(prompt, referenceImages) -> Uint8Array | { bytes, model?, seed?, width?, height? }
  *   - imageCleaner:          clean(imageBytes) -> Uint8Array (PNG bytes)
- *   - scenePromptBuilder:    build(scene, storyCharacters, cast) -> { prompt, references, characters, notes }
+ *   - scenePromptBuilder:    build(scene, storyCharacters, cast) -> { prompt, references, characters, notes, styleSet? }
+ *   - stylePages:            load('people' | 'animals') -> Uint8Array[] (the user's own style pages)
  *   - builtinCharacterFaces: load(design, lifeStage) -> Uint8Array (PNG face reference)
  *   - sceneReviser:          revise({ scene, storyCharacters, request }) -> picture details
  *                            ({ visual, characters, setting, time, objects })
@@ -48,6 +49,7 @@ export const PORT_METHODS = Object.freeze({
   scenePromptBuilder: ['build'],
   builtinCharacterFaces: ['load'],
   sceneReviser: ['revise'],
+  stylePages: ['load'],
 });
 
 export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[portName]) {

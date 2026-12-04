@@ -52,6 +52,7 @@ export function createHttpStoryPipelineAdapters(httpClient) {
           title: story.title,
           scenes: story.scenes ?? [],
           storyCharacters: story.storyCharacters ?? [],
+          storyNotes: story.storyNotes ?? null,
         };
       },
     },

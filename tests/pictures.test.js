@@ -181,3 +181,30 @@ test('http mode: coloring pages go to the backend routes with the cast', async (
     { url: `${base}/gen-1`, method: 'PATCH', body: { status: 'accepted' } },
   ]);
 });
+
+test('Who is who: animals and plants need no design; the story\'s own words suggest woman or man', () => {
+  const story = {
+    storyCharacters: [
+      { id: 'char_001', role: 'turtle', kind: 'animal' },
+      { id: 'char_002', role: 'fisherman', kind: 'person', gender: 'woman' },
+    ],
+    scenes: [
+      {
+        position: 1,
+        characters: [
+          { character_id: 'char_001', life_stage: 'unknown', action: 'swims', kind: 'animal' },
+          { character_id: 'char_002', life_stage: 'adult', action: 'waves', kind: 'person' },
+        ],
+      },
+    ],
+  };
+  const people = listStoryPeople(story);
+  assert.deepEqual(people.map((p) => p.id), ['char_002']);
+  assert.equal(people[0].suggestedDesign, 'female', '"woman" from the story wins over the role');
+
+  // Only the person needs a choice; the turtle never blocks the picture.
+  assert.match(sceneCastProblem(story.scenes[0], {}, people), /Choose who/);
+  assert.equal(sceneCastProblem(story.scenes[0], { char_002: { design: 'female', lifeStage: 'adult' } }, people), null);
+  const onlyTurtle = { position: 2, characters: [story.scenes[0].characters[0]] };
+  assert.equal(sceneCastProblem(onlyTurtle, {}, people), null);
+});

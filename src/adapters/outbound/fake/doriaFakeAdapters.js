@@ -79,6 +79,14 @@ export function createFakeSceneDivider({ delayMs = 600 } = {}) {
       return {
         title: MANGO_TREE_STORY.title,
         scenes,
+        // Same shape as the real story notes, so the parent's questions show in mock mode too.
+        storyNotes: {
+          questions: ['Did you say "Ambo" instead of "Ambu"?', 'Scene 1: was this at the mango tree in your yard?'],
+          unclearWords: [{ sentence: 3, word: 'Ambu', maybe: 'Ambo', matters: true }],
+          planned: [],
+          fixes: [],
+          warnings: [],
+        },
       };
     },
   };

@@ -31,7 +31,9 @@ export const COLORING_PAGE_STATUS = Object.freeze({
   FAILED: 'failed',
 });
 
-export const REQUIRED_SCENE_COUNT = 4;
+// A story has as many scenes as it really has, from 1 to 4. Scenes are never invented.
+export const MIN_SCENES = 1;
+export const MAX_SCENES = 4;
 
 /**
  * @typedef {Object} TranscriptWord  DRAFT (Doria · SpeechToText)
@@ -54,6 +56,11 @@ export const REQUIRED_SCENE_COUNT = 4;
  * @property {number} [sentence_end]     Draft boundary index
  * @property {number} [audio_start]      Seconds (when transcript has timestamps)
  * @property {number} [audio_end]        Seconds (when transcript has timestamps)
+ * @property {Object[]} [characters]     Who is in it: { character_id, life_stage, action, where?, kind? }
+ * @property {string} [setting]          Where it happens
+ * @property {string|null} [time]        Time of day, when the story says it
+ * @property {string[]} [objects]        Up to 3 things the moment needs
+ * @property {Object} [details]          Place, time, weather (said/guess/none), who gives what to whom, feelings
  *
  * @typedef {Object} ColoringPage  (stored by main backend; paths in DB, signed URLs from API)
  * @property {string} generationId
@@ -311,10 +318,15 @@ const personLabel = (id, known) => {
   return known?.name || known?.role || id;
 };
 
+/** Animals and plants are drawn from the story's words; only people get a design and age. */
+const isPerson = (sceneCharacter, known) => (sceneCharacter?.kind ?? known?.kind ?? 'person') === 'person';
+
+const DESIGN_FOR_GENDER = { woman: 'female', man: 'male' };
+
 /**
  * The people who appear in at least one scene, in order of first appearance, with a
  * suggested design and life stage for the parent to confirm. Scenes without structured
- * `characters` (sample stories) have no people.
+ * `characters` (sample stories) have no people. Animals and plants are left out.
  */
 export function listStoryPeople(story) {
   const known = new Map((story?.storyCharacters ?? []).map((c) => [c.id, c]));
@@ -322,7 +334,7 @@ export function listStoryPeople(story) {
   for (const scene of story?.scenes ?? []) {
     for (const c of Array.isArray(scene.characters) ? scene.characters : []) {
       const id = c?.character_id;
-      if (typeof id !== 'string') continue;
+      if (typeof id !== 'string' || !isPerson(c, known.get(id))) continue;
       const stage = CHARACTER_LIFE_STAGES.includes(c.life_stage) ? c.life_stage : null;
       const existing = people.get(id);
       if (existing) {
@@ -333,7 +345,8 @@ export function listStoryPeople(story) {
       people.set(id, {
         id,
         label: personLabel(id, info),
-        suggestedDesign: guessDesign(info?.role),
+        // The story's own words ("lola", "binata") first, then a guess from the role.
+        suggestedDesign: DESIGN_FOR_GENDER[info?.gender] ?? guessDesign(info?.role),
         suggestedLifeStage: stage,
       });
     }
@@ -350,6 +363,7 @@ const isChosen = (choice) =>
  */
 export function sceneCastProblem(scene, cast = {}, people = []) {
   const ids = (Array.isArray(scene?.characters) ? scene.characters : [])
+    .filter((c) => isPerson(c))
     .map((c) => c?.character_id)
     .filter((id) => typeof id === 'string');
   const label = (id) => people.find((p) => p.id === id)?.label ?? id;

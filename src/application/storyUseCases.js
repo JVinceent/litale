@@ -86,6 +86,8 @@ export function createStoryUseCases({
       transcript: transcriptToParagraphs(transcriptData),
       scenes: normalizeScenes(divided.scenes),
       storyCharacters: divided.storyCharacters ?? [],
+      // Questions for the parent (misheard words, unsure places), when the divider has any.
+      storyNotes: divided.storyNotes ?? null,
     };
   };
 

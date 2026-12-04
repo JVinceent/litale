@@ -80,6 +80,14 @@ export function createFakeSceneDivider() {
         scenes: templates.map((scene, i) =>
           hasWords ? { ...scene, audio_start: i * 8, audio_end: (i + 1) * 8 } : scene,
         ),
+        // Same shape as the real divider's notes, so the parent's questions show offline too.
+        notes: {
+          questions: ['Did you say "Ambo" instead of "Ambu"?', 'Scene 1: was this at the mango tree in your yard?'],
+          unclearWords: [{ sentence: 3, word: 'Ambu', maybe: 'Ambo', matters: true }],
+          planned: [],
+          fixes: [],
+          warnings: [],
+        },
       };
     },
   };

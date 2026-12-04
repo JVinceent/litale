@@ -83,6 +83,7 @@ test('generateDraft keeps the story people from the backend', async () => {
     transcript: ['Sumakay kami ng jeep.'],
     word_timings: [],
     storyCharacters: [{ id: 'char_002', role: 'grandfather', name: 'Isko' }],
+    storyNotes: { questions: ['Did you say "Kinilig" instead of "Hinilig"?'] },
     scenes: [scene],
   };
   const pipeline = createHttpStoryPipelineAdapters({ postJson: async () => backendStory });
@@ -90,9 +91,11 @@ test('generateDraft keeps the story people from the backend', async () => {
 
   const draft = await useCases.generateDraft({ storyId: 'story-9', narratorName: 'Lola' });
   assert.deepEqual(draft.storyCharacters, backendStory.storyCharacters);
+  assert.deepEqual(draft.storyNotes, backendStory.storyNotes, 'the questions for the parent come along');
 
   const offline = await makeUseCases().generateDraft({ storyId: null, narratorName: 'Lola' });
   assert.deepEqual(offline.storyCharacters, []);
+  assert.ok(offline.storyNotes.questions.length > 0, 'mock mode shows sample questions');
 });
 
 test('http mode: Ask posts the draft scene and the request to the revise route', async () => {

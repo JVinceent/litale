@@ -6,6 +6,7 @@ import DraftFailed from '../components/review/DraftFailed';
 import DraftStatusPill from '../components/review/DraftStatusPill';
 import TranscriptCard from '../components/review/TranscriptCard';
 import DraftCard from '../components/review/DraftCard';
+import FamilyQuestions from '../components/review/FamilyQuestions';
 import Storyboard from '../components/review/Storyboard';
 import ScenePopup from '../components/review/ScenePopup';
 import { DEFAULT_LANGUAGE } from '../constants/languages';
@@ -82,6 +83,7 @@ export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareFo
           transcriptData: story.transcriptData ?? null,
           scenes: story.scenes,
           storyCharacters: story.storyCharacters ?? [],
+          storyNotes: story.storyNotes ?? null,
         }
       : null,
   );
@@ -136,6 +138,7 @@ export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareFo
             transcriptData: result.transcriptData,
             scenes: result.scenes,
             storyCharacters: result.storyCharacters ?? [],
+            storyNotes: result.storyNotes ?? null,
           });
         }
       } catch (err) {
@@ -430,6 +433,8 @@ export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareFo
           disabled={isSaving || isDrawing}
         />
       </div>
+
+      <FamilyQuestions questions={draft?.storyNotes?.questions} />
 
       <Storyboard scenes={draft?.scenes} pictures={pictures} onOpenScene={setOpenSceneId} isLocked={isEditingScenes} />
 
