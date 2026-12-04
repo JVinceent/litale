@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, CircleAlert, WandSparkles } from 'lucide-react';
 import Eyebrow from '../components/ui/Eyebrow';
 import PillButton from '../components/ui/PillButton';
+import DraftFailed from '../components/review/DraftFailed';
 import DraftStatusPill from '../components/review/DraftStatusPill';
 import TranscriptCard from '../components/review/TranscriptCard';
 import DraftCard from '../components/review/DraftCard';
@@ -15,6 +16,7 @@ import {
   sceneCastProblem,
   validateScenes,
 } from '../domain/story';
+import { describeDraftFailure } from '../domain/draftFailure';
 import { useAppServices } from '../adapters/inbound/AppServicesContext';
 
 const EMPTY_PICTURE = { state: 'empty' };
@@ -66,8 +68,10 @@ const entryFromHistory = (history = []) => {
  *      Saves and approves the draft so a scene's picture can be made from the popup.
  *  - onApprove({ story, transcript, transcriptData, scenes, pages }) => Promise
  *      Called by "Approve & Generate". The parent saves it and moves to Illustrate.
+ *  - onRecordAgain()
+ *      Offered when the recording could not be turned into a draft.
  */
-export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareForPictures, onApprove }) {
+export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareForPictures, onApprove, onRecordAgain }) {
   const { storyUseCases } = useAppServices();
 
   // A previously approved draft is shown straight away; otherwise ask the AI.
@@ -87,6 +91,8 @@ export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareFo
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [failure, setFailure] = useState(null); // why there is no draft
+  const [attempt, setAttempt] = useState(0); // "Try again" starts another one
 
   // Scene popup and pictures
   const [openSceneId, setOpenSceneId] = useState(null);
@@ -112,7 +118,7 @@ export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareFo
     };
   }, []);
 
-  // Runs once per mount — the parent remounts this screen for each story.
+  // Runs once per mount (the parent remounts this screen for each story) and once per retry.
   useEffect(() => {
     if (draft) return undefined;
     let cancelled = false;
@@ -133,15 +139,13 @@ export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareFo
           });
         }
       } catch (err) {
-        if (!cancelled) {
-          setError(err?.message || 'Could not generate your story draft right now. Please try again.');
-        }
+        if (!cancelled) setFailure(describeDraftFailure(err, userName));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pages made earlier for this story (for example after coming back to Review).
   useEffect(() => {
@@ -361,22 +365,40 @@ export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareFo
     }
   };
 
+  const retryDraft = () => {
+    setFailure(null);
+    setAttempt((n) => n + 1);
+  };
+
   const openIndex = draft?.scenes.findIndex((s) => s.id === openSceneId) ?? -1;
   const openScene = openIndex >= 0 ? draft.scenes[openIndex] : null;
   const openScenePeople = openScene
     ? people.filter((p) => (openScene.characters ?? []).some((c) => c.character_id === p.id))
     : [];
 
+  const header = (status, title) => (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <Eyebrow>Step 2 · Review &amp; Generate</Eyebrow>
+        <h1 className="mt-3 text-3xl font-bold leading-snug sm:text-4xl">{title}</h1>
+      </div>
+      <DraftStatusPill status={status} />
+    </div>
+  );
+
+  if (failure && !draft) {
+    return (
+      <div className="flex flex-col gap-6 lg:gap-8">
+        {header('failed', "Let's try that again")}
+        <DraftFailed failure={failure} onRecordAgain={onRecordAgain} onRetry={retryDraft} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       {/* ── Header ───────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Eyebrow>Step 2 · Review &amp; Generate</Eyebrow>
-          <h1 className="mt-3 text-3xl font-bold leading-snug sm:text-4xl">Here&apos;s your story draft</h1>
-        </div>
-        <DraftStatusPill isReady={isReady} />
-      </div>
+      {header(isReady ? 'ready' : 'working', "Here's your story draft")}
 
       {/* ── Transcript → Draft ───────────────────────────────── */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-5">

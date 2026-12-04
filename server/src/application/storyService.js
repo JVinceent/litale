@@ -11,6 +11,7 @@ import {
   validateAndPrepareScenes,
   validateColoringPageReviewStatus,
 } from '../domain/entities.js';
+import { appError } from '../domain/errors.js';
 import {
   BUCKETS,
   artworkPath,
@@ -149,6 +150,18 @@ export function createStoryService({
     };
   };
 
+  /**
+   * A problem with the story itself (4xx) keeps its message. Anything else is logged and told
+   * in plain words. Either way the client gets what was heard, when there is a transcript.
+   */
+  const draftFailure = (err, transcript) => {
+    const details = { ...err.details, ...(transcript?.length ? { transcript } : {}) };
+    const extra = Object.keys(details).length ? details : undefined;
+    if (err.statusCode >= 400 && err.statusCode < 500) return Object.assign(err, { details: extra });
+    console.error('Story processing failed:', err);
+    return appError(502, 'AI_UNAVAILABLE', 'Could not shape the story right now. Please try again.', extra);
+  };
+
   const requireOwnedStory = async (familyId, storyId) => {
     const story = await storyRepository.getStoryById({ familyId, storyId });
     if (!story || story.familyId !== familyId) {
@@ -230,6 +243,8 @@ export function createStoryService({
     /**
      * Loads private recording bytes → Doria SpeechToText → Doria SceneDivider →
      * validates 4 scenes (dropping sentence_start/sentence_end) → persists to DB.
+     * The transcript of a story without scenes is stored before dividing, so a failure
+     * does not lose it.
      */
     async transcribeAndDivideStory({ familyId, storyId }) {
       const story = await requireOwnedStory(familyId, storyId);
@@ -238,20 +253,38 @@ export function createStoryService({
         ? await fileStorage.downloadBytes({ bucket: BUCKETS.RECORDINGS, path: story.audio_path })
         : new Uint8Array();
 
-      const transcriptData = await speechToText.transcribe(audioBytes);
-      const rawDivided = await sceneDivider.divide(transcriptData);
-      const { title, characters, scenes } = validateAndPrepareScenes(rawDivided);
+      let transcriptData;
+      try {
+        transcriptData = await speechToText.transcribe(audioBytes);
+      } catch (err) {
+        throw draftFailure(err);
+      }
 
-      const saved = await storyRepository.saveStory({
+      const heard = {
         ...story,
-        title: story.title && story.title !== 'Untitled Tale' ? story.title : title,
-        storyCharacters: characters,
         transcript: transcriptData.text
           .split(/\n{2,}/)
           .map((p) => p.trim())
           .filter(Boolean),
         transcriptData,
         word_timings: transcriptData.words ?? null,
+      };
+      if (!story.scenes?.length) {
+        await storyRepository.saveStory({ ...heard, updatedAt: new Date().toISOString() });
+      }
+
+      let divided;
+      try {
+        divided = validateAndPrepareScenes(await sceneDivider.divide(transcriptData));
+      } catch (err) {
+        throw draftFailure(err, heard.transcript);
+      }
+      const { title, characters, scenes } = divided;
+
+      const saved = await storyRepository.saveStory({
+        ...heard,
+        title: story.title && story.title !== 'Untitled Tale' ? story.title : title,
+        storyCharacters: characters,
         scenes,
         updatedAt: new Date().toISOString(),
       });

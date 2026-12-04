@@ -34,7 +34,7 @@ All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**.
 | `POST /api/stories` | `multipart/form-data`: `audio` (file, optional), `durationSeconds`, `promptId?`, `title`, `narratorName` | `201` `Story` |
 | `GET /api/stories/:id` | — | `200` `Story` *(with 4 scenes once processed)* |
 | `PUT /api/stories/:id` | JSON `Story` patch (`title`, `scenes`, `illustrations`, `status`, etc.) | `200` `Story` |
-| `POST /api/stories/:id/process` | — *(runs `SpeechToText` → `SceneDivider`)* | `200` `Story` *(populated `transcript`, `word_timings`, `storyCharacters`, 4 `scenes` with `characters`, `setting`, `time`, `objects`)* |
+| `POST /api/stories/:id/process` | — *(runs `SpeechToText` → `SceneDivider`)* | `200` `Story` *(populated `transcript`, `word_timings`, `storyCharacters`, 4 `scenes` with `characters`, `setting`, `time`, `objects`)*. Returns **`422`** `STORY_TOO_SHORT` (fewer than 4 sentences; `details`: `sentenceCount`, `minSentences`, `transcript`) or `NO_SPEECH` (empty recording), and **`502`** `AI_UNAVAILABLE` when a model fails (`details.transcript` when speech was heard). For a story without scenes, the transcript is stored even when dividing fails |
 | `POST /api/stories/:id/approve-story` | `{ title?, scenes, characters? }` *(exact 4 scenes; send scenes back with their `characters`, `setting`, `time`, `objects`; `characters` = corrected story characters)* | `200` `Story` (`storyApproved: true`) |
 | `POST /api/stories/:id/approve-characters` | `{ characterIds: string[] }` | `200` `Story` (`charactersApproved: true`) |
 
@@ -62,6 +62,8 @@ All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**.
 | `GET /api/files/:encodedKey` | `encodedKey` = `encodeURIComponent("<bucket>/<familyId>/...")` | `200` `{ url }` *(returns **`403`** if path belongs to another family)* |
 
 ## Common Error Codes
+Error bodies are `{ error }`, with `code` and `details` when the client can act on them.
+
 - `400` — validation error (bad status, invalid role, >4 reference images, missing file)
 - `401` — missing or expired Supabase JWT
 - `403` — user has no family yet (call `POST /api/families`) or cross-family file access

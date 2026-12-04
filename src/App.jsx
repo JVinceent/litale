@@ -246,6 +246,7 @@ export default function App() {
             onSaveDraft={handleSaveDraft}
             onPrepareForPictures={handlePrepareForPictures}
             onApprove={handleApproveDraft}
+            onRecordAgain={handleAddTale}
           />
         );
       case 'illustrate':

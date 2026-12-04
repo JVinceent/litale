@@ -309,7 +309,11 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
   // Centralized error handler
   app.use((err, _req, res, _next) => {
     const status = err.statusCode ?? 500;
-    res.status(status).json({ error: err.message || 'Internal server error' });
+    res.status(status).json({
+      error: err.message || 'Internal server error',
+      ...(err.statusCode && err.code ? { code: err.code } : {}),
+      ...(err.statusCode && err.details ? { details: err.details } : {}),
+    });
   });
 
   return app;
