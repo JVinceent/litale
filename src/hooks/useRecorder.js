@@ -43,15 +43,27 @@ export function useRecorder() {
     return () => clearInterval(intervalRef.current);
   }, [status]);
 
-  /** Begin a brand-new recording, discarding any previous one. */
+  /**
+   * Begin a brand-new recording, discarding any previous one. When the microphone cannot be
+   * used (`fallbackReason`), nothing would be captured, so the recorder stays idle.
+   */
   const start = useCallback(async () => {
     setElapsedSeconds(0);
-    const result = await getAdapter().start();
+    const adapter = getAdapter();
+    const result = await adapter.start();
     setRecorderMode(result.mode);
     setFallbackReason(result.fallbackReason ?? null);
-    setStatus('recording');
+    if (result.fallbackReason) {
+      adapter.reset();
+      setStatus('idle');
+    } else {
+      setStatus('recording');
+    }
     return result;
   }, [getAdapter]);
+
+  /** Microphone loudness right now, 0 to 1. Read it from an animation loop, not during render. */
+  const getLevel = useCallback(() => adapterRef.current?.getLevel() ?? 0, []);
 
   const pause = useCallback(() => {
     adapterRef.current?.pause();
@@ -65,15 +77,13 @@ export function useRecorder() {
 
   /** Mic button behaviour: idle → start; recording → pause; paused → resume */
   const toggle = useCallback(async () => {
-    if (statusRef.current === 'idle') {
-      await start();
-      return;
-    }
+    if (statusRef.current === 'idle') return start();
     if (statusRef.current === 'recording') {
       pause();
     } else {
       resume();
     }
+    return undefined;
   }, [start, pause, resume]);
 
   /**
@@ -108,5 +118,6 @@ export function useRecorder() {
     toggle,
     finish,
     reset,
+    getLevel,
   };
 }
