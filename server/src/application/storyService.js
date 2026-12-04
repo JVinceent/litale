@@ -39,6 +39,7 @@ export function createStoryService({
   illustrationGenerator,
   imageCleaner,
   scenePromptBuilder,
+  builtinCharacterFaces,
   signedUrlTtlSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS,
 }) {
   assertPort('storyRepository', storyRepository);
@@ -48,6 +49,7 @@ export function createStoryService({
   assertPort('illustrationGenerator', illustrationGenerator);
   assertPort('imageCleaner', imageCleaner);
   assertPort('scenePromptBuilder', scenePromptBuilder);
+  assertPort('builtinCharacterFaces', builtinCharacterFaces);
 
   const hydrateStory = async (story) => {
     if (!story) return null;
@@ -89,19 +91,25 @@ export function createStoryService({
    *
    * Scenes from the real SceneDivider carry structured details (`setting`, `characters`).
    * Their prompt comes from the ScenePromptBuilder and their reference images from the
-   * reviewer's `cast`: [{ storyCharacterId: 'char_001', characterId, design, lifeStage }].
+   * reviewer's `cast`: [{ storyCharacterId: 'char_001', characterId?, design, lifeStage }].
+   * With `characterId` the face is the saved character's stored image; without it, the
+   * built-in face for that design and life stage is used.
    * Older scenes without those details keep the previous behaviour (`visual` + `referencePaths`).
+   *
+   * Each reference is either { path } (private storage) or { design, lifeStage } (built-in).
    */
   const planScenePrompt = ({ familyId, story, scene, characters, referencePaths, cast }) => {
     const structured = typeof scene.setting === 'string' && Array.isArray(scene.characters);
     if (!structured) {
-      return { prompt: scene.visual ?? scene.text, referencePaths, characters };
+      return { prompt: scene.visual ?? scene.text, references: referencePaths.map((path) => ({ path })), characters };
     }
     if (referencePaths.length) {
       throw badRequest('This scene takes its reference images from `cast`; do not send `referencePaths`.');
     }
-    if (!Array.isArray(cast) || cast.some((c) => typeof c?.storyCharacterId !== 'string' || typeof c?.characterId !== 'string')) {
-      throw badRequest('`cast` must be a list of { storyCharacterId, characterId, design, lifeStage }.');
+    const validEntry = (c) =>
+      typeof c?.storyCharacterId === 'string' && (c.characterId == null || typeof c.characterId === 'string');
+    if (!Array.isArray(cast) || !cast.every(validEntry)) {
+      throw badRequest('`cast` must be a list of { storyCharacterId, characterId?, design, lifeStage }.');
     }
 
     const byStoryId = new Map(cast.map((c) => [c.storyCharacterId, c]));
@@ -115,13 +123,18 @@ export function createStoryService({
       throw badRequest(err.message);
     }
 
-    const picked = built.references.map((r) => ({ ...r, characterId: byStoryId.get(r.characterId).characterId }));
+    const picked = built.references.map((r) => ({ ...r, characterId: byStoryId.get(r.characterId).characterId ?? null }));
     return {
       prompt: built.prompt,
-      referencePaths: picked.map(({ characterId, lifeStage, view }) =>
-        characterRefPath({ familyId, characterId, lifeStage, view }),
+      references: picked.map(({ characterId, design, lifeStage, view }) =>
+        characterId
+          ? { path: characterRefPath({ familyId, characterId, lifeStage, view }) }
+          : { design, lifeStage },
       ),
-      characters: picked.map(({ characterId, lifeStage }) => ({ characterId, lifeStage })),
+      characters: picked.map(({ characterId, design, lifeStage }) => ({
+        characterId: characterId ?? `builtin:${design}`,
+        lifeStage,
+      })),
     };
   };
 
@@ -289,14 +302,15 @@ export function createStoryService({
 
       const plan = planScenePrompt({ familyId, story, scene, characters, referencePaths, cast });
 
-      if (plan.referencePaths.length > MAX_REFERENCE_IMAGES) {
+      if (plan.references.length > MAX_REFERENCE_IMAGES) {
         throw badRequest(`At most ${MAX_REFERENCE_IMAGES} character reference images are allowed.`);
       }
 
       const referenceImages = await Promise.all(
-        plan.referencePaths.map((refPath) => {
-          assertFamilyOwnsPath(familyId, refPath);
-          return fileStorage.downloadBytes({ bucket: BUCKETS.ILLUSTRATIONS, path: refPath });
+        plan.references.map(({ path, design, lifeStage }) => {
+          if (!path) return builtinCharacterFaces.load(design, lifeStage);
+          assertFamilyOwnsPath(familyId, path);
+          return fileStorage.downloadBytes({ bucket: BUCKETS.ILLUSTRATIONS, path });
         }),
       );
 

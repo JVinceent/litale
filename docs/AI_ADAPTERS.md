@@ -11,6 +11,7 @@ access, keys passed in by the composition root.
 | `cloudflareIllustrationGenerator.js` | `illustrationGenerator.generate(prompt, referenceImages)` | FLUX.2 klein 4B on Cloudflare Workers AI |
 | `scenePromptBuilder.js` | `scenePromptBuilder.build(scene, storyCharacters, cast)` | No API; builds the image prompt |
 | `sharpImageCleaner.js` | `imageCleaner.clean(imageBytes)` | No API; turns the page into black lines on white |
+| `builtinCharacterFaces.js` | `builtinCharacterFaces.load(design, lifeStage)` | No API; the approved face images in `server/assets/characters/` |
 
 `familyCharacters` (the character registry) is not built yet.
 
@@ -97,16 +98,23 @@ The API adapters use Node's built-in `fetch`, `FormData` and `Blob` (Node 18 or 
    ] }
    ```
    `storyService` asks `scenePromptBuilder` for the prompt, loads each person's reference image
-   from `characterRefPath({ familyId, characterId, lifeStage, view: "face" })` in the order the
-   prompt names them, and records the page size the generator returns (1024×768).
-   A person in the scene without a `cast` entry returns **400**.
+   in the order the prompt names them, and records the page size the generator returns
+   (1024×768). A person in the scene without a `cast` entry returns **400**.
+   - With `characterId`: the saved character's image at
+     `characterRefPath({ familyId, characterId, lifeStage, view: "face" })`.
+   - Without `characterId`: the built-in face for that `design` and `lifeStage`, from
+     `server/assets/characters/{design}/{lifeStage}_face.png`. The page records it as
+     `builtin:female` or `builtin:male`. This needs no uploads, so it works in memory mode:
+     ```json
+     { "cast": [{ "storyCharacterId": "char_002", "design": "male", "lifeStage": "elderly" }] }
+     ```
 
 Scenes without structured details (older stories, or the fake `SceneDivider`) keep the previous
 behaviour: the prompt is `visual`, and reference images come from `referencePaths`.
 
-**Temporary:** `cast` in the request stands in for the character registry. When
-`familyCharacters` exists, the design, life stage and reference image come from saved family
-characters instead.
+**Temporary:** `cast` in the request stands in for the character registry, and the built-in
+faces stand in for saved characters. When `familyCharacters` exists, the design, life stage and
+reference image come from saved family characters instead.
 
 ## Known limits
 

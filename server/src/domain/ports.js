@@ -13,6 +13,7 @@
  *   - illustrationGenerator: generate(prompt, referenceImages) -> Uint8Array | { bytes, model?, seed?, width?, height? }
  *   - imageCleaner:          clean(imageBytes) -> Uint8Array (PNG bytes)
  *   - scenePromptBuilder:    build(scene, storyCharacters, cast) -> { prompt, references, notes }
+ *   - builtinCharacterFaces: load(design, lifeStage) -> Uint8Array (PNG face reference)
  *   - familyCharacters:      TBD by Doria (no character tables or endpoints here)
  */
 
@@ -43,6 +44,7 @@ export const PORT_METHODS = Object.freeze({
   illustrationGenerator: ['generate'],
   imageCleaner: ['clean'],
   scenePromptBuilder: ['build'],
+  builtinCharacterFaces: ['load'],
 });
 
 export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[portName]) {

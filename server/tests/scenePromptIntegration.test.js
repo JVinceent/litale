@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 import { createBackendContainer } from '../src/config/container.js';
 import { createMemoryFileStorage } from '../src/adapters/outbound/memory/memoryFileStorage.js';
@@ -109,6 +110,33 @@ test('coloring page: prompt and reference images come from scene data and the ca
     assert.deepEqual([...sent], [...faces[characterId]]);
   }
   assert.deepEqual(page.characters, order.map((characterId) => ({ characterId, life_stage: 'adult' })));
+});
+
+test('coloring page: a cast without characterId uses the built-in faces', async () => {
+  const { storyService, imageFetch, drafted } = await setup();
+  await storyService.approveStoryDraft({ familyId: FAM, storyId: drafted.id, scenes: drafted.scenes });
+  await storyService.approveStoryCharacters({ familyId: FAM, storyId: drafted.id, characterIds: [] });
+  const cast = [
+    { storyCharacterId: 'char_001', design: 'female', lifeStage: 'adult' },
+    { storyCharacterId: 'char_002', design: 'male', lifeStage: 'elderly' },
+  ];
+  const scene = drafted.scenes[1];
+
+  const page = await storyService.generateSceneColoringPage({ familyId: FAM, storyId: drafted.id, sceneId: scene.id, cast });
+
+  const castByStoryId = Object.fromEntries(cast.map((c) => [c.storyCharacterId, c]));
+  const expected = buildScenePrompt(scene, drafted.storyCharacters, castByStoryId);
+  const form = imageFetch.calls[0].init.body;
+  assert.equal(form.get('prompt'), expected.prompt);
+  for (const [i, ref] of expected.references.entries()) {
+    const sent = new Uint8Array(await form.get(`input_image_${i}`).arrayBuffer());
+    const face = await readFile(new URL(`../assets/characters/${ref.design}/${ref.lifeStage}_face.png`, import.meta.url));
+    assert.deepEqual(Buffer.from(sent), face);
+  }
+  assert.deepEqual(
+    page.characters,
+    expected.references.map((r) => ({ characterId: `builtin:${r.design}`, life_stage: r.lifeStage })),
+  );
 });
 
 test('coloring page: missing cast or legacy reference paths are rejected with 400', async () => {
