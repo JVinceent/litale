@@ -2,12 +2,18 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import SceneArtwork from '../assets/SceneArtwork';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+// TODO: Replace stepping-stone-placeholder.svg with final Figma SVG asset
+import steppingStone from '../../assets/stepping-stone-placeholder.svg';
 
 // The book is a physical object: cream paper and charcoal ink in BOTH themes
 // (#1E2923 on #FFFDF8 ≈ 14.6:1). The hardcover colour never reaches the pages.
 const PAPER = 'bg-[#FFFDF8]';
 const INK = 'text-[#1E2923]';
 const FADE_MS = 200; // old page fades out, then the new one fades in — no movement
+
+// Every word gets the same box and weight, lit or not, so the stone never shifts the line.
+const WORD_BASE =
+  'relative mx-0.5 inline-flex items-center justify-center rounded-xl px-1.5 py-0.5 transition-transform duration-200 ease-out motion-reduce:transform-none';
 
 const navButton =
   'flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#2B6E38] bg-white text-[#2B6E38] shadow-sm transition-colors duration-200 hover:bg-[#E5F1DF] disabled:cursor-not-allowed disabled:border-[#D3DDD1] disabled:bg-[#EDF2EC] disabled:text-[#7A8B7E] disabled:shadow-none';
@@ -32,6 +38,7 @@ export default function StorybookCard({
   binding,
   onPrev,
   onNext,
+  onWordTap = null,
 }) {
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [shown, setShown] = useState(sceneIndex);
@@ -105,18 +112,37 @@ export default function StorybookCard({
 
           <div key={`words-${shown}`} className={`flex flex-col gap-5 ${motion}`}>
             <p lang={htmlLang} className="text-2xl font-medium leading-relaxed sm:text-[1.75rem]">
-              {words.map((word, i) => (
-                <span key={`${word}-${i}`}>
-                  <span
-                    className={`rounded-lg transition-[background-color,box-shadow] duration-150 ${
-                      i === highlight ? 'bg-[#FCE89B] shadow-[0_0_0_5px_#FCE89B]' : ''
-                    }`}
-                  >
-                    {word}
+              {words.map((word, i) => {
+                const isActive = i === highlight;
+                const Word = onWordTap ? 'button' : 'span';
+                return (
+                  <span key={`${word}-${i}`}>
+                    <Word
+                      {...(onWordTap && {
+                        type: 'button',
+                        onClick: () => isSettled && onWordTap(i),
+                        'aria-current': isActive ? 'true' : undefined,
+                      })}
+                      className={`${WORD_BASE} ${onWordTap ? 'cursor-pointer' : ''} ${
+                        isActive ? '-translate-y-0.5 scale-[1.05] text-[#1E2923] dark:text-[#FFFDF8]' : ''
+                      }`}
+                    >
+                      {/* Pagong's glowing stepping stone under the spoken word */}
+                      {isActive && (
+                        <img
+                          src={steppingStone}
+                          alt=""
+                          aria-hidden="true"
+                          draggable="false"
+                          className="stepping-stone pointer-events-none absolute inset-0 z-0 h-full w-full"
+                        />
+                      )}
+                      <span className="relative z-10">{word}</span>
+                    </Word>
+                    {i < words.length - 1 && ' '}
                   </span>
-                  {i < words.length - 1 && ' '}
-                </span>
-              ))}
+                );
+              })}
             </p>
             {caption && (
               <p className="rounded-2xl border border-[#E9DFC9] bg-[#FAF6EE] px-5 py-4 text-xl leading-relaxed">
