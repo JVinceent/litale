@@ -34,6 +34,7 @@ export const PORT_METHODS = Object.freeze({
   ],
   familyRepository: [
     'createFamilyWithOwner',
+    'ensureFamily',
     'getFamilyById',
     'listFamilyMembers',
     'addFamilyMember',

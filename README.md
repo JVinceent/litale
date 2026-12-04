@@ -92,7 +92,11 @@ switches on with the Cloudflare keys). See
 
 ## Switching Backend to Supabase
 
-1. Run `server/supabase/schema.sql` in Supabase SQL Editor (creates tables, RLS, and 3 private buckets).
+1. In the Supabase SQL Editor, run these in order. Each one is safe to run again:
+   1. `server/supabase/schema.sql` (tables, RLS and 3 private buckets; only for a new project)
+   2. `server/supabase/migrations/20261201000000_add_scene_details.sql`
+   3. `server/supabase/migrations/20261204000000_add_story_understanding.sql`
+   4. `server/supabase/migrations/20261205000000_keep_story_progress.sql`
 2. Copy `server/.env.example` → `server/.env`, set:
    ```env
    STORAGE_MODE=supabase
@@ -100,3 +104,12 @@ switches on with the Cloudflare keys). See
    SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
    ```
 3. Restart `npm run dev:server`.
+
+**Before the login screen exists:** set `AUTH_MODE=dev`. Every request then uses one test family
+("Litale Test Family"), created in Supabase on first use, so the whole team can see its books in
+the Supabase dashboard. It has no login, so it is for local development only; the server refuses
+to start with it when `NODE_ENV=production`.
+
+Saved in Supabase: books, scenes and their checked details, the parent's questions, every coloring
+page and which one was accepted, the cover, and the child's coloring (saved a few seconds after
+each change).

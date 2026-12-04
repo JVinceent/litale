@@ -43,6 +43,9 @@ create table if not exists public.stories (
   story_characters jsonb not null default '[]'::jsonb, -- SceneDivider people: [{ id, role, name, clothing, kind, gender, look, outfit, ageThen, ageNow, ... }]
   story_notes jsonb not null default '{}'::jsonb, -- questions for the parent, misheard words, planned events, fixes
   illustrations jsonb not null default '{}'::jsonb, -- child step-3 fills/strokes/captions
+  kept_pages jsonb not null default '{}'::jsonb,   -- accepted coloring page per scene: { [sceneId]: { generationId, ... } }
+  page_history jsonb not null default '{}'::jsonb, -- earlier pages per scene
+  cover jsonb,                                     -- the book cover the family chose
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
