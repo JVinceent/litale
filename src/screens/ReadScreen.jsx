@@ -68,6 +68,7 @@ function StoryReader({ story, language: chosenLanguage, voiceId, spreadRef, isHi
           binding={bindingColorFor(story)}
           onPrev={() => reader.goToScene(Math.max(reader.sceneIndex - 1, 0))}
           onNext={() => reader.goToScene(Math.min(reader.sceneIndex + 1, scenes.length - 1))}
+          onWordTap={reader.stepToWord}
         />
       </div>
       <AudioControlBar

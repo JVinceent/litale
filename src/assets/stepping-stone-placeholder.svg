@@ -1,0 +1,7 @@
+<svg viewBox="0 0 120 48" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Placeholder river stepping stone. Swap this file for the final Figma export (keep the same name). -->
+  <path d="M14,6 C38,2 82,2 106,6 C116,8 119,16 118,24 C117,34 114,42 104,44 C78,47 42,47 16,44 C6,42 2,34 2,24 C2,15 5,8 14,6 Z" fill="#FCE89B" />
+  <!-- tactile bottom lip -->
+  <path d="M8,36 C20,41 46,42.5 60,42.5 C74,42.5 100,41 112,36 C110,41 107,43.5 104,44 C78,47 42,47 16,44 C13,43.5 10,41 8,36 Z" fill="#E2C86B" opacity="0.7" />
+  <path d="M14,6 C38,2 82,2 106,6 C116,8 119,16 118,24 C117,34 114,42 104,44 C78,47 42,47 16,44 C6,42 2,34 2,24 C2,15 5,8 14,6 Z" fill="none" stroke="#1E2923" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+</svg>

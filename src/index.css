@@ -129,3 +129,18 @@
     }
   }
 }
+
+@layer components {
+  /* Step 4 read-along: the glowing stepping stone under the spoken word.
+     Light: honey stone with a warm glow. */
+  .stepping-stone {
+    filter: drop-shadow(0 0 10px rgba(252, 232, 155, 0.95)) drop-shadow(0 2px 6px rgba(226, 200, 107, 0.65));
+  }
+
+  /* Dark: tint the stone to warm amber (~#5C501E), then trace it with a honey
+     edge and a softer glow. Filters work on any SVG, so a new asset still tints. */
+  .dark .stepping-stone {
+    filter: brightness(0.37) saturate(1.6) drop-shadow(0 0 1px #fce89b) drop-shadow(0 0 1px #fce89b)
+      drop-shadow(0 0 10px rgba(252, 232, 155, 0.55));
+  }
+}
