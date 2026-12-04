@@ -20,7 +20,7 @@
 
 export const PORT_METHODS = Object.freeze({
   // Main repo ports
-  storyRepository: ['listStories', 'createStoryFromRecording', 'saveStory'],
+  storyRepository: ['listStories', 'createStoryFromRecording', 'saveStory', 'deleteStory'],
   auth: ['getCurrentUser', 'getSession', 'signIn', 'signUp', 'refreshSession', 'signOut'],
   family: ['createFamily', 'joinFamily', 'getMyFamily', 'getFamilyStats'],
   fileStorage: ['uploadFile', 'getFileUrl'],

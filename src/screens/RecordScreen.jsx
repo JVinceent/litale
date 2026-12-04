@@ -10,6 +10,7 @@ import StoryPromptsCard from '../components/record/StoryPromptsCard';
 import UploadRecording from '../components/record/UploadRecording';
 import MascotCard from '../components/mascot/MascotCard';
 import { useRecorder } from '../hooks/useRecorder';
+import { usePopup } from '../adapters/inbound/PopupContext';
 import { MASCOT_MESSAGES, allRecordMessages, getPrompt } from '../constants/mascotMessages';
 
 /**
@@ -20,14 +21,20 @@ import { MASCOT_MESSAGES, allRecordMessages, getPrompt } from '../constants/masc
  *  - onSaveRecording({ durationSeconds, audioBlob, promptId }) => Promise
  *      Called by "Stop & Save". The parent persists it and moves to Review.
  */
-export default function RecordScreen({ userName, onSaveRecording }) {
+export default function RecordScreen({ userName, onSaveRecording, onDirtyChange = null }) {
   const recorder = useRecorder();
+  const popup = usePopup();
   const [selectedPromptId, setSelectedPromptId] = useState(null);
   const [mascotMessage, setMascotMessage] = useState(MASCOT_MESSAGES.idle(userName));
   const [confirmingRestart, setConfirmingRestart] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   // A tale is under way (recording, or paused with something captured).
   const isActive = recorder.isRecording || recorder.hasRecording;
+
+  useEffect(() => {
+    onDirtyChange?.(isActive && !isSaving);
+    return () => onDirtyChange?.(false);
+  }, [isActive, isSaving, onDirtyChange]);
 
   // "Start New Tale" disappears once pressed — hand keyboard focus to the
   // newly revealed "Stop & Save" instead of dropping it on the page.
@@ -57,6 +64,11 @@ export default function RecordScreen({ userName, onSaveRecording }) {
     setConfirmingRestart(false);
     const wasRecording = recorder.isRecording;
     const result = await recorder.toggle();
+    if (!wasRecording && result?.fallbackReason === 'permission-denied') {
+      popup.notifyWarning('Microphone access is blocked. Allow microphone access in your browser, or upload an audio file.');
+    } else if (!wasRecording && result?.fallbackReason) {
+      popup.notifyWarning('No microphone detected — recording in demo mode, or upload an audio file instead.');
+    }
     setMascotMessage(wasRecording ? MASCOT_MESSAGES.paused(userName) : startedMessage(result));
   };
 
@@ -88,8 +100,10 @@ export default function RecordScreen({ userName, onSaveRecording }) {
     try {
       const { durationSeconds, audioBlob } = await recorder.finish();
       await onSaveRecording({ durationSeconds, audioBlob, promptId: selectedPromptId });
-    } catch {
+    } catch (err) {
+      const msg = err?.message || `Couldn't save that recording right now, ${userName}. Please try again.`;
       setMascotMessage(`Hmm, I couldn't save that right now, ${userName}. Please try again.`);
+      popup.notifyError(msg, 'Save failed');
     } finally {
       setIsSaving(false);
     }
@@ -102,8 +116,10 @@ export default function RecordScreen({ userName, onSaveRecording }) {
     setMascotMessage(MASCOT_MESSAGES.saving(userName));
     try {
       await onSaveRecording({ durationSeconds, audioBlob: file, promptId: selectedPromptId });
-    } catch {
+    } catch (err) {
+      const msg = err?.message || `Couldn't save that audio file right now, ${userName}. Please try again.`;
       setMascotMessage(`Hmm, I couldn't save that file right now, ${userName}. Please try again.`);
+      popup.notifyError(msg, 'Upload failed');
     } finally {
       setIsSaving(false);
     }

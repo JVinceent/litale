@@ -374,5 +374,10 @@ export function createStoryUseCases({
     async uploadFile({ familyId, storyId = null, sceneId = null, kind = 'other', file }) {
       return fileStorage.uploadFile({ familyId, storyId, sceneId, kind, file });
     },
+
+    async deleteStory({ storyId }) {
+      if (!storyId) throw new Error('Story id is required.');
+      return storyRepository.deleteStory({ storyId });
+    },
   };
 }

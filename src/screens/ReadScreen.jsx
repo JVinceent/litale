@@ -82,6 +82,7 @@ export default function ReadScreen({
   onSelectStory,
   onAddTale,
   onUpdateCover,
+  onDeleteStory = null,
 }) {
   const readable = stories.filter(isReadableStory);
   const story = readable.find((s) => s.id === activeStoryId) ?? readable[0] ?? null;
@@ -181,6 +182,7 @@ export default function ReadScreen({
           readingId={story?.id}
           onSelectStory={handleSelectStory}
           onRenameStory={(s) => setCustomizing({ storyId: s.id, focusTitle: true })}
+          onDeleteStory={onDeleteStory}
           onAddTale={onAddTale}
         />
       </div>

@@ -15,6 +15,7 @@ import SceneSwitcher from '../components/illustrate/SceneSwitcher';
 import { getSceneTemplate } from '../components/assets/SceneArtwork';
 import { useScenePages } from '../hooks/useScenePages';
 import { useAutosave } from '../hooks/useAutosave';
+import { usePopup } from '../adapters/inbound/PopupContext';
 import {
   DEFAULT_BRUSH_SIZE,
   DEFAULT_COLOR,
@@ -69,8 +70,9 @@ const AUTOSAVE_LABELS = {
   error: "Couldn't save just now. We'll try again on your next change.",
 };
 
-export default function IllustrateScreen({ story, voiceId = null, onDone, onAutosave }) {
+export default function IllustrateScreen({ story, voiceId = null, onDone, onAutosave, onDirtyChange = null }) {
   const scenes = story?.scenes ?? MANGO_TREE_STORY.scenes;
+  const popup = usePopup();
 
   const [mode, setMode] = useState(DEFAULT_ILLUSTRATE_MODE);
   const [tools, setTools] = useState(DEFAULT_TOOLS); // per mode: { color: 'fill', draw: 'brush' }
@@ -90,6 +92,21 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
     enabled: Boolean(onAutosave && story?.id),
   });
   const autosaveStatus = autosave.status;
+
+  useEffect(() => {
+    onDirtyChange?.(autosaveStatus === 'saving' || autosaveStatus === 'error');
+    return () => onDirtyChange?.(false);
+  }, [autosaveStatus, onDirtyChange]);
+
+  useEffect(() => {
+    if (autosaveStatus === 'error') {
+      popup.notifyError(AUTOSAVE_LABELS.error, 'Autosave issue');
+    }
+  }, [autosaveStatus, popup]);
+
+  useEffect(() => {
+    if (saveError) popup.notifyError(saveError, 'Save failed');
+  }, [saveError, popup]);
 
   // Accepted coloring pages from Review; scenes without one keep the sample drawing.
   const { pages } = useScenePages(story);

@@ -19,6 +19,7 @@ import {
 } from '../domain/story';
 import { describeDraftFailure } from '../domain/draftFailure';
 import { useAppServices } from '../adapters/inbound/AppServicesContext';
+import { usePopup } from '../adapters/inbound/PopupContext';
 
 const EMPTY_PICTURE = { state: 'empty' };
 
@@ -72,8 +73,17 @@ const entryFromHistory = (history = []) => {
  *  - onRecordAgain()
  *      Offered when the recording could not be turned into a draft.
  */
-export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareForPictures, onApprove, onRecordAgain }) {
+export default function ReviewScreen({
+  story,
+  userName,
+  onSaveDraft,
+  onPrepareForPictures,
+  onApprove,
+  onRecordAgain,
+  onDirtyChange = null,
+}) {
   const { storyUseCases } = useAppServices();
+  const popup = usePopup();
 
   // A previously approved draft is shown straight away; otherwise ask the AI.
   const [draft, setDraft] = useState(() =>
@@ -95,6 +105,16 @@ export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareFo
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState(null); // why there is no draft
   const [attempt, setAttempt] = useState(0); // "Try again" starts another one
+
+  useEffect(() => {
+    const dirty = transcriptEdit !== null || scenesBeforeEdit !== null;
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [transcriptEdit, scenesBeforeEdit, onDirtyChange]);
+
+  useEffect(() => {
+    if (error) popup.notifyError(error);
+  }, [error, popup]);
 
   // Scene popup and pictures
   const [openSceneId, setOpenSceneId] = useState(null);
