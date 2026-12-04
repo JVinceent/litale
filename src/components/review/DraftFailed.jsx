@@ -1,4 +1,5 @@
-import { CircleAlert, Mic, RotateCcw } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
+import { MicIcon, RestartIcon } from '../icons';
 import Card from '../ui/Card';
 import Eyebrow from '../ui/Eyebrow';
 import PillButton from '../ui/PillButton';
@@ -12,12 +13,12 @@ import PillButton from '../ui/PillButton';
 export default function DraftFailed({ failure, onRecordAgain, onRetry }) {
   const recordFirst = failure.suggest === 'record';
   const record = (
-    <PillButton key="record" variant={recordFirst ? 'primary' : 'secondary'} icon={Mic} onClick={onRecordAgain}>
+    <PillButton key="record" variant={recordFirst ? 'primary' : 'secondary'} icon={MicIcon} onClick={onRecordAgain}>
       Record again
     </PillButton>
   );
   const retry = (
-    <PillButton key="retry" variant={recordFirst ? 'secondary' : 'primary'} icon={RotateCcw} onClick={onRetry}>
+    <PillButton key="retry" variant={recordFirst ? 'secondary' : 'primary'} icon={RestartIcon} onClick={onRetry}>
       Try again
     </PillButton>
   );

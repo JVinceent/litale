@@ -1,5 +1,9 @@
-import { Heart, Sailboat, Star, Sun, Turtle } from 'lucide-react';
-import MangoIcon from '../components/read/MangoIcon';
+import stickerMango from '../assets/stickers/sticker-mango.svg';
+import stickerTurtle from '../assets/stickers/sticker-turtle.svg';
+import stickerSun from '../assets/stickers/sticker-sun.svg';
+import stickerBoat from '../assets/stickers/sticker-boat.svg';
+import stickerHeart from '../assets/stickers/sticker-heart.svg';
+import stickerStar from '../assets/stickers/sticker-star.svg';
 
 // Cloth-binding themes a family can pick in "Customize Cover". Every pairing
 // keeps the title at WCAG AA contrast or better.
@@ -18,13 +22,15 @@ const DEFAULT_COVERS = [
   { bg: '#FCE89B', text: '#1E2923', frame: '#B8A992' }, // soft butter
 ];
 
+// Die-cut stickers (src/assets/stickers): full colour with their own white edge.
+// The ids are saved on books, so keep them stable when swapping artwork.
 export const COVER_STICKERS = [
-  { id: 'mango', name: 'Mango', icon: MangoIcon, color: '#E08A1E' },
-  { id: 'pagong', name: 'Turtle (Pagong)', icon: Turtle, color: '#2B6E38' },
-  { id: 'sun', name: 'Sun', icon: Sun, color: '#D98E04' },
-  { id: 'boat', name: 'Boat', icon: Sailboat, color: '#2F6F9F' },
-  { id: 'heart', name: 'Heart', icon: Heart, color: '#C0395F' },
-  { id: 'star', name: 'Star', icon: Star, color: '#C58A00' },
+  { id: 'mango', name: 'Mango', src: stickerMango },
+  { id: 'pagong', name: 'Turtle (Pagong)', src: stickerTurtle },
+  { id: 'sun', name: 'Sun', src: stickerSun },
+  { id: 'boat', name: 'Boat', src: stickerBoat },
+  { id: 'heart', name: 'Heart', src: stickerHeart },
+  { id: 'star', name: 'Star', src: stickerStar },
 ];
 
 export const getSticker = (id) => COVER_STICKERS.find((sticker) => sticker.id === id) ?? null;

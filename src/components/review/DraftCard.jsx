@@ -1,4 +1,4 @@
-import { Check, Pencil, X } from 'lucide-react';
+import { CheckIcon, CloseIcon, PencilIcon } from '../icons';
 import Card from '../ui/Card';
 import Eyebrow from '../ui/Eyebrow';
 import PillButton from '../ui/PillButton';
@@ -34,7 +34,7 @@ export default function DraftCard({
           <span id="draft-heading">Story draft · Grade 1–3 level</span>
         </Eyebrow>
         {!isEditing && (
-          <PillButton variant="secondary" size="sm" icon={Pencil} onClick={onEdit} disabled={!scenes || disabled}>
+          <PillButton variant="secondary" size="sm" icon={PencilIcon} onClick={onEdit} disabled={!scenes || disabled}>
             Edit Story
           </PillButton>
         )}
@@ -101,10 +101,10 @@ export default function DraftCard({
 
       {isEditing && (
         <div className="mt-5 flex flex-wrap justify-end gap-3">
-          <PillButton variant="secondary" size="md" icon={X} onClick={onCancel}>
+          <PillButton variant="secondary" size="md" icon={CloseIcon} onClick={onCancel}>
             Cancel
           </PillButton>
-          <PillButton variant="primary" size="md" icon={Check} onClick={onSave}>
+          <PillButton variant="primary" size="md" icon={CheckIcon} onClick={onSave}>
             Save Changes
           </PillButton>
         </div>

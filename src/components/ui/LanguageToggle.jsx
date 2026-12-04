@@ -1,4 +1,4 @@
-import { Check, Languages } from 'lucide-react';
+import { CheckIcon, GlobeIcon } from '../icons';
 import { getLanguage } from '../../constants/languages';
 
 const SIZES = {
@@ -15,7 +15,7 @@ export default function LanguageToggle({ value, onChange, options = ['en', 'tl']
 
   return (
     <div className={`flex items-center gap-3 ${className}`}>
-      <Languages aria-hidden="true" className={`${s.icon} shrink-0 text-litale-forest`} strokeWidth={2.25} />
+      <GlobeIcon aria-hidden="true" className={`${s.icon} shrink-0 text-litale-forest`} strokeWidth={2.25} />
       <div
         role="radiogroup"
         aria-label={label}
@@ -36,7 +36,7 @@ export default function LanguageToggle({ value, onChange, options = ['en', 'tl']
                   : 'bg-litale-card text-litale-forest hover:bg-litale-mint'
               }`}
             >
-              {isActive && <Check aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={3} />}
+              {isActive && <CheckIcon aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={3} />}
               {getLanguage(id).label}
             </button>
           );

@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { CheckIcon } from '../icons';
 import Card from '../ui/Card';
 import Eyebrow from '../ui/Eyebrow';
 import { STORY_PROMPTS } from '../../constants/mascotMessages';
@@ -27,7 +27,7 @@ export default function StoryPromptsCard({ selectedPromptId, onSelectPrompt }) {
                 <Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-litale-forest" strokeWidth={2.25} />
                 <span className="flex-1">{label}</span>
                 {isSelected && (
-                  <Check aria-hidden="true" className="h-6 w-6 shrink-0 text-litale-forest" strokeWidth={2.75} />
+                  <CheckIcon aria-hidden="true" className="h-6 w-6 shrink-0 text-litale-forest" strokeWidth={2.75} />
                 )}
               </button>
             </li>

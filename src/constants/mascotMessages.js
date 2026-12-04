@@ -1,4 +1,4 @@
-import { Dices, Scroll, Soup } from 'lucide-react';
+import { IdeaFoodIcon, IdeaGameIcon, IdeaLegendIcon } from '../components/icons';
 
 // Everything Pagong says lives here so copy can be edited (or translated) in one place.
 export const MASCOT_MESSAGES = {
@@ -18,19 +18,19 @@ export const STORY_PROMPTS = [
   {
     id: 'childhood-game',
     label: 'A childhood game',
-    icon: Dices,
+    icon: IdeaGameIcon,
     message: 'Tell me about your favorite childhood game! Who did you play it with?',
   },
   {
     id: 'family-legend',
     label: 'A family legend',
-    icon: Scroll,
+    icon: IdeaLegendIcon,
     message: 'Tell me a family legend! Who first told it to you?',
   },
   {
     id: 'favorite-food',
     label: 'Your favorite food',
-    icon: Soup,
+    icon: IdeaFoodIcon,
     message: 'Tell me about your favorite food! Who used to cook it for you?',
   },
 ];

@@ -1,11 +1,12 @@
-import { Fish, Hammer, HandHeart, ImageIcon, Laugh, Leaf, Sailboat, Sun, Sunset } from 'lucide-react';
+import { Fish, Hammer, ImageIcon, Sailboat, Sunset } from 'lucide-react';
+import { SceneHandIcon, SceneLeafIcon, SceneSmileIcon, SceneSunIcon } from '../components/icons';
 
 // Simple glyph per scene, used for previews until real illustrations exist.
 const SCENE_ICONS = {
-  sun: Sun,
-  leaves: Leaf,
-  share: HandHeart,
-  laugh: Laugh,
+  sun: SceneSunIcon,
+  leaves: SceneLeafIcon,
+  share: SceneHandIcon,
+  laugh: SceneSmileIcon,
   build: Hammer,
   sail: Sailboat,
   fish: Fish,

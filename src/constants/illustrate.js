@@ -1,11 +1,11 @@
-import { Brush, Eraser, Headphones, Keyboard, PaintBucket, Palette, Pencil } from 'lucide-react';
+import { CrayonIcon, EraserIcon, FillBucketIcon, HeadphonesIcon, KeyboardIcon, PaletteIcon, PencilIcon } from '../components/icons';
 
 // The four ways a child can join the story in Step 3.
 export const ILLUSTRATE_MODES = [
-  { id: 'listen', label: 'Listen', icon: Headphones, stageLabel: 'story narration' },
-  { id: 'color', label: 'Color', icon: Palette, stageLabel: 'coloring page' },
-  { id: 'draw', label: 'Draw', icon: Pencil, stageLabel: 'drawing board' },
-  { id: 'type', label: 'Type words', icon: Keyboard, stageLabel: 'your words' },
+  { id: 'listen', label: 'Listen', icon: HeadphonesIcon, stageLabel: 'story narration' },
+  { id: 'color', label: 'Color', icon: PaletteIcon, stageLabel: 'coloring page' },
+  { id: 'draw', label: 'Draw', icon: PencilIcon, stageLabel: 'drawing board' },
+  { id: 'type', label: 'Type words', icon: KeyboardIcon, stageLabel: 'your words' },
 ];
 
 export const DEFAULT_ILLUSTRATE_MODE = 'color';
@@ -13,13 +13,13 @@ export const DEFAULT_ILLUSTRATE_MODE = 'color';
 // Tools on the whiteboard tray, per canvas mode.
 export const MODE_TOOLS = {
   color: [
-    { id: 'fill', label: 'Fill', hint: 'Tap a shape to fill it', icon: PaintBucket },
-    { id: 'brush', label: 'Crayon', hint: 'Color freely with a crayon', icon: Brush },
-    { id: 'eraser', label: 'Eraser', hint: 'Rub out crayon, or tap a shape to clear its color', icon: Eraser },
+    { id: 'fill', label: 'Fill', hint: 'Tap a shape to fill it', icon: FillBucketIcon },
+    { id: 'brush', label: 'Crayon', hint: 'Color freely with a crayon', icon: CrayonIcon },
+    { id: 'eraser', label: 'Eraser', hint: 'Rub out crayon, or tap a shape to clear its color', icon: EraserIcon },
   ],
   draw: [
-    { id: 'brush', label: 'Brush', hint: 'Draw freely', icon: Brush },
-    { id: 'eraser', label: 'Eraser', hint: 'Rub out lines', icon: Eraser },
+    { id: 'brush', label: 'Brush', hint: 'Draw freely', icon: CrayonIcon },
+    { id: 'eraser', label: 'Eraser', hint: 'Rub out lines', icon: EraserIcon },
   ],
 };
 

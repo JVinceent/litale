@@ -1,4 +1,5 @@
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { CloseIcon } from '../icons';
 
 const STYLES = {
   success: {
@@ -65,7 +66,7 @@ export default function ToastStack({ toasts, onDismiss }) {
               aria-label="Dismiss notification"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full opacity-75 transition-opacity hover:opacity-100"
             >
-              <X aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+              <CloseIcon aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
             </button>
           </div>
         );

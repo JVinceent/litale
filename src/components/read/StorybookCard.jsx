@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon } from '../icons';
 import SceneArtwork from '../assets/SceneArtwork';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-// TODO: Replace stepping-stone-placeholder.svg with final Figma SVG asset
-import steppingStone from '../../assets/stepping-stone-placeholder.svg';
+import steppingStone from '../../assets/stepping-stone.svg';
+import InlineSvg, { parseSvg } from '../assets/InlineSvg';
+import spreadFrameRaw from '../../assets/containers/book-spread-frame.svg?raw';
+
+// The open hardcover on wide screens: binding (currentColor), two cream pages,
+// spine shading and the ribbon, stretched to fit the spread with crisp lines.
+const SPREAD_FRAME = parseSvg(spreadFrameRaw);
 
 // The book is a physical object: cream paper and charcoal ink in BOTH themes
 // (#1E2923 on #FFFDF8 ≈ 14.6:1). The hardcover colour never reaches the pages.
@@ -70,10 +75,19 @@ export default function StorybookCard({
   return (
     <section
       aria-label={`Page ${sceneIndex + 1} of ${count}`}
-      className="rounded-3xl p-2.5 shadow-md"
-      style={{ backgroundColor: binding }}
+      className="relative rounded-3xl bg-[var(--binding)] p-2.5 shadow-md md:bg-transparent md:p-[1.875%] md:shadow-none"
+      style={{ '--binding': binding }}
     >
-      <div className={`relative grid overflow-hidden rounded-2xl md:grid-cols-2 ${PAPER} ${INK}`}>
+      {/* side-by-side pages: book-spread-frame.svg draws the binding and paper */}
+      <InlineSvg
+        svg={SPREAD_FRAME}
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-0 hidden h-full w-full drop-shadow-md md:block [&_*]:[vector-effect:non-scaling-stroke]"
+        style={{ color: binding }}
+      />
+
+      {/* stacked pages on phones keep the plain cream paper */}
+      <div className={`relative grid overflow-hidden rounded-2xl md:grid-cols-2 md:bg-transparent ${PAPER} ${INK}`}>
         {/* ── left page: the picture ── */}
         <div className="flex flex-col gap-4 p-5 sm:p-7 md:pr-9">
           <div key={`pic-${shown}`} className={motion}>
@@ -91,7 +105,7 @@ export default function StorybookCard({
           </div>
           <div className="mt-auto flex items-center justify-between gap-3">
             <button type="button" onClick={onPrev} disabled={sceneIndex === 0} aria-label="Previous page" className={navButton}>
-              <ArrowLeft aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
+              <ArrowLeftIcon aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
             </button>
             <span className="rounded-full bg-[#E5F1DF] px-4 py-1 text-base font-semibold tabular-nums text-[#1E2923]">
               Scene {sceneIndex + 1} of {count}
@@ -105,8 +119,8 @@ export default function StorybookCard({
 
         {/* ── right page: the words ── */}
         <div className="relative flex flex-col gap-5 p-5 pt-14 sm:p-7 sm:pt-14 md:pl-9">
-          {/* ribbon bookmark tucked in the top-right corner, above the text */}
-          <svg aria-hidden="true" viewBox="0 0 20 44" className="absolute right-6 top-0 h-10 w-5">
+          {/* ribbon bookmark for stacked pages (the spread frame has its own) */}
+          <svg aria-hidden="true" viewBox="0 0 20 44" className="absolute right-6 top-0 h-10 w-5 md:hidden">
             <path d="M1 0 H19 V42 L10 34 L1 42 Z" fill="#FCE89B" stroke="#2B6E38" strokeWidth="2" strokeLinejoin="round" />
           </svg>
 
@@ -154,16 +168,11 @@ export default function StorybookCard({
 
           <div className="mt-auto flex justify-end">
             <button type="button" onClick={onNext} disabled={sceneIndex === count - 1} aria-label="Next page" className={navButton}>
-              <ArrowRight aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
+              <ArrowRightIcon aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
             </button>
           </div>
         </div>
 
-        {/* spine shadow down the exact middle */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-4 -translate-x-1/2 bg-gradient-to-r from-transparent via-[#1E2923]/10 to-transparent md:block"
-        />
       </div>
     </section>
   );

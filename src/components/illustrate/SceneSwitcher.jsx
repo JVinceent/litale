@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { CheckIcon } from '../icons';
 import { getSceneIcon } from '../../constants/sceneIcons';
 
 /** Stacked scene picker. A small tick shows which scenes the child has worked on. */
@@ -29,7 +29,7 @@ export default function SceneSwitcher({ scenes, selectedIndex, onSelect, started
                 <Icon className="h-6 w-6" strokeWidth={2} />
                 {isStarted && (
                   <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-litale-forest text-litale-on-forest">
-                    <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
+                    <CheckIcon className="h-3.5 w-3.5" strokeWidth={3.5} />
                   </span>
                 )}
               </span>

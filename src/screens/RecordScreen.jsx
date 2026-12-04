@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { RotateCcw, Save, Sparkles, Square } from 'lucide-react';
+import { Square } from 'lucide-react';
+import { RestartIcon, SaveIcon, SparkleIcon } from '../components/icons';
 import Card from '../components/ui/Card';
 import Eyebrow from '../components/ui/Eyebrow';
 import PillButton from '../components/ui/PillButton';
@@ -154,7 +155,7 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
           <div className="grid animate-fade-in gap-4 sm:grid-cols-2">
             <PillButton
               variant="secondary"
-              icon={RotateCcw}
+              icon={RestartIcon}
               onClick={handleStartNewTale}
               disabled={isSaving}
             >
@@ -162,7 +163,7 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
             </PillButton>
             <PillButton
               variant={recorder.isRecording ? 'stop' : 'primary'}
-              icon={recorder.isRecording ? Square : Save}
+              icon={recorder.isRecording ? Square : SaveIcon}
               id="stop-save"
               onClick={handleStopAndSave}
               busy={isSaving}
@@ -172,7 +173,7 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
           </div>
         ) : (
           <div className="flex justify-center">
-            <PillButton variant="primary" icon={Sparkles} onClick={handleStartNewTale} className="w-full sm:w-auto sm:min-w-[320px]">
+            <PillButton variant="primary" icon={SparkleIcon} onClick={handleStartNewTale} className="w-full sm:w-auto sm:min-w-[320px]">
               Start New Tale
             </PillButton>
           </div>
