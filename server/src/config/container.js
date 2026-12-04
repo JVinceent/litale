@@ -82,7 +82,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     }
   } else {
     storyRepository = createMemoryStoryRepository();
-    familyRepository = createMemoryFamilyRepository();
+    familyRepository = createMemoryFamilyRepository({ storyRepository });
     fileStorage = createMemoryFileStorage({ baseUrl: env.PUBLIC_BASE_URL ?? `http://localhost:${port}` });
     authVerifier = createMemoryAuthVerifier({ familyRepository });
   }

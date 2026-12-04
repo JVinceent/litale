@@ -14,7 +14,8 @@ All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**.
 | Method & Path | Auth | Request | Response |
 |---|---|---|---|
 | `GET /health` | Public | — | `200` `{ status: "ok", service: "litale-backend" }` |
-| `POST /api/families` | JWT only *(no family needed yet)* | `{ name, displayName?, role?, voiceId? }` | `201` `{ family, member }` |
+| `POST /api/families` | JWT only *(no family needed yet)* | `{ name, displayName?, role?, voiceId? }` | `201` `{ family, member }` *(family includes 6-char `inviteCode`)* |
+| `POST /api/families/join` | JWT only *(no family needed yet)* | `{ inviteCode, displayName?, role?, voiceId? }` | `200` `{ family, member }` (`404` if invite code invalid) |
 
 ## Auth & Family
 
@@ -22,7 +23,11 @@ All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**.
 |---|---|---|
 | `GET /api/auth/me` | — | `200` `{ id, familyId, name, voiceId }` |
 | `GET /api/families/me` | — | `200` `{ family, members }` |
+| `PATCH /api/families/me` | `{ name }` | `200` `Family` |
+| `GET /api/families/stats` | — | `200` `{ totalStories, completedBooks, totalArtworks, memberCount }` |
 | `POST /api/families/members` | `{ userId, displayName, role?, voiceId? }` | `201` `FamilyMember` |
+| `PATCH /api/families/members/:memberId` | `{ displayName?, role?, voiceId? }` | `200` `FamilyMember` |
+| `DELETE /api/families/members/:memberId` | — | `200` `{ deleted: true, id }` (`400` if last member) |
 
 `role`: `storyteller | guardian | child`
 
@@ -34,6 +39,7 @@ All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**.
 | `POST /api/stories` | `multipart/form-data`: `audio` (file, optional), `durationSeconds`, `promptId?`, `title`, `narratorName` | `201` `Story` |
 | `GET /api/stories/:id` | — | `200` `Story` *(with 4 scenes once processed)* |
 | `PUT /api/stories/:id` | JSON `Story` patch (`title`, `scenes`, `illustrations`, `status`, etc.) | `200` `Story` |
+| `DELETE /api/stories/:id` | — | `200` `{ deleted: true, id }` |
 | `POST /api/stories/:id/process` | — *(runs `SpeechToText` → `SceneDivider`)* | `200` `Story` *(populated `transcript`, `word_timings`, `storyCharacters`, `storyNotes` (questions for the parent, misheard words, planned events), and 1 to 4 `scenes` with `characters`, `setting`, `time`, `objects`, `details`)*. Returns **`422`** `STORY_TOO_SHORT` (no event that can be drawn yet; `details`: `sentenceCount`, `minSentences`, `planned`, `transcript`) or `NO_SPEECH` (empty recording), and **`502`** `AI_UNAVAILABLE` when a model fails (`details.transcript` when speech was heard). For a story without scenes, the transcript is stored even when dividing fails |
 | `POST /api/stories/:id/approve-story` | `{ title?, scenes, characters? }` *(1 to 4 scenes; send scenes back with their `characters`, `setting`, `time`, `objects`, `details`; `characters` = corrected story characters)* | `200` `Story` (`storyApproved: true`) |
 | `POST /api/stories/:id/approve-characters` | `{ characterIds: string[] }` | `200` `Story` (`charactersApproved: true`) |

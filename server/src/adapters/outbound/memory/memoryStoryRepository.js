@@ -35,6 +35,16 @@ export function createMemoryStoryRepository() {
       return clone(copy);
     },
 
+    async deleteStory({ familyId, storyId }) {
+      const existing = stories.get(storyId);
+      if (!existing || existing.familyId !== familyId) return;
+      stories.delete(storyId);
+      coloringPages.delete(storyId);
+      for (const scene of existing.scenes ?? []) {
+        artworks.delete(scene.id);
+      }
+    },
+
     async saveColoringPage({ storyId, page }) {
       const list = coloringPages.get(storyId) ?? [];
       list.push(clone(page));
@@ -66,6 +76,14 @@ export function createMemoryStoryRepository() {
     async listArtworks({ familyId, sceneId }) {
       const list = artworks.get(sceneId) ?? [];
       return clone(list.filter((a) => a.familyId === familyId));
+    },
+
+    countFamilyArtworks(familyId) {
+      let total = 0;
+      for (const list of artworks.values()) {
+        total += list.filter((a) => a.familyId === familyId).length;
+      }
+      return total;
     },
   };
 }

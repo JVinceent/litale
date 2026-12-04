@@ -167,6 +167,15 @@ export function createSupabaseStoryRepository(supabase) {
       return this.getStoryById({ familyId: story.familyId, storyId: story.id });
     },
 
+    async deleteStory({ familyId, storyId }) {
+      const { error } = await supabase
+        .from('stories')
+        .delete()
+        .eq('id', storyId)
+        .eq('family_id', familyId);
+      if (error) throw new Error(`Supabase deleteStory failed: ${error.message}`);
+    },
+
     async saveColoringPage({ familyId, storyId, page }) {
       const row = {
         generation_id: page.generationId,

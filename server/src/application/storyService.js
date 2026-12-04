@@ -187,6 +187,12 @@ export function createStoryService({
       return hydrateStory(story);
     },
 
+    async deleteStory({ familyId, storyId }) {
+      await requireOwnedStory(familyId, storyId);
+      await storyRepository.deleteStory({ familyId, storyId });
+      return { deleted: true, id: storyId };
+    },
+
     async createStoryFromRecording({
       familyId,
       audioBuffer = null,
