@@ -102,9 +102,7 @@ export default function TopNav({
           </button>
 
           {/* Stepper in the centre on wide screens, on every screen (all upcoming on the landing page) */}
-          {showStepper && (
-            <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="hidden xl:block" />
-          )}
+          <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="hidden xl:block" />
 
           <div className="flex shrink-0 items-center gap-2">
             {/* Quick tutorial / how-it-works tour */}
@@ -168,9 +166,7 @@ export default function TopNav({
         </div>
 
         {/* Below xl there isn't room for everything on one line, so the stepper gets its own row */}
-        {showStepper && (
-          <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="mt-4 xl:hidden" />
-        )}
+        <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="mt-4 xl:hidden" />
       </div>
     </header>
   );
