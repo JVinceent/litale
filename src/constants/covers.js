@@ -37,3 +37,10 @@ export function coverStyleFor(story) {
   const theme = COVER_THEMES.find((t) => t.id === story.cover?.theme);
   return theme ?? DEFAULT_COVERS[hash(story.id) % DEFAULT_COVERS.length];
 }
+
+const DEFAULT_BINDING = '#2B6E38';
+
+/** The hardcover frame around the open pages: the chosen theme colour, else forest green. */
+export function bindingColorFor(story) {
+  return story.cover?.theme ? coverStyleFor(story).bg : DEFAULT_BINDING;
+}
