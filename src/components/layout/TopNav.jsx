@@ -82,8 +82,10 @@ export default function TopNav({
   onOpenTutorial = null,
 }) {
   const isDark = theme === 'dark';
-  // -1 on the landing page, so every step shows as upcoming.
+  // -1 on the landing page.
   const currentIndex = STEPS.findIndex((step) => step.id === currentStep);
+  // The landing page already shows the four steps in "How it works", so the stepper waits for Steps 1–4.
+  const showStepper = currentIndex !== -1;
 
   return (
     <header className="border-b border-litale-card-line bg-litale-bg/70 backdrop-blur-sm">

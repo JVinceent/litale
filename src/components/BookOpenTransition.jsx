@@ -29,6 +29,8 @@ const AURA =
 // Subtle warm rim just inside the cover's edge.
 const COVER_RIM = 'inset 0 0 0 1.5px rgba(252, 232, 155, 0.7), inset 0 0 18px rgba(252, 232, 155, 0.35)';
 
+const COVER_CLOSED = 'translateZ(4px) rotateY(0deg)';
+
 const box = (r) => ({ top: `${r.top}px`, left: `${r.left}px`, width: `${r.width}px`, height: `${r.height}px` });
 
 /** A viewport rect (getBoundingClientRect) → document coordinates, which don't change as the page scrolls. */
@@ -93,6 +95,7 @@ function SpreadSlice({ book, scenes, words, pages, binding, width, height, offse
 export default function BookOpenTransition({ book, sourceRect, targetRect, language = DEFAULT_LANGUAGE, onReveal, onComplete }) {
   const bookRef = useRef(null);
   const coverRef = useRef(null);
+  const pageRef = useRef(null);
   const auraRef = useRef(null);
   const vignetteRef = useRef(null);
   const callbacks = useRef({ onReveal, onComplete });
@@ -172,11 +175,24 @@ export default function BookOpenTransition({ book, sourceRect, targetRect, langu
         main,
       ),
 
+      // The cover rides 4px in front of the right page, so the closed book never shows the words through it.
       coverRef.current.animate(
         [
-          k(0, { transform: 'rotateY(0deg)' }),
-          k(at(SWING), { transform: 'rotateY(0deg)' }),
-          k(1, { transform: 'rotateY(-180deg)' }),
+          k(0, { transform: COVER_CLOSED }),
+          k(at(SWING), { transform: COVER_CLOSED }),
+          k(1, { transform: 'translateZ(4px) rotateY(-180deg)' }),
+        ],
+        main,
+      ),
+
+      // The right page stays invisible through the flight and hover (Acts 1–2),
+      // then appears as the cover starts to swing (Act 3) and uncovers it.
+      pageRef.current.animate(
+        [
+          { offset: 0, opacity: 0 },
+          { offset: at(SWING), opacity: 0 },
+          { offset: at(SWING + 80), opacity: 1 },
+          { offset: 1, opacity: 1 },
         ],
         main,
       ),
@@ -253,22 +269,26 @@ export default function BookOpenTransition({ book, sourceRect, targetRect, langu
         className="pointer-events-none absolute z-50 m-0 box-border"
         style={{ ...box(sourceRect), transformStyle: 'preserve-3d' }}
       >
-        {/* Layer A — stationary right page: the Scene 1 words */}
-        <div className="absolute inset-0 m-0 box-border overflow-hidden" style={{ backgroundColor: binding }}>
+        {/* Layer A — stationary right page: the Scene 1 words. Hidden until the cover starts to open. */}
+        <div
+          ref={pageRef}
+          className="absolute inset-0 z-10 m-0 box-border overflow-hidden opacity-0"
+          style={{ backgroundColor: binding, transform: 'translateZ(0px)' }}
+        >
           {hasPages && <SpreadSlice {...slice} offsetLeft={twoPages ? -pageWidth : 0} />}
         </div>
 
         {/* Layer B — the hinged cover: hardcover on the front, left page on the back */}
         <div
           ref={coverRef}
-          className="absolute inset-0 m-0 box-border"
-          style={{ transformOrigin: 'left center', transformStyle: 'preserve-3d' }}
+          className="absolute inset-0 z-20 m-0 box-border"
+          style={{ transformOrigin: 'left center', transformStyle: 'preserve-3d', transform: COVER_CLOSED }}
         >
           {/* back face — the left page: the Scene 1 picture */}
           {twoPages && (
             <div
               className="absolute inset-0 m-0 box-border overflow-hidden"
-              style={{ ...hidden, transform: 'rotateY(180deg)', backgroundColor: binding }}
+              style={{ ...hidden, transform: 'rotateY(180deg) translateZ(1px)', backgroundColor: '#FFFDF8' }}
             >
               {hasPages && <SpreadSlice {...slice} offsetLeft={0} />}
             </div>
@@ -279,6 +299,7 @@ export default function BookOpenTransition({ book, sourceRect, targetRect, langu
             className="absolute inset-0 m-0 box-border overflow-hidden rounded-l-sm rounded-r-xl border-[2.5px] border-[#1E2923]"
             style={{
               ...hidden,
+              transform: 'rotateY(0deg) translateZ(1px)',
               backgroundColor: cover.bg,
               color: cover.text,
               boxShadow: COVER_RIM,
@@ -289,12 +310,13 @@ export default function BookOpenTransition({ book, sourceRect, targetRect, langu
             <span className="absolute inset-y-0 left-0 w-[10%] bg-[#1E2923]/15" />
             <span className="absolute inset-y-0 left-[10%] w-px bg-white/55" />
 
-            <span className="relative flex h-full flex-col gap-[3cqh] pb-[4cqh] pl-[16%] pr-[8%] pt-[7cqh]">
+            {/* title on top, Scene 1 thumbnail in the middle, narrator at the foot */}
+            <span className="relative flex h-full flex-col justify-between gap-[3cqh] p-6 pl-[16%]">
               <span className="line-clamp-3 font-bold leading-tight" style={{ fontSize: 'clamp(0.875rem, 9cqw, 2.75rem)' }}>
                 {book.title}
               </span>
               {firstScene && (
-                <span className="relative mt-auto block aspect-[4/3] max-h-[55%] min-h-0 w-full overflow-hidden rounded-md border-2 border-[#1E2923]/15 bg-white">
+                <span className="relative mx-auto block aspect-[4/3] max-h-[55%] min-h-0 w-full overflow-hidden rounded-md border-2 border-[#1E2923]/15 bg-white">
                   <SceneArtwork
                     sceneId={firstScene.id}
                     title={firstScene.title}
