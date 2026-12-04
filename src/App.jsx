@@ -5,9 +5,10 @@ import RecordScreen from './screens/RecordScreen';
 import ReviewScreen from './screens/ReviewScreen';
 import IllustrateScreen from './screens/IllustrateScreen';
 import ReadScreen from './screens/ReadScreen';
-import { DEFAULT_STEP, HOME } from './constants/steps';
+import { HOME } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
 import { isReadableStory, upsertStoryInList } from './domain/story';
+import { currentEntry, replaceEntry, useBrowserHistory } from './hooks/useBrowserHistory';
 import { useTheme } from './hooks/useTheme';
 import { useAppServices } from './adapters/inbound/AppServicesContext';
 
@@ -18,6 +19,7 @@ const DEFAULT_STORYTELLER = { id: 'local-lola', familyId: 'local-family', name: 
  *  - currentStep:    'home' (the landing page, shown first) or one of the 4 steps
  *  - stories:        the Family Story Tree (loaded via storyUseCases)
  *  - activeStoryId:  the tale moving through Review → Illustrate → Read
+ *  Both are mirrored into browser history, so Back and Forward work and a reload stays put.
  *
  * All backend & AI operations go through `useAppServices().storyUseCases`.
  */
@@ -25,10 +27,11 @@ export default function App() {
   const { storyUseCases } = useAppServices();
 
   const [currentUser, setCurrentUser] = useState(DEFAULT_STORYTELLER);
-  const [currentStep, setCurrentStep] = useState(DEFAULT_STEP);
+  const [firstEntry] = useState(currentEntry);
+  const [currentStep, setCurrentStep] = useState(firstEntry.step);
   const [stories, setStories] = useState([]);
   const [storiesLoaded, setStoriesLoaded] = useState(false);
-  const [activeStoryId, setActiveStoryId] = useState(null);
+  const [activeStoryId, setActiveStoryId] = useState(firstEntry.storyId);
   // Changes only when another tale is opened, so saving a new draft (which gives it an id)
   // does not reset the Review screen and its open scene popup.
   const [reviewKey, setReviewKey] = useState(0);
@@ -68,6 +71,27 @@ export default function App() {
     // Move focus to the new screen so screen-reader users hear where they are.
     requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
   }, []);
+
+  // The browser's Back and Forward buttons.
+  const showEntry = useCallback(
+    ({ step, storyId }) => {
+      setActiveStoryId(storyId);
+      setReviewKey((k) => k + 1);
+      goToStep(step);
+    },
+    [goToStep],
+  );
+  useBrowserHistory({ step: currentStep, storyId: activeStoryId, onNavigate: showEntry });
+
+  // After a reload the open story arrives with the list. Review and Illustrate wait for it,
+  // and go to Record if it is gone (memory storage restarted).
+  const awaitingStory = (currentStep === 'review' || currentStep === 'illustrate') && activeStoryId && !activeStory;
+  useEffect(() => {
+    if (!awaitingStory || !storiesLoaded) return;
+    replaceEntry({ step: 'record', storyId: null });
+    setActiveStoryId(null);
+    goToStep('record');
+  }, [awaitingStory, storiesLoaded, goToStep]);
 
   const openStoryTree = useCallback(() => {
     goToStep('read');
@@ -205,6 +229,13 @@ export default function App() {
   }, [goToStep]);
 
   const renderStep = () => {
+    if (awaitingStory) {
+      return (
+        <p role="status" className="py-16 text-center text-xl font-medium text-litale-ink">
+          Opening your story…
+        </p>
+      );
+    }
     switch (currentStep) {
       case 'review':
         return (
