@@ -3,7 +3,8 @@ import { LoaderCircle } from 'lucide-react';
 import StrokeCanvas from './StrokeCanvas';
 import { loadPage } from './loadPage';
 import { regionForTap } from './pageFill';
-import { COLOR_BRUSH_SIZE } from '../../constants/illustrate';
+
+const PAPER = '#FFFFFF';
 
 const hexToRgb = (hex) => {
   const n = parseInt(String(hex).replace('#', ''), 16);
@@ -41,8 +42,12 @@ function blankPage(ctx, width, height) {
  * Fills are stored as taps ({ x, y, color } in page pixels) and replayed, so the artwork stays
  * small data that saves with the story. With `readOnly` it only displays (used by Read).
  *
- * Props: pageUrl, fills, strokes, tool ('fill'|'brush'), color, onAddFill, onAddStroke,
- *        label, readOnly, onFallback() when the page cannot be loaded.
+ * The eraser rubs out crayon; a tap with it also clears the fill underneath, stored as a fill
+ * with paper white so it replays and undoes like any other.
+ *
+ * Props: pageUrl, fills, strokes, tool ('fill'|'brush'|'eraser'), color, size, onAddFill(fill),
+ *        onAddStroke(stroke, clearedFill|null), label, readOnly, onFallback() when the page
+ *        cannot be loaded.
  */
 export default function PageColoringStage({
   pageUrl,
@@ -50,6 +55,7 @@ export default function PageColoringStage({
   strokes = [],
   tool = 'fill',
   color,
+  size,
   onAddFill,
   onAddStroke,
   label,
@@ -57,9 +63,10 @@ export default function PageColoringStage({
   onFallback,
 }) {
   const canvasRef = useRef(null);
-  const paintedRef = useRef({ page: null, count: 0, imageData: null });
+  const paintedRef = useRef({ page: null, fills: [], imageData: null });
   const [page, setPage] = useState(null);
   const isFill = tool === 'fill';
+  const isEraser = tool === 'eraser';
 
   useEffect(() => {
     let active = true;
@@ -72,28 +79,40 @@ export default function PageColoringStage({
     };
   }, [pageUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Paint new taps only; start over when fills were cleared or the page changed.
+  // Paint new taps only; start over when a tap was undone or cleared, or the page changed.
   useEffect(() => {
     const ctx = canvasRef.current?.getContext('2d');
     if (!page || !ctx) return;
     const painted = paintedRef.current;
-    if (painted.page !== page || fills.length < painted.count || !painted.imageData) {
+    const isContinuation = painted.fills.every((fill, i) => fills[i] === fill);
+    if (painted.page !== page || !isContinuation || !painted.imageData) {
       painted.page = page;
-      painted.count = 0;
+      painted.fills = [];
       painted.imageData = blankPage(ctx, page.width, page.height);
     }
-    for (let i = painted.count; i < fills.length; i++) paintFill(painted.imageData, page, fills[i]);
-    painted.count = fills.length;
+    for (let i = painted.fills.length; i < fills.length; i++) paintFill(painted.imageData, page, fills[i]);
+    painted.fills = fills;
     ctx.putImageData(painted.imageData, 0, 0);
   }, [page, fills]);
 
+  // Where a tap landed, in page pixels, if there is an area to fill there.
+  const tapPoint = ({ clientX, clientY }) => {
+    if (!page) return null;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const x = Math.round(((clientX - rect.left) / rect.width) * page.width);
+    const y = Math.round(((clientY - rect.top) / rect.height) * page.height);
+    return regionForTap(page.lineMask, page.barrier, page.width, page.height, x, y) ? { x, y } : null;
+  };
+
   const handleTap = (event) => {
-    if (readOnly || !isFill || !page) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = Math.round(((event.clientX - rect.left) / rect.width) * page.width);
-    const y = Math.round(((event.clientY - rect.top) / rect.height) * page.height);
-    if (!regionForTap(page.lineMask, page.barrier, page.width, page.height, x, y)) return;
-    onAddFill({ x, y, color });
+    if (readOnly || !isFill) return;
+    const point = tapPoint(event);
+    if (point) onAddFill({ ...point, color });
+  };
+
+  const handleStroke = (stroke, { clientX, clientY, isTap } = {}) => {
+    const point = stroke.erase && isTap && fills.length ? tapPoint({ clientX, clientY }) : null;
+    onAddStroke(stroke, point ? { ...point, color: PAPER } : null);
   };
 
   return (
@@ -109,9 +128,10 @@ export default function PageColoringStage({
 
       <StrokeCanvas
         strokes={strokes}
-        onAddStroke={onAddStroke}
+        onAddStroke={handleStroke}
         color={color}
-        size={COLOR_BRUSH_SIZE}
+        size={size}
+        erase={isEraser}
         enabled={!readOnly && !isFill}
         label="Crayon layer"
         className="absolute inset-0 h-full w-full"
@@ -127,7 +147,7 @@ export default function PageColoringStage({
       />
 
       {!page && !readOnly && (
-        <span className="pointer-events-none absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/90 px-4 py-2 text-base font-semibold text-litale-forest">
+        <span className="pointer-events-none absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-litale-card/90 px-4 py-2 text-base font-semibold text-litale-forest">
           <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" strokeWidth={2.25} />
           Getting the page ready…
         </span>

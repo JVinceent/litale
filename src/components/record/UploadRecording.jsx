@@ -84,7 +84,8 @@ export default function UploadRecording({ disabled, isSaving, onUse }) {
         <PillButton
           icon={Upload}
           onClick={() => onUse({ file: chosen.file, durationSeconds: chosen.durationSeconds })}
-          disabled={disabled || isSaving}
+          disabled={disabled}
+          busy={isSaving}
         >
           {isSaving ? 'Saving…' : 'Use this recording'}
         </PillButton>

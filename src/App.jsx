@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import TopNav from './components/layout/TopNav';
+import LandingPage from './screens/LandingPage';
 import RecordScreen from './screens/RecordScreen';
 import ReviewScreen from './screens/ReviewScreen';
 import IllustrateScreen from './screens/IllustrateScreen';
 import ReadScreen from './screens/ReadScreen';
-import { DEFAULT_STEP } from './constants/steps';
+import { DEFAULT_STEP, HOME } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
 import { isReadableStory, upsertStoryInList } from './domain/story';
+import { useTheme } from './hooks/useTheme';
 import { useAppServices } from './adapters/inbound/AppServicesContext';
 
 const DEFAULT_STORYTELLER = { id: 'local-lola', familyId: 'local-family', name: 'Lola', voiceId: null };
 
 /**
  * App-level UI orchestration:
- *  - currentStep:    which of the 4 steps is shown
+ *  - currentStep:    'home' (the landing page, shown first) or one of the 4 steps
  *  - stories:        the Family Story Tree (loaded via storyUseCases)
  *  - activeStoryId:  the tale moving through Review → Illustrate → Read
  *
@@ -32,6 +34,7 @@ export default function App() {
   const [reviewKey, setReviewKey] = useState(0);
   const [scrollToTree, setScrollToTree] = useState(false);
   const mainRef = useRef(null);
+  const { theme, toggleTheme } = useTheme();
 
   const activeStory = stories.find((s) => s.id === activeStoryId) ?? null;
 
@@ -67,9 +70,9 @@ export default function App() {
   }, []);
 
   const openStoryTree = useCallback(() => {
-    setCurrentStep('read');
+    goToStep('read');
     setScrollToTree(true);
-  }, []);
+  }, [goToStep]);
 
   // Scroll to the archive once the Read screen has rendered.
   useEffect(() => {
@@ -101,6 +104,23 @@ export default function App() {
       goToStep('review');
     },
     [storyUseCases, currentUser.familyId, currentUser.name, stories.length, upsertStory, goToStep],
+  );
+
+  // Step 2: "Save Transcript" / "Save Changes" — keep edits in the active story right away.
+  const handleSaveDraft = useCallback(
+    async ({ story, transcript, scenes }) => {
+      const saved = await storyUseCases.saveDraft({
+        story: story ?? activeStory,
+        familyId: currentUser.familyId,
+        transcript,
+        scenes,
+        narratorName: currentUser.name,
+        existingCount: stories.length,
+      });
+      upsertStory(saved);
+      return saved;
+    },
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory],
   );
 
   // Step 2: "Generate" in a scene popup saves and approves the draft first.
@@ -167,6 +187,17 @@ export default function App() {
     [goToStep],
   );
 
+  // Step 4: rename any book or change its cover. Doesn't switch the open book.
+  const handleUpdateCover = useCallback(
+    async (storyId, { title, cover }) => {
+      const story = stories.find((s) => s.id === storyId);
+      if (!story) return;
+      const saved = await storyUseCases.updateBook({ story, title, cover });
+      setStories((prev) => upsertStoryInList(prev, saved));
+    },
+    [storyUseCases, stories],
+  );
+
   const handleAddTale = useCallback(() => {
     setActiveStoryId(null);
     setReviewKey((k) => k + 1);
@@ -181,6 +212,7 @@ export default function App() {
             key={reviewKey}
             story={activeStory}
             userName={currentUser.name}
+            onSaveDraft={handleSaveDraft}
             onPrepareForPictures={handlePrepareForPictures}
             onApprove={handleApproveDraft}
           />
@@ -203,17 +235,26 @@ export default function App() {
             voiceId={currentUser.voiceId}
             onSelectStory={handleSelectStory}
             onAddTale={handleAddTale}
+            onUpdateCover={handleUpdateCover}
           />
         );
       case 'record':
-      default:
         return <RecordScreen userName={currentUser.name} onSaveRecording={handleSaveRecording} />;
+      case HOME:
+      default:
+        return <LandingPage onStartRecording={() => goToStep('record')} onOpenStoryTree={() => goToStep('read')} />;
     }
   };
 
   return (
-    <div className="min-h-screen bg-litale-bg">
-      <TopNav currentStep={currentStep} onStepChange={goToStep} onOpenStoryTree={openStoryTree} />
+    <div className="min-h-screen">
+      <TopNav
+        currentStep={currentStep}
+        onStepChange={goToStep}
+        onOpenStoryTree={openStoryTree}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
       <main
         id="main"
         ref={mainRef}

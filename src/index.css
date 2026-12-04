@@ -3,12 +3,115 @@
 @tailwind utilities;
 
 @layer base {
+  /* Colour tokens as "R G B" so Tailwind can add opacity. */
+  :root {
+    --litale-bg: 243 248 240;
+    --litale-card: 255 255 255;
+    --litale-border: 226 236 224;
+    --litale-forest: 43 110 56;
+    --litale-forest-hover: 33 87 43;
+    --litale-forest-muted: 76 122 85;
+    --litale-on-forest: 255 255 255;
+    --litale-mint: 229 241 223;
+    --litale-mint-hover: 214 233 205;
+    --litale-butter: 252 232 155;
+    --litale-butter-hover: 248 221 116;
+    --litale-ink: 30 41 35;
+    --litale-sage: 136 184 126;
+    --litale-wash: 244 249 240;
+    --litale-wood: 217 185 155; /* #D9B99B shelf */
+    --litale-wood-dark: 196 158 122; /* #C49E7A plank edge */
+    --litale-shelf-back: 247 239 226;
+    /* HCI button / chip system */
+    --litale-line: 200 222 192; /* soft card + upcoming-step borders */
+    --litale-mint-line: 183 212 174; /* tertiary pill border */
+    --litale-mint-ink: 31 78 40; /* tertiary pill text */
+    --litale-upcoming-ink: 44 74 50; /* upcoming nav step text */
+    --litale-disabled: 237 242 236;
+    --litale-disabled-line: 211 221 209;
+    --litale-disabled-ink: 122 139 126;
+    --litale-cream: 255 248 220; /* idea / starter chips */
+    --litale-cream-line: 216 194 106;
+    --litale-cream-ink: 43 38 16;
+    --litale-stop: 200 75 49; /* warm terracotta "Stop & Save" while recording */
+    --litale-stop-hover: 170 60 38;
+    --litale-board: 252 253 251; /* whiteboard surface #FCFDFB */
+    --litale-wash-top: 250 246 238; /* page wash: #FAF6EE → bg → #EAF3E6 */
+    --litale-wash-bottom: 234 243 230;
+    --litale-forest-lip: 29 78 39; /* pressable bottom lip #1D4E27 */
+    --litale-stop-lip: 150 54 33;
+    --litale-card-line: 213 228 207; /* grounded card border #D5E4CF */
+    --litale-page: 255 253 248; /* storybook paper #FFFDF8 */
+    --litale-nook: 250 246 238; /* library surface #FAF6EE */
+    --litale-nook-line: 230 222 200; /* library border #E6DEC8 */
+    --litale-ledge: 239 231 214; /* shelf ledge #EFE7D6 */
+    color-scheme: light;
+  }
+
+  /* Dark mode: deep forest night — soft contrast, no pure black or white. */
+  .dark {
+    --litale-bg: 15 23 18;
+    --litale-card: 24 34 27;
+    --litale-border: 46 61 50;
+    --litale-forest: 124 196 138;
+    --litale-forest-hover: 150 212 160;
+    --litale-forest-muted: 156 201 163;
+    --litale-on-forest: 15 26 18;
+    --litale-mint: 34 50 40;
+    --litale-mint-hover: 44 64 51;
+    --litale-butter: 92 80 30;
+    --litale-butter-hover: 110 96 36;
+    --litale-ink: 230 239 228;
+    --litale-sage: 86 126 92;
+    --litale-wash: 28 40 32;
+    --litale-wood: 107 79 54;
+    --litale-wood-dark: 82 60 41;
+    --litale-shelf-back: 30 26 20;
+    --litale-line: 62 84 68;
+    --litale-mint-line: 74 104 82;
+    --litale-mint-ink: 196 228 200;
+    --litale-upcoming-ink: 206 224 208;
+    --litale-disabled: 32 42 35;
+    --litale-disabled-line: 54 68 58;
+    --litale-disabled-ink: 134 152 138;
+    --litale-cream: 56 50 26;
+    --litale-cream-line: 128 110 50;
+    --litale-cream-ink: 250 238 196;
+    --litale-stop: 236 132 106;
+    --litale-stop-hover: 244 154 130;
+    --litale-board: 30 40 33;
+    --litale-wash-top: 20 27 22;
+    --litale-wash-bottom: 13 21 16;
+    --litale-forest-lip: 78 140 92;
+    --litale-stop-lip: 176 88 66;
+    --litale-card-line: 50 66 54;
+    --litale-page: 42 38 31;
+    --litale-nook: 29 27 22;
+    --litale-nook-line: 60 54 43;
+    --litale-ledge: 56 49 38;
+    color-scheme: dark;
+  }
+
   html {
     -webkit-text-size-adjust: 100%;
+    /* Matches the bottom of the body wash, so over-scrolling never flashes white. */
+    background-color: rgb(var(--litale-wash-bottom));
   }
 
   body {
-    @apply bg-litale-bg font-sans text-lg leading-relaxed text-litale-ink antialiased;
+    @apply min-h-screen bg-litale-bg font-sans text-lg leading-relaxed tracking-normal text-litale-ink antialiased;
+    /* Soft, low-stimulation pastel wash behind everything (cards stay crisp). */
+    background-image: linear-gradient(
+      to bottom,
+      rgb(var(--litale-wash-top)),
+      rgb(var(--litale-bg)) 45%,
+      rgb(var(--litale-wash-bottom))
+    );
+  }
+
+  /* Large headings sit slightly tighter; everything else keeps natural spacing. */
+  h1 {
+    @apply tracking-tight;
   }
 
   /* One strong, consistent focus ring for keyboard and switch users. */

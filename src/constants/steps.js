@@ -6,6 +6,9 @@ export const STEPS = [
   { id: 'read', label: 'Read', number: 4 },
 ];
 
-export const DEFAULT_STEP = 'record';
+// The landing page sits in front of the four steps.
+export const HOME = 'home';
+
+export const DEFAULT_STEP = HOME;
 
 export const getStep = (id) => STEPS.find((step) => step.id === id) ?? STEPS[0];

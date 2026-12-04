@@ -66,6 +66,7 @@ export function createFakeSceneDivider({ delayMs = 600 } = {}) {
           sentence_start: index,
           sentence_end: index,
           text: scene.text,
+          ...(scene.textTl ? { textTl: scene.textTl } : {}),
           visual: SAMPLE_SCENE_VISUALS[index] ?? scene.text,
         };
         if (hasTimestamps) {

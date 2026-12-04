@@ -48,6 +48,7 @@ export const REQUIRED_SCENE_COUNT = 4;
  * @property {number} [position]         1..4 (Doria · SceneDivider draft)
  * @property {string} title              Short caption (UI fallback)
  * @property {string} text               What the child reads
+ * @property {string} [textTl]           The same words in Tagalog, when there is a second version
  * @property {string} [visual]           Drawing description (Doria · SceneDivider draft)
  * @property {number} [sentence_start]   Draft boundary index
  * @property {number} [sentence_end]     Draft boundary index

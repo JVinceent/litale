@@ -16,8 +16,8 @@ function DesignToggle({ personId, label, value, disabled, onChange }) {
             onClick={() => onChange(personId, { design })}
             className={`min-h-[44px] rounded-full border-2 px-4 text-base font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${
               checked
-                ? 'border-litale-forest bg-litale-forest text-white'
-                : 'border-litale-forest bg-white text-litale-forest hover:bg-litale-mint'
+                ? 'border-litale-forest bg-litale-forest text-litale-on-forest'
+                : 'border-litale-forest bg-litale-card text-litale-forest hover:bg-litale-mint'
             }`}
           >
             {DESIGN_LABELS[design]}
@@ -69,7 +69,7 @@ export default function WhoIsWho({ people, cast, disabled, onChange }) {
                 value={choice.lifeStage ?? ''}
                 disabled={disabled}
                 onChange={(e) => onChange(person.id, { lifeStage: e.target.value || null })}
-                className="min-h-[44px] rounded-full border-2 border-litale-forest bg-white px-4 text-base font-semibold text-litale-forest disabled:opacity-60"
+                className="min-h-[44px] rounded-full border-2 border-litale-forest bg-litale-card px-4 text-base font-semibold text-litale-forest disabled:opacity-60"
               >
                 <option value="">Choose age</option>
                 {CHARACTER_LIFE_STAGES.map((stage) => (

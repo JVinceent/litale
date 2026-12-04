@@ -123,6 +123,32 @@ export function createStoryUseCases({
       };
     },
 
+    /** "Save" on Review: keeps edited words in the story without approving it. */
+    async saveDraft({
+      story = null,
+      familyId = null,
+      transcript,
+      scenes,
+      narratorName = 'Lola',
+      existingCount = 0,
+    }) {
+      const check = validateScenes(scenes);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+      const base = await ensureBaseStory({ story, familyId, narratorName, existingCount });
+      return storyRepository.saveStory({ ...base, transcript, scenes: check.scenes });
+    },
+
+    /** Renames a book and/or changes its cover; leaving out `cover` keeps the current one. */
+    async updateBook({ story, title, cover }) {
+      return storyRepository.saveStory({
+        ...story,
+        title: title?.trim() || story.title,
+        ...(cover === undefined ? {} : { cover }),
+      });
+    },
+
     async approveDraft({
       story = null,
       familyId = null,
@@ -303,8 +329,8 @@ export function createStoryUseCases({
       return storyRepository.saveStory(next);
     },
 
-    async narrateScene({ familyId = null, storyId = null, sceneId, text, voiceId = null }) {
-      return voiceNarrator.synthesizeVoice({ familyId, storyId, sceneId, text, voiceId });
+    async narrateScene({ familyId = null, storyId = null, sceneId, text, voiceId = null, language = 'en' }) {
+      return voiceNarrator.synthesizeVoice({ familyId, storyId, sceneId, text, voiceId, language });
     },
 
     async uploadFile({ familyId, storyId = null, sceneId = null, kind = 'other', file }) {

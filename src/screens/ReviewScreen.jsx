@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Pencil, WandSparkles } from 'lucide-react';
+import { ArrowRight, Check, CircleAlert, WandSparkles } from 'lucide-react';
 import Eyebrow from '../components/ui/Eyebrow';
 import PillButton from '../components/ui/PillButton';
 import DraftStatusPill from '../components/review/DraftStatusPill';
@@ -7,6 +7,7 @@ import TranscriptCard from '../components/review/TranscriptCard';
 import DraftCard from '../components/review/DraftCard';
 import Storyboard from '../components/review/Storyboard';
 import ScenePopup from '../components/review/ScenePopup';
+import { DEFAULT_LANGUAGE } from '../constants/languages';
 import {
   COLORING_PAGE_STATUS,
   canGenerateColoringPages,
@@ -17,6 +18,33 @@ import {
 import { useAppServices } from '../adapters/inbound/AppServicesContext';
 
 const EMPTY_PICTURE = { state: 'empty' };
+
+// Transcript <-> textarea: a blank line separates paragraphs.
+const transcriptToText = (paragraphs = []) => paragraphs.join('\n\n');
+const textToTranscript = (text) =>
+  text
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+
+const cleanScenes = (scenes) =>
+  scenes.map((scene) => ({
+    ...scene,
+    text: scene.text.trim(),
+    ...(typeof scene.textTl === 'string' ? { textTl: scene.textTl.trim() } : {}),
+  }));
+
+// The language that is missing words, or null when every scene is filled in.
+const findEmptyLanguage = (scenes) => {
+  if (scenes.some((scene) => !scene.text)) return 'en';
+  if (scenes.some((scene) => scene.textTl === '')) return 'tl';
+  return null;
+};
+
+const EMPTY_SCENE_ERROR = {
+  en: 'Every scene needs a few words before we draw the pictures.',
+  tl: 'Every scene needs a few Tagalog words too.',
+};
 
 /** The entry for a page the backend already has: accepted first, else the newest to review. */
 const entryFromHistory = (history = []) => {
@@ -32,28 +60,33 @@ const entryFromHistory = (history = []) => {
  * Props
  *  - story: the active story (null if the user jumped here from the nav)
  *  - userName: storyteller's name ("Lola")
+ *  - onSaveDraft({ story, transcript, scenes }) => Promise<Story>
+ *      Called by "Save Transcript" / "Save Changes" so later steps see the edits.
  *  - onPrepareForPictures({ story, draft }) => Promise<Story>
  *      Saves and approves the draft so a scene's picture can be made from the popup.
  *  - onApprove({ story, transcript, transcriptData, scenes, pages }) => Promise
  *      Called by "Approve & Generate". The parent saves it and moves to Illustrate.
  */
-export default function ReviewScreen({ story, userName, onPrepareForPictures, onApprove }) {
+export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareForPictures, onApprove }) {
   const { storyUseCases } = useAppServices();
 
   // A previously approved draft is shown straight away; otherwise ask the AI.
   const [draft, setDraft] = useState(() =>
     story?.scenes
       ? {
-          transcript: story.transcript,
+          transcript: story.transcript ?? [],
           transcriptData: story.transcriptData ?? null,
           scenes: story.scenes,
           storyCharacters: story.storyCharacters ?? [],
         }
       : null,
   );
-  const [isEditing, setIsEditing] = useState(false);
+  const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
+  const [transcriptEdit, setTranscriptEdit] = useState(null); // string while editing
+  const [scenesBeforeEdit, setScenesBeforeEdit] = useState(null); // snapshot for Cancel
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   // Scene popup and pictures
   const [openSceneId, setOpenSceneId] = useState(null);
@@ -143,6 +176,18 @@ export default function ReviewScreen({ story, userName, onPrepareForPictures, on
   }, [people]);
 
   const isReady = Boolean(draft);
+  const isEditingScenes = scenesBeforeEdit !== null;
+  const isEditingTranscript = transcriptEdit !== null;
+  // While an editor is open, saving is the next step — Approve steps back to secondary.
+  const isEditingAnything = isEditingScenes || isEditingTranscript;
+  const isDrawing = Boolean(busySceneId);
+  const emptyTranscriptError = `${userName}'s words can't be empty. Type them back in, or press Cancel.`;
+
+  const say = (message, isError = false) => {
+    setError(isError ? message : '');
+    setNotice(isError ? '' : message);
+  };
+
   const entryOf = (sceneId) => pictures[sceneId] ?? EMPTY_PICTURE;
   const setEntry = (sceneId, entry) => {
     if (mounted.current) setPictures((prev) => ({ ...prev, [sceneId]: entry }));
@@ -156,7 +201,79 @@ export default function ReviewScreen({ story, userName, onPrepareForPictures, on
     }));
   };
 
-  const handleChangeScene = (sceneId, text) => changeScene(sceneId, { text });
+  const handleChangeScene = (sceneId, field, text) => changeScene(sceneId, { [field]: text });
+
+  // Saves the words; an editor only closes once they are stored.
+  const persist = async (next, message) => {
+    setIsSaving(true);
+    say('');
+    try {
+      storyRef.current = await onSaveDraft({ story: storyRef.current, transcript: next.transcript, scenes: next.scenes });
+      if (!mounted.current) return false;
+      setDraft(next);
+      say(message);
+      return true;
+    } catch (err) {
+      if (mounted.current) say(err?.message || 'Could not save your changes right now. Please try again.', true);
+      return false;
+    } finally {
+      if (mounted.current) setIsSaving(false);
+    }
+  };
+
+  /* ── Transcript editing ─────────────────────────────── */
+  const startTranscriptEdit = () => {
+    say('');
+    setTranscriptEdit(transcriptToText(draft.transcript));
+  };
+
+  const cancelTranscriptEdit = () => {
+    setTranscriptEdit(null);
+    say('');
+  };
+
+  const saveTranscript = async () => {
+    const transcript = textToTranscript(transcriptEdit);
+    if (!transcript.length) {
+      say(emptyTranscriptError, true);
+      return;
+    }
+    // An open story editor keeps its unsaved words; only the transcript is stored.
+    const scenes = isEditingScenes ? scenesBeforeEdit : draft.scenes;
+    const openScenes = draft.scenes;
+    if (await persist({ ...draft, transcript, scenes }, 'Transcript saved.')) {
+      if (isEditingScenes) setDraft((prev) => ({ ...prev, scenes: openScenes }));
+      setTranscriptEdit(null);
+    }
+  };
+
+  /* ── Story editing ──────────────────────────────────── */
+  const startSceneEdit = () => {
+    say('');
+    setScenesBeforeEdit(draft.scenes);
+  };
+
+  const cancelSceneEdit = () => {
+    setDraft((prev) => ({ ...prev, scenes: scenesBeforeEdit }));
+    setScenesBeforeEdit(null);
+    say('');
+  };
+
+  // Cleaned scenes, or null (after pointing at the empty language) if any are blank.
+  const checkScenes = () => {
+    const scenes = cleanScenes(draft.scenes);
+    const emptyLanguage = findEmptyLanguage(scenes);
+    if (!emptyLanguage) return scenes;
+    setLanguage(emptyLanguage);
+    if (!isEditingScenes) setScenesBeforeEdit(draft.scenes);
+    say(EMPTY_SCENE_ERROR[emptyLanguage], true);
+    return null;
+  };
+
+  const saveScenes = async () => {
+    const scenes = checkScenes();
+    if (scenes && (await persist({ ...draft, scenes }, 'Story changes saved.'))) setScenesBeforeEdit(null);
+  };
 
   const handleCastChange = (personId, change) =>
     setCast((prev) => ({ ...prev, [personId]: { ...prev[personId], ...change } }));
@@ -214,15 +331,16 @@ export default function ReviewScreen({ story, userName, onPrepareForPictures, on
   };
 
   const handleApprove = async () => {
-    const check = validateScenes(draft.scenes);
-    if (!check.valid) {
-      setIsEditing(true);
-      setError(check.error);
+    // Anything still open in an editor counts as saved.
+    const transcript = isEditingTranscript ? textToTranscript(transcriptEdit) : draft.transcript;
+    if (isEditingTranscript && !transcript.length) {
+      say(emptyTranscriptError, true);
       return;
     }
-    setIsEditing(false);
+    const scenes = checkScenes();
+    if (!scenes) return;
+    say('');
     setIsSaving(true);
-    setError('');
     try {
       const pages = Object.fromEntries(
         Object.entries(pictures)
@@ -231,13 +349,13 @@ export default function ReviewScreen({ story, userName, onPrepareForPictures, on
       );
       await onApprove({
         story: storyRef.current,
-        transcript: draft.transcript,
+        transcript,
         transcriptData: draft.transcriptData ?? null,
-        scenes: check.scenes,
+        scenes,
         pages,
       });
     } catch (err) {
-      setError(err?.message || 'Could not save your draft right now. Please try again.');
+      if (mounted.current) say(err?.message || 'Could not save your draft right now. Please try again.', true);
     } finally {
       if (mounted.current) setIsSaving(false);
     }
@@ -262,17 +380,36 @@ export default function ReviewScreen({ story, userName, onPrepareForPictures, on
 
       {/* ── Transcript → Draft ───────────────────────────────── */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-5">
-        <TranscriptCard userName={userName} paragraphs={draft?.transcript} />
+        <TranscriptCard
+          userName={userName}
+          paragraphs={draft?.transcript}
+          editText={transcriptEdit}
+          onEdit={startTranscriptEdit}
+          onChangeEdit={setTranscriptEdit}
+          onSave={saveTranscript}
+          onCancel={cancelTranscriptEdit}
+          disabled={isSaving || isDrawing}
+        />
         <span
           aria-hidden="true"
           className="flex h-14 w-14 items-center justify-center self-center justify-self-center rounded-full border-2 border-litale-forest bg-litale-butter text-litale-forest"
         >
           <ArrowRight className="h-7 w-7 rotate-90 lg:rotate-0" strokeWidth={2.5} />
         </span>
-        <DraftCard scenes={draft?.scenes} isEditing={isEditing} onChangeScene={handleChangeScene} />
+        <DraftCard
+          scenes={draft?.scenes}
+          language={language}
+          onChangeLanguage={setLanguage}
+          isEditing={isEditingScenes}
+          onEdit={startSceneEdit}
+          onSave={saveScenes}
+          onCancel={cancelSceneEdit}
+          onChangeScene={handleChangeScene}
+          disabled={isSaving || isDrawing}
+        />
       </div>
 
-      <Storyboard scenes={draft?.scenes} pictures={pictures} onOpenScene={setOpenSceneId} />
+      <Storyboard scenes={draft?.scenes} pictures={pictures} onOpenScene={setOpenSceneId} isLocked={isEditingScenes} />
 
       {openScene && (
         <ScenePopup
@@ -295,24 +432,22 @@ export default function ReviewScreen({ story, userName, onPrepareForPictures, on
 
       {/* ── Actions ──────────────────────────────────────────── */}
       <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:justify-end">
-        <p role="alert" className="text-lg font-medium text-litale-ink empty:hidden sm:mr-auto">
-          {error}
-        </p>
+        <div className="sm:mr-auto">
+          <p role="alert" className="flex items-center gap-2 text-lg font-semibold text-litale-ink empty:hidden">
+            {error && <CircleAlert aria-hidden="true" className="h-6 w-6 shrink-0 text-litale-stop" strokeWidth={2.5} />}
+            {error}
+          </p>
+          <p role="status" className="flex items-center gap-2 text-lg font-medium text-litale-forest empty:hidden">
+            {notice && <Check aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={3} />}
+            {notice}
+          </p>
+        </div>
         <PillButton
-          variant="secondary"
-          icon={isEditing ? Check : Pencil}
-          onClick={() => setIsEditing((editing) => !editing)}
-          disabled={!isReady || isSaving}
-          aria-pressed={isEditing}
-          className="sm:min-w-[220px]"
-        >
-          {isEditing ? 'Done editing' : 'Edit words'}
-        </PillButton>
-        <PillButton
-          variant="primary"
+          variant={isEditingAnything ? 'secondary' : 'primary'}
           icon={WandSparkles}
           onClick={handleApprove}
-          disabled={!isReady || isSaving || Boolean(busySceneId)}
+          disabled={!isReady || isDrawing}
+          busy={isSaving}
           className="sm:min-w-[260px]"
         >
           {isSaving ? 'Saving…' : 'Approve & Generate'}

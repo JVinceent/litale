@@ -7,7 +7,7 @@ const PLACEHOLDER_SCENES = [1, 2, 3, 4].map((n) => ({ id: `placeholder-${n}`, ti
 
 const BADGES = {
   ready: { text: 'Check me', className: 'bg-litale-butter text-litale-ink' },
-  accepted: { text: 'Accepted', className: 'bg-litale-mint text-litale-forest', icon: Check },
+  accepted: { text: 'Accepted', className: 'bg-litale-mint text-litale-mint-ink', icon: Check },
 };
 
 function TileFace({ scene, index, entry, isLoaded }) {
@@ -17,7 +17,7 @@ function TileFace({ scene, index, entry, isLoaded }) {
 
   return (
     <>
-      <span className="text-base font-semibold uppercase tracking-[0.14em] text-litale-forest-muted">
+      <span className="text-base font-semibold text-litale-forest-muted">
         Scene {index + 1}
       </span>
       {pageUrl ? (
@@ -25,7 +25,7 @@ function TileFace({ scene, index, entry, isLoaded }) {
       ) : (
         <span
           aria-hidden="true"
-          className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-litale-forest"
+          className="flex h-16 w-16 items-center justify-center rounded-full bg-litale-card text-litale-forest"
         >
           {entry?.state === 'working' ? (
             <LoaderCircle className="h-8 w-8 animate-spin" strokeWidth={2} />
@@ -57,8 +57,9 @@ function TileFace({ scene, index, entry, isLoaded }) {
  *  - scenes: the draft scenes, or null while loading
  *  - pictures: { [sceneId]: { state, page? } }
  *  - onOpenScene(sceneId)
+ *  - isLocked: the story is being edited in the draft card, so scenes cannot be opened
  */
-export default function Storyboard({ scenes, pictures = {}, onOpenScene }) {
+export default function Storyboard({ scenes, pictures = {}, onOpenScene, isLocked = false }) {
   const items = scenes ?? PLACEHOLDER_SCENES;
   const tileClass =
     'flex min-h-[200px] w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-litale-sage bg-litale-wash p-5 text-center';
@@ -68,7 +69,13 @@ export default function Storyboard({ scenes, pictures = {}, onOpenScene }) {
       <Eyebrow>
         <span id="storyboard-heading">Interactive storyboard</span>
       </Eyebrow>
-      {scenes && <p className="mt-2 text-lg">Tap a scene to edit it, ask for a change, or make its coloring page.</p>}
+      {scenes && (
+        <p className="mt-2 text-lg">
+          {isLocked
+            ? 'Save or cancel your story changes first, then tap a scene.'
+            : 'Tap a scene to edit it, ask for a change, or make its coloring page.'}
+        </p>
+      )}
       <ol className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {items.map((scene, index) => (
           <li key={scene.id} className="flex">
@@ -76,8 +83,9 @@ export default function Storyboard({ scenes, pictures = {}, onOpenScene }) {
               <button
                 type="button"
                 onClick={() => onOpenScene(scene.id)}
+                disabled={isLocked}
                 aria-label={`Open scene ${index + 1}`}
-                className={`${tileClass} transition-colors duration-200 hover:border-litale-forest hover:bg-litale-mint focus-visible:border-litale-forest`}
+                className={`${tileClass} transition-colors duration-200 hover:border-litale-forest hover:bg-litale-mint focus-visible:border-litale-forest disabled:cursor-not-allowed disabled:opacity-60`}
               >
                 <TileFace scene={scene} index={index} entry={pictures[scene.id]} isLoaded />
               </button>

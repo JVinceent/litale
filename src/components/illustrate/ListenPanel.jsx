@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play, Square } from 'lucide-react';
-import PagongMascot from '../mascot/PagongMascot';
+import PagongMascot from '../assets/PagongMascot';
 import PillButton from '../ui/PillButton';
 import { useAppServices } from '../../adapters/inbound/AppServicesContext';
 
@@ -70,7 +70,7 @@ export default function ListenPanel({ storyId = null, sceneId = null, voiceId = 
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-5 bg-litale-wash px-6 py-8 text-center">
-      <PagongMascot className="h-32 w-32 sm:h-40 sm:w-40" />
+      <PagongMascot mood="reading" size="sm" className="w-auto" />
       <p className="max-w-lg text-2xl font-semibold leading-relaxed text-litale-ink sm:text-3xl">{text}</p>
       <PillButton
         variant="primary"
