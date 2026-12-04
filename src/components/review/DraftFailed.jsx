@@ -37,7 +37,7 @@ export default function DraftFailed({ failure, onRecordAgain, onRetry }) {
 
       {failure.transcript.length > 0 && (
         <div className="rounded-2xl border border-litale-card-line bg-litale-wash p-5">
-          <Eyebrow>What Pagong heard</Eyebrow>
+          <Eyebrow>What Toto heard</Eyebrow>
           <div lang="fil" className="mt-3 flex flex-col gap-3 text-lg leading-relaxed text-litale-ink/85">
             {failure.transcript.map((paragraph, i) => (
               <p key={i}>{paragraph}</p>

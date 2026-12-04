@@ -13,10 +13,10 @@ import thinkingStill from '../../assets/mascot/turle-thinking.png';
  *   - `still`: the pre-rendered frame shown while loading, with reduced motion or without WebGL
  */
 export const PAGONG_MOODS = {
-  welcome: { turle: 'happy', still: happyStill, title: 'Pagong smiling hello' },
-  listening: { turle: 'curious', listening: true, still: curiousStill, title: 'Pagong listening', glow: true },
-  thinking: { turle: 'thinking', still: thinkingStill, title: 'Pagong thinking' },
-  reading: { turle: 'happy', still: happyStill, title: 'Pagong reading along' },
+  welcome: { turle: 'happy', still: happyStill, title: 'Toto smiling hello' },
+  listening: { turle: 'curious', listening: true, still: curiousStill, title: 'Toto listening', glow: true },
+  thinking: { turle: 'thinking', still: thinkingStill, title: 'Toto thinking' },
+  reading: { turle: 'happy', still: happyStill, title: 'Toto reading along' },
 };
 
 const SIZES = {
