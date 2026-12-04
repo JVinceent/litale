@@ -397,6 +397,11 @@ export function castToList(cast = {}) {
 }
 
 /** A coloring page as stored on the story: paths only, never short-lived signed URLs. */
+/** True when the backup model drew the page because the main model failed. */
+export function isBackupPage(page) {
+  return /\(backup\)$/.test(page?.model ?? '');
+}
+
 export function toStoredColoringPage(page) {
   const signed = new Set(['rawUrl', 'pageUrl', 'imageUrl']);
   return Object.fromEntries(Object.entries(page ?? {}).filter(([key]) => !signed.has(key)));

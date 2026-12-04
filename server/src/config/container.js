@@ -25,6 +25,7 @@ import { createScenePromptBuilder } from '../adapters/outbound/doria/scenePrompt
 import { createSharpImageCleaner } from '../adapters/outbound/doria/sharpImageCleaner.js';
 import { createBuiltinCharacterFaces } from '../adapters/outbound/doria/builtinCharacterFaces.js';
 import { createOpenAiIllustrationGenerator } from '../adapters/outbound/doria/openaiIllustrationGenerator.js';
+import { createFallbackIllustrationGenerator } from '../adapters/outbound/doria/fallbackIllustrationGenerator.js';
 import { createStoryWordsPromptBuilder } from '../adapters/outbound/doria/storyWordsPromptBuilder.js';
 import { createAssetStylePages } from '../adapters/outbound/doria/assetStylePages.js';
 
@@ -39,8 +40,9 @@ const PAGE_LINE_WIDTH = 7;
  * - Doria's pure data/bytes AI adapters are used when their API keys are set
  *   (GROQ_API_KEY for speech, story understanding and scene edits).
  * - Pictures: OPENAI_API_KEY draws with GPT Image 2.6 from the story's words, the checked facts
- *   and the style pages in server/assets/style. Without it, CLOUDFLARE_ACCOUNT_ID +
- *   CLOUDFLARE_API_TOKEN draw with FLUX as before. Either one switches on the image cleaner.
+ *   and the style pages in server/assets/style. With CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN
+ *   as well, FLUX is the backup when GPT Image fails. Without an OpenAI key, FLUX draws every
+ *   page as before. Either one switches on the image cleaner.
  *   Without keys the fake adapters stay in place, so local dev and tests run offline.
  *   `overrides` still wins.
  */
@@ -86,16 +88,21 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
   }
 
   const useOpenAi = Boolean(env.OPENAI_API_KEY);
-  const useCloudflare = !useOpenAi && Boolean(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN);
-  const realPictures = useOpenAi || useCloudflare;
+  const hasCloudflare = Boolean(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN);
+  const realPictures = useOpenAi || hasCloudflare;
 
+  const flux = () =>
+    createCloudflareIllustrationGenerator({ accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN });
+  let pictures = 'fake';
+  if (useOpenAi) pictures = hasCloudflare ? 'gpt-image, flux backup' : 'gpt-image';
+  else if (hasCloudflare) pictures = 'flux';
   let illustrationGenerator = createFakeIllustrationGenerator();
-  if (useOpenAi) illustrationGenerator = createOpenAiIllustrationGenerator({ apiKey: env.OPENAI_API_KEY });
-  else if (useCloudflare) {
-    illustrationGenerator = createCloudflareIllustrationGenerator({
-      accountId: env.CLOUDFLARE_ACCOUNT_ID,
-      token: env.CLOUDFLARE_API_TOKEN,
-    });
+  if (useOpenAi) {
+    const gptImage = createOpenAiIllustrationGenerator({ apiKey: env.OPENAI_API_KEY });
+    // With Cloudflare keys too, FLUX draws the page when GPT Image fails (outage, no credit).
+    illustrationGenerator = hasCloudflare ? createFallbackIllustrationGenerator({ primary: gptImage, fallback: flux() }) : gptImage;
+  } else if (hasCloudflare) {
+    illustrationGenerator = flux();
   }
 
   const ports = {
@@ -146,7 +153,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
   });
 
   return {
-    config: { storageMode, authMode: storageMode === 'supabase' ? (env.AUTH_MODE === 'dev' ? 'dev' : 'supabase') : 'memory', port, corsOrigin },
+    config: { storageMode, pictures, authMode: storageMode === 'supabase' ? (env.AUTH_MODE === 'dev' ? 'dev' : 'supabase') : 'memory', port, corsOrigin },
     storyService,
     familyService,
     authVerifier: ports.authVerifier,

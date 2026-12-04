@@ -208,3 +208,11 @@ test('Who is who: animals and plants need no design; the story\'s own words sugg
   const onlyTurtle = { position: 2, characters: [story.scenes[0].characters[0]] };
   assert.equal(sceneCastProblem(onlyTurtle, {}, people), null);
 });
+
+test('isBackupPage: only pages the backup model drew after the main model failed', async () => {
+  const { isBackupPage } = await import('../src/domain/story.js');
+  assert.equal(isBackupPage({ model: '@cf/black-forest-labs/flux-2-klein-4b (backup)' }), true);
+  assert.equal(isBackupPage({ model: '@cf/black-forest-labs/flux-2-klein-4b' }), false, 'FLUX-only mode is not a backup');
+  assert.equal(isBackupPage({ model: 'gpt-image-2.6-sunburst' }), false);
+  assert.equal(isBackupPage(null), false);
+});
