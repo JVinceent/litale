@@ -70,7 +70,6 @@ export default {
         // Pagong's gentle bob.
         float: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-6px)' } },
         // A book picked from the shelf settles into place.
-        'book-in': { '0%': { opacity: '0', transform: 'scale(0.98)' }, '100%': { opacity: '1', transform: 'scale(1)' } },
       },
       animation: {
         breathe: 'breathe 1.8s ease-in-out infinite',
@@ -78,7 +77,6 @@ export default {
         'page-fade-out': 'page-fade-out 0.2s ease-in-out both',
         'page-fade-in': 'page-fade-in 0.2s ease-in-out both',
         float: 'float 3.2s ease-in-out infinite',
-        'book-in': 'book-in 0.3s ease-out both',
       },
     },
   },

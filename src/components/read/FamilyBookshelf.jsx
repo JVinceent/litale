@@ -58,7 +58,7 @@ export default function FamilyBookshelf({ stories, readingId, onSelectStory, onR
                     <BookCover
                       story={item.story}
                       isReading={item.story.id === readingId}
-                      onOpen={() => onSelectStory(item.story)}
+                      onOpen={(event) => onSelectStory(item.story, event)}
                       onRename={() => onRenameStory(item.story)}
                     />
                   )}

@@ -18,8 +18,8 @@ const navButton =
  *
  * Turning a page is a gentle crossfade: the current scene fades out, then the
  * next fades in, with no movement — picture and words stay anchored in place. Only one
- * scene is ever on the pages, so text never overlaps. A book picked from the
- * shelf scales in softly (`isOpening`). Reduced motion: pages simply swap.
+ * scene is ever on the pages, so text never overlaps. (Opening a book from the
+ * shelf is handled by BookOpenTransition.) Reduced motion: pages simply swap.
  */
 export default function StorybookCard({
   scenes,
@@ -29,7 +29,6 @@ export default function StorybookCard({
   illustrations = {},
   htmlLang = 'en',
   binding,
-  isOpening = false,
   onPrev,
   onNext,
 }) {
@@ -63,7 +62,7 @@ export default function StorybookCard({
   return (
     <section
       aria-label={`Page ${sceneIndex + 1} of ${count}`}
-      className={`rounded-3xl p-2.5 shadow-md ${isOpening && !reduceMotion ? 'animate-book-in' : ''}`}
+      className="rounded-3xl p-2.5 shadow-md"
       style={{ backgroundColor: binding }}
     >
       <div className={`relative grid overflow-hidden rounded-2xl md:grid-cols-2 ${PAPER} ${INK}`}>
