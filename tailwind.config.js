@@ -62,14 +62,11 @@ export default {
         // Step 4 page turns: a gentle crossfade, content stays anchored in place.
         'page-fade-out': { '0%': { opacity: '1' }, '100%': { opacity: '0' } },
         'page-fade-in': { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
-        // Pagong's gentle bob.
-        float: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-6px)' } },
       },
       animation: {
         'fade-in': 'fade-in 0.35s ease-out both',
         'page-fade-out': 'page-fade-out 0.2s ease-in-out both',
         'page-fade-in': 'page-fade-in 0.2s ease-in-out both',
-        float: 'float 3.2s ease-in-out infinite',
       },
     },
   },

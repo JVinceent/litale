@@ -1,5 +1,5 @@
 import Card from '../ui/Card';
-import PagongMascot from '../assets/PagongMascot';
+import PagongMascot from './PagongMascot';
 
 /** Pagong (in the given mood) and a speech bubble, on a card. */
 export default function MascotCard({ message, possibleMessages, mood = 'welcome', className = '' }) {

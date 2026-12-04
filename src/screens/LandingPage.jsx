@@ -67,7 +67,7 @@ export default function LandingPage({ onStartRecording, onOpenStoryTree }) {
           </div>
         </div>
 
-        {/* Pagong's art is swappable per mood in components/assets/PagongMascot.jsx */}
+        {/* Pagong's animation per mood is mapped in components/mascot/PagongMascot.jsx */}
         <MascotCard mood="welcome" message="Mabuhay! Ready to save a family story?" className="lg:mx-4" />
       </section>
 
