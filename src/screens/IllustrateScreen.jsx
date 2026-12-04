@@ -14,6 +14,7 @@ import TypePanel from '../components/illustrate/TypePanel';
 import SceneSwitcher from '../components/illustrate/SceneSwitcher';
 import { getSceneTemplate } from '../components/assets/SceneArtwork';
 import { useScenePages } from '../hooks/useScenePages';
+import { useAutosave } from '../hooks/useAutosave';
 import {
   DEFAULT_BRUSH_SIZE,
   DEFAULT_COLOR,
@@ -59,8 +60,16 @@ const withoutKey = (object, key) => {
  *  - story: the active story (falls back to the sample draft if none yet)
  *  - onDone({ scenes, illustrations }) => Promise
  *      Saves the artwork and moves on to Read.
+ *  - onAutosave(illustrations) => Promise   (optional)
+ *      Keeps the work saved while coloring, without finishing the book.
  */
-export default function IllustrateScreen({ story, voiceId = null, onDone }) {
+const AUTOSAVE_LABELS = {
+  saving: 'Saving your coloring…',
+  saved: 'Your coloring is saved',
+  error: "Couldn't save just now. We'll try again on your next change.",
+};
+
+export default function IllustrateScreen({ story, voiceId = null, onDone, onAutosave }) {
   const scenes = story?.scenes ?? MANGO_TREE_STORY.scenes;
 
   const [mode, setMode] = useState(DEFAULT_ILLUSTRATE_MODE);
@@ -73,6 +82,12 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
   const [isSaving, setIsSaving] = useState(false);
   // "sceneId:mode" → snapshots to step back through
   const [history, setHistory] = useState({});
+
+  // The child's work is saved a few seconds after each change, and when the screen closes.
+  const autosave = useAutosave(artwork, (illustrations) => onAutosave?.(illustrations), {
+    enabled: Boolean(onAutosave && story?.id),
+  });
+  const autosaveStatus = autosave.status;
 
   // Accepted coloring pages from Review; scenes without one keep the sample drawing.
   const { pages } = useScenePages(story);
@@ -179,6 +194,8 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
   const handleDone = async () => {
     setIsSaving(true);
     try {
+      // Let any autosave finish first, so the finished book is the last thing saved.
+      await autosave.flush();
       await onDone({ scenes, illustrations: artwork });
     } finally {
       setIsSaving(false);
@@ -341,7 +358,18 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
 
         <div className="flex flex-col gap-4">
           <SceneSwitcher scenes={scenes} selectedIndex={sceneIndex} onSelect={setSceneIndex} startedIds={startedIds} />
-          <PillButton variant="primary" icon={Check} onClick={handleDone} busy={isSaving} className="w-full lg:mt-auto">
+          {autosaveStatus !== 'idle' && (
+            <p role="status" aria-live="polite" className="text-center text-base text-litale-ink/70 lg:mt-auto">
+              {AUTOSAVE_LABELS[autosaveStatus]}
+            </p>
+          )}
+          <PillButton
+            variant="primary"
+            icon={Check}
+            onClick={handleDone}
+            busy={isSaving}
+            className={`w-full ${autosaveStatus === 'idle' ? 'lg:mt-auto' : ''}`}
+          >
             {isSaving ? 'Saving…' : 'Done'}
           </PillButton>
         </div>

@@ -8,6 +8,7 @@ import {
   buildStoryTitle,
   canGenerateColoringPages,
   castToList,
+  COLORING_PAGE_STATUS,
   listStoryPeople,
   normalizeScenes,
   sceneCastProblem,
@@ -309,13 +310,23 @@ export function createStoryUseCases({
      * Scenes whose page cannot be loaded are left out and keep the sample drawing.
      */
     async loadScenePages({ story }) {
-      const kept = Object.entries(story?.coloringPages ?? {}).filter(([, page]) => page?.generationId);
-      if (!story?.id || !kept.length) return {};
+      if (!story?.id) return {};
+      const kept = story.coloringPages ?? {};
+      // Scenes with a saved choice, plus scenes that may have a page accepted in Review but no
+      // saved choice yet (for example books saved before the choice was kept).
+      const sceneIds = new Set([
+        ...Object.keys(kept).filter((id) => kept[id]?.generationId),
+        ...(story.scenes ?? []).map((s) => s.id).filter(Boolean),
+      ]);
+      if (!sceneIds.size) return {};
       const found = await Promise.all(
-        kept.map(async ([sceneId, page]) => {
+        [...sceneIds].map(async (sceneId) => {
           try {
             const history = await coloringPages.list({ storyId: story.id, sceneId });
-            const match = history.find((p) => p.generationId === page.generationId);
+            const chosen = kept[sceneId]?.generationId;
+            const match = chosen
+              ? history.find((p) => p.generationId === chosen)
+              : history.find((p) => p.status === COLORING_PAGE_STATUS.ACCEPTED);
             return match?.pageUrl ? [sceneId, match.pageUrl] : null;
           } catch {
             return null;
@@ -345,6 +356,15 @@ export function createStoryUseCases({
       const base = await ensureBaseStory({ story, familyId, narratorName, existingCount });
       const next = applyIllustrations(base, { scenes, illustrations });
       return storyRepository.saveStory(next);
+    },
+
+    /**
+     * Autosave while coloring: keeps the child's fills, strokes and words without finishing the
+     * book (Done still does that). Stories that are not saved yet are skipped.
+     */
+    async saveColoringProgress({ story, illustrations }) {
+      if (!story?.id) return story ?? null;
+      return storyRepository.saveStory({ ...story, illustrations });
     },
 
     async narrateScene({ familyId = null, storyId = null, sceneId, text, voiceId = null, language = 'en' }) {

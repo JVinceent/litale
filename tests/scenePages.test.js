@@ -60,8 +60,30 @@ test('loadScenePages: fresh links for the pages kept on the story', async () => 
 
   const pages = await makeUseCases(coloringPages).loadScenePages({ story });
   assert.deepEqual(pages, { 's-1': 'http://x/g-1.png?fresh' }, 'the kept version, not the newest one');
-  assert.deepEqual(calls.sort(), ['story-1/s-1', 'story-1/s-3', 'story-1/s-4'], 'scenes without a page are skipped');
+  assert.deepEqual(
+    calls.sort(),
+    ['story-1/s-1', 'story-1/s-2', 'story-1/s-3', 'story-1/s-4'],
+    'every scene is checked; s-2 has no page and keeps the sample drawing',
+  );
 
   assert.deepEqual(await makeUseCases(coloringPages).loadScenePages({ story: null }), {});
   assert.deepEqual(await makeUseCases(coloringPages).loadScenePages({ story: { id: 'x', scenes: [] } }), {});
+});
+
+test('loadScenePages: without a saved choice, the page accepted in Review is used', async () => {
+  const coloringPages = {
+    generate: async () => ({}),
+    review: async () => ({}),
+    list: async ({ sceneId }) =>
+      sceneId === 's-1'
+        ? [
+            { generationId: 'g-3', status: 'ready_for_review', pageUrl: 'http://x/g-3.png' },
+            { generationId: 'g-2', status: 'accepted', pageUrl: 'http://x/g-2.png' },
+          ]
+        : [{ generationId: 'g-5', status: 'rejected', pageUrl: 'http://x/g-5.png' }],
+  };
+  // A book reloaded from the database before the choice was saved: no coloringPages at all.
+  const story = { id: 'story-2', scenes: [{ id: 's-1' }, { id: 's-2' }] };
+  const pages = await makeUseCases(coloringPages).loadScenePages({ story });
+  assert.deepEqual(pages, { 's-1': 'http://x/g-2.png' }, 'only an accepted page, never a rejected or unreviewed one');
 });
