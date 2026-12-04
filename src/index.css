@@ -139,6 +139,14 @@
 
   /* Dark: tint the stone to warm amber (~#5C501E), then trace it with a honey
      edge and a softer glow. Filters work on any SVG, so a new asset still tints. */
+  /* Toasts keep a plain opacity fade even with reduced motion (the base layer switches
+     every other transition off); ToastStack drops the movement in that case. */
+  @media (prefers-reduced-motion: reduce) {
+    .toast-fade {
+      transition: opacity 500ms ease-out !important;
+    }
+  }
+
   .dark .stepping-stone {
     filter: brightness(0.37) saturate(1.6) drop-shadow(0 0 1px #fce89b) drop-shadow(0 0 1px #fce89b)
       drop-shadow(0 0 10px rgba(252, 232, 155, 0.55));
