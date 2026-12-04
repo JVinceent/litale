@@ -1,7 +1,7 @@
 import { CHARACTER_VIEWS, LIFE_STAGES } from './entities.js';
 
 /**
- * Private Supabase Storage buckets and path conventions agreed with Doria.
+ * Private Supabase Storage buckets and shared path conventions.
  * Database tables store ONLY these relative paths — API issues short-lived signed URLs.
  */
 export const BUCKETS = Object.freeze({

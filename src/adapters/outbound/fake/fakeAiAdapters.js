@@ -6,9 +6,9 @@ const clone = (value) =>
 
 /**
  * ════════════════════════════════════════════════════════════════════════════
- *  FAKE ADAPTERS FOR DORIA-OWNED PORTS (separate repo — do not implement here)
+ *  FAKE ADAPTERS FOR AI & CHARACTER PIPELINE PORTS (offline / mock mode)
  * ════════════════════════════════════════════════════════════════════════════
- *  Returns sample data matching Doria's DRAFT data shapes until integration:
+ *  Returns sample data matching the shared backend API shapes:
  *   1. SpeechToText
  *   2. SceneDivider
  *   3. FamilyCharacters

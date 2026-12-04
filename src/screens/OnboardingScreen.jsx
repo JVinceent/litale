@@ -124,7 +124,7 @@ export default function OnboardingScreen({
                 id="onboard-family-name"
                 type="text"
                 required
-                placeholder="e.g. Perez Family"
+                placeholder="e.g. Santos Family"
                 value={familyName}
                 onChange={(e) => setFamilyName(e.target.value)}
                 disabled={busy}

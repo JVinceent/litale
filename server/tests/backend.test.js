@@ -84,7 +84,7 @@ test('entities: validateAndPrepareScenes allows 1 to 4 scenes and strips sentenc
   assert.throws(() => validateAndPrepareScenes({ title: 'Bad', scenes: [1, 2, 3, 4, 5].map(scene) }), /1 to 4 scenes, received 5/);
 });
 
-test('storyService: pure-bytes Doria pipeline, approval guard, non-overwrite regen, and failure record', async () => {
+test('storyService: pure-bytes AI pipeline, approval guard, non-overwrite regen, and failure record', async () => {
   const { storyService } = createBackendContainer({ env: { STORAGE_MODE: 'memory' } });
 
   const audioBytes = new TextEncoder().encode('fake-webm-audio');
@@ -199,11 +199,11 @@ test('HTTP adapter: full backend API (families, stories, workflow, coloring page
     const createFamRes = await fetch(`${base}/api/families`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-dev-user-id': USER_NEW },
-      body: JSON.stringify({ name: 'Perez Family', displayName: 'Lola Rosa', role: 'storyteller' }),
+      body: JSON.stringify({ name: 'Santos Family', displayName: 'Lola Rosa', role: 'storyteller' }),
     });
     assert.equal(createFamRes.status, 201);
     const { family } = await createFamRes.json();
-    assert.equal(family.name, 'Perez Family');
+    assert.equal(family.name, 'Santos Family');
 
     const myFam = await fetch(`${base}/api/families/me`, {
       headers: { 'x-dev-user-id': USER_NEW },

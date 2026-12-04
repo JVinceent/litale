@@ -1,7 +1,7 @@
 -- ════════════════════════════════════════════════════════════════════════════
 -- Litale · Supabase Postgres Schema & Private Storage Buckets
 -- Owned by main backend.
--- NOTE: Family character tables are owned by Doria — intentionally omitted here.
+-- NOTE: Family character reference tables are managed separately and omitted here.
 -- ════════════════════════════════════════════════════════════════════════════
 
 create extension if not exists pgcrypto;

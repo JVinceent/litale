@@ -10,7 +10,7 @@
  *   - coloringPages (scene pictures made by the backend)
  *   - sceneAssistant ("Ask": the backend revises a scene's picture details on request)
  *
- * Owned by Doria (separate repo — ports + FAKE adapters ONLY here):
+ * AI & media pipeline ports (backend-proxied in HTTP mode, fake adapters offline):
  *   - speechToText
  *   - sceneDivider
  *   - familyCharacters
@@ -29,7 +29,7 @@ export const PORT_METHODS = Object.freeze({
   coloringPages: ['generate', 'list', 'review'],
   sceneAssistant: ['reviseScene'],
 
-  // Doria-owned ports (fake adapters only until integration)
+  // AI & character pipeline ports
   speechToText: ['transcribe'],
   sceneDivider: ['divideIntoScenes'],
   familyCharacters: ['extractFromStory', 'listFamilyCharacters', 'saveCharacter', 'approveStoryCharacters'],
@@ -95,7 +95,7 @@ export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[por
  * @property {() => Promise<{ family: Object, members: Object[] }>} getMyFamily
  * @property {() => Promise<{ totalStories: number, completedBooks: number, totalArtworks: number, memberCount: number }>} getFamilyStats
  *
- * @typedef {Object} FileStoragePort  (shared storage boundary; confirm final shape with Doria)
+ * @typedef {Object} FileStoragePort  (private file storage boundary)
  * @property {(input: {
  *   familyId: string,
  *   storyId?: string|null,
@@ -146,7 +146,7 @@ export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[por
  * }) => Promise<import('./story').Scene>} reviseScene
  *   A proposal only: same `id` and `text`, revised picture details. Nothing is saved.
  *
- * ── Doria-owned ports (ports + fake adapters only) ───────────────────────────
+ * ── AI & character pipeline ports ────────────────────────────────────────────
  *
  * @typedef {Object} SpeechToTextPort
  * @property {(input: {

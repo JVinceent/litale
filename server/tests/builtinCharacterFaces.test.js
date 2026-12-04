@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-import { createBuiltinCharacterFaces } from '../src/adapters/outbound/doria/builtinCharacterFaces.js';
-import { imageInfo } from '../src/adapters/outbound/doria/cloudflareIllustrationGenerator.js';
-import { LIFE_STAGES } from '../src/adapters/outbound/doria/scenePromptBuilder.js';
+import { createBuiltinCharacterFaces } from '../src/adapters/outbound/ai/builtinCharacterFaces.js';
+import { imageInfo } from '../src/adapters/outbound/ai/cloudflareIllustrationGenerator.js';
+import { LIFE_STAGES } from '../src/adapters/outbound/ai/scenePromptBuilder.js';
 
 test('BuiltinCharacterFaces: every design and life stage has a valid reference face', async () => {
   const faces = createBuiltinCharacterFaces();

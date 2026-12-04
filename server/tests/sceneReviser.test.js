@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkRevision, createGroqSceneReviser } from '../src/adapters/outbound/doria/groqSceneReviser.js';
+import { checkRevision, createGroqSceneReviser } from '../src/adapters/outbound/ai/groqSceneReviser.js';
 
 const storyCharacters = [
   { id: 'char_001', role: 'storyteller as a young woman', name: null, clothing: null },

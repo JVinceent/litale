@@ -1,6 +1,6 @@
 /**
  * REST HTTP FileStoragePort adapter (draft boundary for general app file storage).
- * Confirm exact storage contract with Doria before locking backend routes.
+ * Uses the backend `/api/files` private storage contract.
  */
 export function createHttpFileStorage(httpClient) {
   return {

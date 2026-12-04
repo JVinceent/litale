@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   createCloudflareIllustrationGenerator,
   imageInfo,
-} from '../src/adapters/outbound/doria/cloudflareIllustrationGenerator.js';
+} from '../src/adapters/outbound/ai/cloudflareIllustrationGenerator.js';
 import { fakeFetch, pngHeader } from './helpers/aiAdapterTestUtils.js';
 
 test('IllustrationGenerator: multipart request with references, returns { bytes, model, seed }', async () => {

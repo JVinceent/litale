@@ -24,7 +24,7 @@ import {
   createFakeImageCleaner,
   createFakeSceneDivider,
   createFakeSpeechToText,
-} from '../adapters/outbound/fake/doriaFakeAdapters.js';
+} from '../adapters/outbound/fake/fakeAiAdapters.js';
 
 function readEnv(env) {
   return {
@@ -38,8 +38,8 @@ function readEnv(env) {
  * Composition root: wires outbound adapters into application use cases.
  *
  * - Owned backend ports (`storyRepository`, `auth`, `fileStorage`) switch mock ↔ http via `VITE_API_MODE`.
- * - Doria-owned ports (`speechToText`, `sceneDivider`, `familyCharacters`,
- *   `illustrationGenerator`, `imageCleaner`) stay on fake adapters until integration.
+ * - AI & character ports (`speechToText`, `sceneDivider`, `familyCharacters`,
+ *   `illustrationGenerator`, `imageCleaner`) use backend-proxied or fake adapters by mode.
  * - Optional `overrides` lets tests or future integrations swap any individual port cleanly.
  */
 export function createAppServices({

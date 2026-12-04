@@ -29,7 +29,7 @@ test('familyUseCases (HTTP): createFamily & joinFamily post to backend and updat
     if (url.endsWith('/api/families') && init.method === 'POST') {
       return jsonResponse(
         {
-          family: { id: 'fam-100', name: 'Perez Family', inviteCode: 'PRZ123' },
+          family: { id: 'fam-100', name: 'Reyes Family', inviteCode: 'RYS123' },
           member: { id: 'mem-1', familyId: 'fam-100', displayName: 'Lola Rosa', role: 'storyteller' },
         },
         201,
@@ -54,11 +54,11 @@ test('familyUseCases (HTTP): createFamily & joinFamily post to backend and updat
   });
 
   const created = await familyUseCases.createFamily({
-    name: '  Perez Family ',
+    name: '  Reyes Family ',
     displayName: 'Lola Rosa',
     role: 'storyteller',
   });
-  assert.equal(created.family.inviteCode, 'PRZ123');
+  assert.equal(created.family.inviteCode, 'RYS123');
   assert.equal(calls[0].headers.Authorization, 'Bearer jwt-onboard');
   assert.equal(store.get().familyId, 'fam-100');
   assert.equal(store.get().needsOnboarding, false);

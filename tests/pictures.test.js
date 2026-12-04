@@ -21,7 +21,7 @@ import {
   createFakeImageCleaner,
   createFakeSceneDivider,
   createFakeSpeechToText,
-} from '../src/adapters/outbound/fake/doriaFakeAdapters.js';
+} from '../src/adapters/outbound/fake/fakeAiAdapters.js';
 import { createAppServices } from '../src/config/container.js';
 
 // A story as the backend returns it after /process (two people, structured scenes).

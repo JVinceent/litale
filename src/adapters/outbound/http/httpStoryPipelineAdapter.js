@@ -1,4 +1,4 @@
-import { createFakeSceneDivider, createFakeSpeechToText } from '../fake/doriaFakeAdapters.js';
+import { createFakeSceneDivider, createFakeSpeechToText } from '../fake/fakeAiAdapters.js';
 
 // Long enough for the server to wait out the scene model's "too many requests" replies.
 const PROCESS_TIMEOUT_MS = 120_000;

@@ -1,9 +1,10 @@
 /**
  * ════════════════════════════════════════════════════════════════════════════
- *  FAKE BACKEND ADAPTERS FOR DORIA-OWNED PORTS
+ *  FAKE BACKEND ADAPTERS FOR AI PIPELINE PORTS
  * ════════════════════════════════════════════════════════════════════════════
  *  Pure data/bytes interfaces — ZERO DB or storage access.
- *  When Doria's ES modules are ready, swap these in `server/src/config/container.js`.
+ *  Used in offline dev and automated tests when API keys are unset;
+ *  real adapters are wired in `server/src/config/container.js`.
  *
  *   - SpeechToText.transcribe(audio) -> { text, words: [{ word, start, end }] }
  *   - SceneDivider.divide(transcript) -> { title, scenes: [4 scenes] }

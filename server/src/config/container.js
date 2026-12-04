@@ -19,18 +19,18 @@ import {
   createFakeSceneDivider,
   createFakeSceneReviser,
   createFakeSpeechToText,
-} from '../adapters/outbound/fake/doriaFakeAdapters.js';
-import { createGroqSceneReviser } from '../adapters/outbound/doria/groqSceneReviser.js';
-import { createGroqSpeechToText } from '../adapters/outbound/doria/groqSpeechToText.js';
-import { createGroqSceneDivider } from '../adapters/outbound/doria/groqSceneDivider.js';
-import { createCloudflareIllustrationGenerator } from '../adapters/outbound/doria/cloudflareIllustrationGenerator.js';
-import { createScenePromptBuilder } from '../adapters/outbound/doria/scenePromptBuilder.js';
-import { createSharpImageCleaner } from '../adapters/outbound/doria/sharpImageCleaner.js';
-import { createBuiltinCharacterFaces } from '../adapters/outbound/doria/builtinCharacterFaces.js';
-import { createOpenAiIllustrationGenerator } from '../adapters/outbound/doria/openaiIllustrationGenerator.js';
-import { createFallbackIllustrationGenerator } from '../adapters/outbound/doria/fallbackIllustrationGenerator.js';
-import { createStoryWordsPromptBuilder } from '../adapters/outbound/doria/storyWordsPromptBuilder.js';
-import { createAssetStylePages } from '../adapters/outbound/doria/assetStylePages.js';
+} from '../adapters/outbound/fake/fakeAiAdapters.js';
+import { createGroqSceneReviser } from '../adapters/outbound/ai/groqSceneReviser.js';
+import { createGroqSpeechToText } from '../adapters/outbound/ai/groqSpeechToText.js';
+import { createGroqSceneDivider } from '../adapters/outbound/ai/groqSceneDivider.js';
+import { createCloudflareIllustrationGenerator } from '../adapters/outbound/ai/cloudflareIllustrationGenerator.js';
+import { createScenePromptBuilder } from '../adapters/outbound/ai/scenePromptBuilder.js';
+import { createSharpImageCleaner } from '../adapters/outbound/ai/sharpImageCleaner.js';
+import { createBuiltinCharacterFaces } from '../adapters/outbound/ai/builtinCharacterFaces.js';
+import { createOpenAiIllustrationGenerator } from '../adapters/outbound/ai/openaiIllustrationGenerator.js';
+import { createFallbackIllustrationGenerator } from '../adapters/outbound/ai/fallbackIllustrationGenerator.js';
+import { createStoryWordsPromptBuilder } from '../adapters/outbound/ai/storyWordsPromptBuilder.js';
+import { createAssetStylePages } from '../adapters/outbound/ai/assetStylePages.js';
 
 // The approved line thickness of a coloring page, in pixels on a 1024 px wide page.
 const PAGE_LINE_WIDTH = 7;
@@ -40,7 +40,7 @@ const PAGE_LINE_WIDTH = 7;
  *
  * - STORAGE_MODE=memory (default): zero-setup local dev & automated tests.
  * - STORAGE_MODE=supabase: real Supabase Postgres + Auth + private Storage signed URLs.
- * - Doria's pure data/bytes AI adapters are used when their API keys are set
+ * - Pure data/bytes AI adapters are used when their API keys are set
  *   (GROQ_API_KEY for speech, story understanding and scene edits).
  * - Pictures: OPENAI_API_KEY draws with GPT Image 2.6 from the story's words, the checked facts
  *   and the style pages in server/assets/style. With CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN
@@ -121,7 +121,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     authVerifier,
     authProvider,
 
-    // Doria-owned AI ports: real adapters when keys are configured, fakes otherwise.
+    // AI ports: real adapters when keys are configured, fakes otherwise.
     speechToText: env.GROQ_API_KEY
       ? createGroqSpeechToText({ apiKey: env.GROQ_API_KEY })
       : createFakeSpeechToText(),

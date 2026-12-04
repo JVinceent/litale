@@ -26,7 +26,7 @@ import {
   createFakeImageCleaner,
   createFakeSceneDivider,
   createFakeSpeechToText,
-} from '../src/adapters/outbound/fake/doriaFakeAdapters.js';
+} from '../src/adapters/outbound/fake/fakeAiAdapters.js';
 import { createAppServices } from '../src/config/container.js';
 
 function makeFastFakeUseCases() {
@@ -90,7 +90,7 @@ test('ports: assertPort rejects incomplete adapters', () => {
   assert.throws(() => assertPort('imageCleaner', {}), /cleanToColoringPage/);
 });
 
-test('use cases: Doria 5 fake ports + approval rule + single-scene regeneration', async () => {
+test('use cases: AI 5 fake ports + approval rule + single-scene regeneration', async () => {
   const useCases = makeFastFakeUseCases();
   const user = await useCases.getCurrentStoryteller();
   assert.equal(user.familyId, 'fam-1');
@@ -168,7 +168,7 @@ test('use cases: Doria 5 fake ports + approval rule + single-scene regeneration'
   assert.equal(withSunV2.coloringPageHistory.sun.length, 2);
 });
 
-test('composition root in HTTP mode: owned ports call REST, Doria ports stay fake', async () => {
+test('composition root in HTTP mode: owned ports call REST, overridden AI ports stay fake', async () => {
   const calls = [];
   const fakeFetch = async (url, init) => {
     calls.push({ url, method: init.method, headers: init.headers, body: init.body });
@@ -230,7 +230,7 @@ test('composition root in HTTP mode: owned ports call REST, Doria ports stay fak
   });
   assert.equal(story.id, 'story-99');
 
-  // Calling generateDraft uses Doria fake adapters — zero HTTP requests made
+  // Calling generateDraft uses overridden fake AI adapters — zero HTTP requests made
   const httpCountBeforeDraft = calls.length;
   const draft = await storyUseCases.generateDraft({
     familyId: user.familyId,

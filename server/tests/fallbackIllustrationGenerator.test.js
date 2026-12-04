@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 
-import { createFallbackIllustrationGenerator } from '../src/adapters/outbound/doria/fallbackIllustrationGenerator.js';
-import { createCloudflareIllustrationGenerator, imageInfo } from '../src/adapters/outbound/doria/cloudflareIllustrationGenerator.js';
-import { createOpenAiIllustrationGenerator } from '../src/adapters/outbound/doria/openaiIllustrationGenerator.js';
+import { createFallbackIllustrationGenerator } from '../src/adapters/outbound/ai/fallbackIllustrationGenerator.js';
+import { createCloudflareIllustrationGenerator, imageInfo } from '../src/adapters/outbound/ai/cloudflareIllustrationGenerator.js';
+import { createOpenAiIllustrationGenerator } from '../src/adapters/outbound/ai/openaiIllustrationGenerator.js';
 import { createBackendContainer } from '../src/config/container.js';
 import { fakeFetch } from './helpers/aiAdapterTestUtils.js';
 

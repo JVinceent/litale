@@ -14,7 +14,7 @@ const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next
  * Express HTTP Inbound Adapter (driving adapter).
  * Exposes main-repo owned routes: auth, families, stories, workflow approvals,
  * coloring page storage/review, artworks, and private signed URLs.
- * Character CRUD routes are omitted until Doria defines FamilyCharacters.
+ * Character CRUD routes are omitted until the FamilyCharacters service is finalized.
  */
 export function createApp({
   storyService,

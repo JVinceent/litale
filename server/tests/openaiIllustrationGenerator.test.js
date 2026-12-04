@@ -4,12 +4,12 @@ import { readdir, readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
 import { createBackendContainer } from '../src/config/container.js';
-import { imageInfo } from '../src/adapters/outbound/doria/cloudflareIllustrationGenerator.js';
-import { createOpenAiIllustrationGenerator } from '../src/adapters/outbound/doria/openaiIllustrationGenerator.js';
-import { createAssetStylePages } from '../src/adapters/outbound/doria/assetStylePages.js';
-import { createGroqSceneDivider } from '../src/adapters/outbound/doria/groqSceneDivider.js';
-import { createGroqSpeechToText } from '../src/adapters/outbound/doria/groqSpeechToText.js';
-import { buildStoryWordsPrompt } from '../src/adapters/outbound/doria/storyWordsPromptBuilder.js';
+import { imageInfo } from '../src/adapters/outbound/ai/cloudflareIllustrationGenerator.js';
+import { createOpenAiIllustrationGenerator } from '../src/adapters/outbound/ai/openaiIllustrationGenerator.js';
+import { createAssetStylePages } from '../src/adapters/outbound/ai/assetStylePages.js';
+import { createGroqSceneDivider } from '../src/adapters/outbound/ai/groqSceneDivider.js';
+import { createGroqSpeechToText } from '../src/adapters/outbound/ai/groqSpeechToText.js';
+import { buildStoryWordsPrompt } from '../src/adapters/outbound/ai/storyWordsPromptBuilder.js';
 import { fakeFetch, fixture, pngHeader } from './helpers/aiAdapterTestUtils.js';
 
 const FAM = '11111111-1111-4111-8111-111111111111';

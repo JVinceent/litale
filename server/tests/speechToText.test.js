@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createGroqSpeechToText, detectAudioExtension } from '../src/adapters/outbound/doria/groqSpeechToText.js';
+import { createGroqSpeechToText, detectAudioExtension } from '../src/adapters/outbound/ai/groqSpeechToText.js';
 import { fakeFetch, fixture } from './helpers/aiAdapterTestUtils.js';
 
 const whisper = fixture('jeep.whisper-response.json');

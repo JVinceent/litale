@@ -77,9 +77,9 @@ test('test family: every request is the same family, made in Supabase once', asy
   assert.equal(supabase.calls.filter((c) => c.table === 'families' && c.action === 'upsert').length, 1);
 
   // An existing family keeps its name.
-  const renamed = createFakeSupabase({ families: [{ id: FAM, name: 'Doria Family' }] });
+  const renamed = createFakeSupabase({ families: [{ id: FAM, name: 'Reyes Family' }] });
   await createDevFamilyAuthVerifier({ familyRepository: createSupabaseFamilyRepository(renamed) }).verifyRequest({});
-  assert.deepEqual(renamed.db.families, [{ id: FAM, name: 'Doria Family' }]);
+  assert.deepEqual(renamed.db.families, [{ id: FAM, name: 'Reyes Family' }]);
 });
 
 test('test family: a failed first try is tried again on the next request', async () => {

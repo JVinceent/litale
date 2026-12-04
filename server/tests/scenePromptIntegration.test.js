@@ -5,10 +5,10 @@ import { readFile } from 'node:fs/promises';
 import { createBackendContainer } from '../src/config/container.js';
 import { createMemoryFileStorage } from '../src/adapters/outbound/memory/memoryFileStorage.js';
 import { BUCKETS, characterRefPath } from '../src/domain/storagePaths.js';
-import { createGroqSpeechToText } from '../src/adapters/outbound/doria/groqSpeechToText.js';
-import { createGroqSceneDivider } from '../src/adapters/outbound/doria/groqSceneDivider.js';
-import { createCloudflareIllustrationGenerator } from '../src/adapters/outbound/doria/cloudflareIllustrationGenerator.js';
-import { buildScenePrompt, PAGE_STYLE } from '../src/adapters/outbound/doria/scenePromptBuilder.js';
+import { createGroqSpeechToText } from '../src/adapters/outbound/ai/groqSpeechToText.js';
+import { createGroqSceneDivider } from '../src/adapters/outbound/ai/groqSceneDivider.js';
+import { createCloudflareIllustrationGenerator } from '../src/adapters/outbound/ai/cloudflareIllustrationGenerator.js';
+import { buildScenePrompt, PAGE_STYLE } from '../src/adapters/outbound/ai/scenePromptBuilder.js';
 import { fakeFetch, fixture, pngHeader } from './helpers/aiAdapterTestUtils.js';
 
 const FAM = '11111111-1111-4111-8111-111111111111';

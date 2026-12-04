@@ -126,8 +126,8 @@ export function createStoryUseCases({
     },
 
     /**
-     * Runs SpeechToText → SceneDivider (Doria-owned ports, fake adapters for now).
-     * Returns both Doria's draft transcriptData and paragraph array for current UI.
+     * Runs SpeechToText → SceneDivider (AI pipeline ports).
+     * Returns both the structured transcriptData and paragraph array for current UI.
      * A recorded story is processed once: leaving Review and coming back (or asking twice
      * while it runs) shares the same run. A failed run is forgotten so it can be retried.
      */
@@ -217,7 +217,7 @@ export function createStoryUseCases({
 
     /**
      * Generates (or regenerates) one scene's coloring page via IllustrationGenerator → ImageCleaner.
-     * Enforces Doria's workflow rule: blocked until both story AND characters are approved.
+     * Enforces workflow rule: blocked until both story AND characters are approved.
      */
     async generateSceneColoringPage({ story, sceneId, characterRefs = [] }) {
       if (!canGenerateColoringPages(story)) {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 
-import { createSharpImageCleaner } from '../src/adapters/outbound/doria/sharpImageCleaner.js';
+import { createSharpImageCleaner } from '../src/adapters/outbound/ai/sharpImageCleaner.js';
 
 const W = 40;
 const H = 30;

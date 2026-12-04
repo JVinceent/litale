@@ -182,7 +182,7 @@ test('Supabase repositories: RPC parameter contracts and deleteStory', async () 
         }
         return {
           data: {
-            family: { id: 'fam-1', name: 'Perez', invite_code: params.p_invite_code, created_at: '2026-01-01T00:00:00Z' },
+            family: { id: 'fam-1', name: 'Reyes Family', invite_code: params.p_invite_code, created_at: '2026-01-01T00:00:00Z' },
             member: { id: 'mem-2', family_id: 'fam-1', user_id: params.p_user_id, display_name: params.p_display_name, role: params.p_role, voice_id: null, created_at: '2026-01-01T00:00:00Z' },
           },
           error: null,
@@ -203,7 +203,7 @@ test('Supabase repositories: RPC parameter contracts and deleteStory', async () 
   const created = await famRepo.createFamilyWithOwner({
     familyId: 'fam-1',
     userId: USER_OWNER,
-    familyName: 'Perez',
+    familyName: 'Reyes Family',
     displayName: 'Lola',
     role: 'storyteller',
     voiceId: null,
@@ -213,7 +213,7 @@ test('Supabase repositories: RPC parameter contracts and deleteStory', async () 
   assert.deepEqual(rpcCalls[0].params, {
     p_family_id: 'fam-1',
     p_user_id: USER_OWNER,
-    p_family_name: 'Perez',
+    p_family_name: 'Reyes Family',
     p_display_name: 'Lola',
     p_role: 'storyteller',
     p_voice_id: null,

@@ -90,7 +90,7 @@ function toStoryRow(story) {
 
 /**
  * Supabase Postgres StoryRepository adapter.
- * Stores file paths only (never public URLs). Character tables are NOT managed here (owned by Doria).
+ * Stores file paths only (never public URLs). Character tables are managed separately.
  */
 export function createSupabaseStoryRepository(supabase) {
   const syncScenes = async (storyId, scenes) => {

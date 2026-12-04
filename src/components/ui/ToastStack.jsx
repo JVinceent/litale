@@ -30,7 +30,7 @@ const STYLES = {
 };
 
 /**
- * Calm, accessible floating notification stack (default UI for Bool to restyle).
+ * Calm, accessible floating notification stack (uses Litale's shared tokens for easy restyling).
  */
 export default function ToastStack({ toasts, onDismiss }) {
   if (!toasts.length) return null;

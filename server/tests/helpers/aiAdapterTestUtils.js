@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // the "jeep" test story.
 
 export const fixture = (name) =>
-  JSON.parse(readFileSync(new URL(`../fixtures/doria/${name}`, import.meta.url), 'utf8'));
+  JSON.parse(readFileSync(new URL(`../fixtures/ai/${name}`, import.meta.url), 'utf8'));
 
 /** Stand-in fetch: returns the given responses in order (the last one repeats). */
 export function fakeFetch(...responses) {
