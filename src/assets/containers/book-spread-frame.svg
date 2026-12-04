@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" color="#2B6E38">
+  <defs>
+    <linearGradient id="spine-shade">
+      <stop offset="0" stop-color="#E6DEC8" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#E6DEC8" stop-opacity="0.65"/>
+      <stop offset="1" stop-color="#E6DEC8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g id="cover-fill" fill="currentColor">
+    <rect x="2" y="2" width="956" height="476" rx="28"/>
+  </g>
+  <path d="M3.25 446 Q3.25 472.75 30 472.75 H930 Q956.75 472.75 956.75 446 V450 Q956.75 476.75 930 476.75 H30 Q3.25 476.75 3.25 450 Z" fill="#1E2923" opacity="0.28"/>
+  <rect x="2" y="2" width="956" height="476" rx="28" fill="none" stroke="#1E2923"/>
+  <rect x="18" y="18" width="462" height="442" rx="16" fill="#FFFDF8" stroke="#1E2923"/>
+  <rect x="480" y="18" width="462" height="442" rx="16" fill="#FFFDF8" stroke="#1E2923"/>
+  <rect x="468" y="34" width="24" height="410" fill="url(#spine-shade)"/>
+  <path d="M480 34 V444" stroke="#E6DEC8"/>
+  <path d="M856 10 H892 V76 Q892 80 888 77 L874 67 L860 77 Q856 80 856 76 Z" fill="#FCE89B" stroke="#1E2923"/>
+</svg>

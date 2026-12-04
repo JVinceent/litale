@@ -1,19 +1,20 @@
-import { PencilLine } from 'lucide-react';
+import { PencilIcon } from '../icons';
 import SceneArtwork from '../assets/SceneArtwork';
 import StoryBookCover from '../assets/StoryBookCover';
 import { coverStyleFor, getSticker } from '../../constants/covers';
 
-/** Round sticker/emblem stuck on a cover. */
+/** A die-cut sticker stuck on a cover (the artwork carries its own white edge). */
 export function CoverSticker({ stickerId, className = 'h-9 w-9' }) {
   const sticker = getSticker(stickerId);
   if (!sticker) return null;
-  const Icon = sticker.icon;
   return (
-    <span
-      className={`flex shrink-0 items-center justify-center rounded-full border-2 border-[#1E2923]/30 bg-white shadow-[1px_2px_0_rgba(30,41,35,0.2)] ${className}`}
-    >
-      <Icon aria-hidden="true" className="h-[62%] w-[62%]" style={{ color: sticker.color }} strokeWidth={2.25} />
-    </span>
+    <img
+      src={sticker.src}
+      alt=""
+      aria-hidden="true"
+      draggable="false"
+      className={`block shrink-0 drop-shadow-[1px_2px_0_rgba(30,41,35,0.2)] ${className}`}
+    />
   );
 }
 
@@ -34,7 +35,7 @@ function coverProps(story) {
       />
     ) : (
       <span className="flex h-full w-full items-center justify-center bg-[#F4F9F0] text-[#2B6E38]">
-        <PencilLine aria-hidden="true" className="h-7 w-7" strokeWidth={2} />
+        <PencilIcon aria-hidden="true" className="h-7 w-7" strokeWidth={2} />
       </span>
     ),
     sticker: story.cover?.sticker ? <CoverSticker stickerId={story.cover.sticker} className="h-8 w-8" /> : null,

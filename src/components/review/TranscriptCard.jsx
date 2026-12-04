@@ -1,4 +1,4 @@
-import { Check, Pencil, X } from 'lucide-react';
+import { CheckIcon, CloseIcon, PencilIcon } from '../icons';
 import Card from '../ui/Card';
 import Eyebrow from '../ui/Eyebrow';
 import PillButton from '../ui/PillButton';
@@ -21,7 +21,7 @@ export default function TranscriptCard({ userName, paragraphs, editText, onEdit,
           <span id="transcript-heading">{userName}&apos;s words (transcript)</span>
         </Eyebrow>
         {!isEditing && (
-          <PillButton variant="secondary" size="sm" icon={Pencil} onClick={onEdit} disabled={!paragraphs || disabled}>
+          <PillButton variant="secondary" size="sm" icon={PencilIcon} onClick={onEdit} disabled={!paragraphs || disabled}>
             Edit Transcript
           </PillButton>
         )}
@@ -44,10 +44,10 @@ export default function TranscriptCard({ userName, paragraphs, editText, onEdit,
             className="min-h-[280px] w-full flex-1 resize-y rounded-2xl border-2 border-litale-forest bg-litale-card px-4 py-3 text-lg leading-relaxed text-litale-ink focus:outline-none"
           />
           <div className="flex flex-wrap justify-end gap-3">
-            <PillButton variant="secondary" size="md" icon={X} onClick={onCancel}>
+            <PillButton variant="secondary" size="md" icon={CloseIcon} onClick={onCancel}>
               Cancel
             </PillButton>
-            <PillButton variant="primary" size="md" icon={Check} onClick={onSave}>
+            <PillButton variant="primary" size="md" icon={CheckIcon} onClick={onSave}>
               Save Transcript
             </PillButton>
           </div>

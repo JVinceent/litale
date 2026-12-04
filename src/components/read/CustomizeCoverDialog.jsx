@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Palette, Save, X } from 'lucide-react';
+import { CheckIcon, CloseIcon, PaletteIcon, SaveIcon } from '../icons';
 import PillButton from '../ui/PillButton';
 import { CoverFace, CoverSticker } from './BookCover';
 import { COVER_STICKERS, COVER_THEMES } from '../../constants/covers';
@@ -79,7 +79,7 @@ export default function CustomizeCoverDialog({ story, focusTitle = false, onClos
         <form onSubmit={handleSave} className="max-h-[90vh] overflow-y-auto p-6 sm:p-8">
           <div className="flex items-start justify-between gap-4">
             <h2 id="cover-dialog-title" className="flex items-center gap-3 text-2xl font-bold">
-              <Palette aria-hidden="true" className="h-7 w-7 text-litale-forest" strokeWidth={2.25} />
+              <PaletteIcon aria-hidden="true" className="h-7 w-7 text-litale-forest" strokeWidth={2.25} />
               Customize Cover
             </h2>
             <button
@@ -88,7 +88,7 @@ export default function CustomizeCoverDialog({ story, focusTitle = false, onClos
               aria-label="Close"
               className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-[1.5px] border-litale-forest text-litale-forest hover:bg-litale-mint"
             >
-              <X aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
+              <CloseIcon aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
             </button>
           </div>
 
@@ -138,7 +138,7 @@ export default function CustomizeCoverDialog({ story, focusTitle = false, onClos
                           className="flex h-10 w-10 items-center justify-center rounded-lg border-2 border-[#1E2923]/20 text-base font-bold"
                           style={{ backgroundColor: t.bg, color: t.text }}
                         >
-                          {isActive ? <Check className="h-5 w-5" strokeWidth={3} /> : 'Aa'}
+                          {isActive ? <CheckIcon className="h-5 w-5" strokeWidth={3} /> : 'Aa'}
                         </span>
                         {t.name}
                       </button>
@@ -168,7 +168,7 @@ export default function CustomizeCoverDialog({ story, focusTitle = false, onClos
                           <CoverSticker stickerId={s.id} className="h-11 w-11" />
                         ) : (
                           <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-litale-line">
-                            <X className="h-5 w-5 text-litale-ink/60" strokeWidth={2.5} />
+                            <CloseIcon className="h-5 w-5 text-litale-ink/60" strokeWidth={2.5} />
                           </span>
                         )}
                         {s.name}
@@ -187,10 +187,10 @@ export default function CustomizeCoverDialog({ story, focusTitle = false, onClos
           )}
 
           <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <PillButton variant="secondary" size="md" icon={X} onClick={onClose} disabled={isSaving}>
+            <PillButton variant="secondary" size="md" icon={CloseIcon} onClick={onClose} disabled={isSaving}>
               Cancel
             </PillButton>
-            <PillButton type="submit" variant="primary" size="md" icon={Save} busy={isSaving}>
+            <PillButton type="submit" variant="primary" size="md" icon={SaveIcon} busy={isSaving}>
               {isSaving ? 'Saving…' : 'Save Cover'}
             </PillButton>
           </div>

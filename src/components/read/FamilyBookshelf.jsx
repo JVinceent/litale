@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { ClearIcon, PlusIcon } from '../icons';
 import BookCover from './BookCover';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
@@ -11,7 +11,7 @@ function AddTaleBookend({ onClick }) {
       className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-3 rounded-l-sm rounded-r-xl border-2 border-dashed border-[#B8A992] bg-litale-page px-3 text-center text-base font-bold leading-tight text-litale-forest transition-[transform,background-color] duration-200 hover:-translate-y-1 hover:bg-litale-mint"
     >
       <span className="flex h-12 w-12 items-center justify-center rounded-full border-[1.5px] border-litale-forest bg-litale-card">
-        <Plus aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
+        <PlusIcon aria-hidden="true" className="h-6 w-6" strokeWidth={2.5} />
       </span>
       Add a new tale
     </button>
@@ -80,7 +80,7 @@ export default function FamilyBookshelf({
                           title="Delete story"
                           className="absolute left-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-litale-card-line bg-litale-card/95 text-litale-stop shadow-sm transition-opacity hover:bg-litale-stop hover:text-white focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                         >
-                          <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={2.25} />
+                          <ClearIcon aria-hidden="true" className="h-4 w-4" strokeWidth={2.25} />
                         </button>
                       )}
                     </div>

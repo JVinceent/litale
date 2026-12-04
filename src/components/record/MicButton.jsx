@@ -1,4 +1,4 @@
-import { Mic } from 'lucide-react';
+import { MicIcon } from '../icons';
 
 /**
  * The big yellow microphone — an alternative way to start (and pause/resume) recording.
@@ -22,7 +22,7 @@ export default function MicButton({ isRecording, hasRecording, onToggle, disable
         isRecording ? 'ring-[14px] ring-litale-mint' : ''
       }`}
     >
-      <Mic aria-hidden="true" className="h-20 w-20 text-litale-forest" strokeWidth={2.25} />
+      <MicIcon aria-hidden="true" className="h-20 w-20 text-litale-forest" strokeWidth={2.25} />
     </button>
   );
 }

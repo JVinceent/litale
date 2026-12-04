@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, CircleAlert, WandSparkles } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
+import { ArrowRightIcon, CheckIcon, WandIcon } from '../components/icons';
 import Eyebrow from '../components/ui/Eyebrow';
 import PillButton from '../components/ui/PillButton';
 import DraftFailed from '../components/review/DraftFailed';
@@ -450,7 +451,7 @@ export default function ReviewScreen({
           aria-hidden="true"
           className="flex h-14 w-14 items-center justify-center self-center justify-self-center rounded-full border-2 border-litale-forest bg-litale-butter text-litale-forest"
         >
-          <ArrowRight className="h-7 w-7 rotate-90 lg:rotate-0" strokeWidth={2.5} />
+          <ArrowRightIcon className="h-7 w-7 rotate-90 lg:rotate-0" strokeWidth={2.5} />
         </span>
         <DraftCard
           scenes={draft?.scenes}
@@ -496,13 +497,13 @@ export default function ReviewScreen({
             {error}
           </p>
           <p role="status" className="flex items-center gap-2 text-lg font-medium text-litale-forest empty:hidden">
-            {notice && <Check aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={3} />}
+            {notice && <CheckIcon aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={3} />}
             {notice}
           </p>
         </div>
         <PillButton
           variant={isEditingAnything ? 'secondary' : 'primary'}
-          icon={WandSparkles}
+          icon={WandIcon}
           onClick={handleApprove}
           disabled={!isReady || isDrawing}
           busy={isSaving}

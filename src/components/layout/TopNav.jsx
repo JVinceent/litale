@@ -1,4 +1,5 @@
-import { Check, CircleHelp, LogIn, LogOut, Moon, Sun, TreeDeciduous } from 'lucide-react';
+import { CircleHelp, LogIn, LogOut, Moon, Sun } from 'lucide-react';
+import { CheckIcon, TreeIcon } from '../icons';
 import { HOME, STEPS } from '../../constants/steps';
 
 const STEP_STYLES = {
@@ -34,7 +35,7 @@ function StepPill({ step, state, isFirst, onSelect }) {
         aria-current={state === 'active' ? 'step' : undefined}
         className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-base font-semibold transition-colors duration-200 sm:w-auto ${STEP_STYLES[state]}`}
       >
-        {state === 'completed' && <Check aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={3} />}
+        {state === 'completed' && <CheckIcon aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={3} />}
         <span className="sr-only">Step {step.number}: </span>
         {state !== 'completed' && <span aria-hidden="true">{step.number}.</span>}
         {step.label}
@@ -143,7 +144,7 @@ export default function TopNav({
               aria-label="Family Story Tree"
               className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#1E2923]/30 bg-litale-card px-4 py-2 text-base font-semibold text-litale-forest transition-colors duration-200 hover:bg-litale-mint dark:border-litale-line"
             >
-              <TreeDeciduous aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+              <TreeIcon aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.25} />
               <span className="hidden sm:inline">Family Story Tree</span>
             </button>
 

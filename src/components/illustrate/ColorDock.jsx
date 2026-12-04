@@ -1,4 +1,4 @@
-import { Check, Plus } from 'lucide-react';
+import { CheckIcon, PlusIcon } from '../icons';
 import { SWATCHES, inkOn } from '../../constants/illustrate';
 
 /**
@@ -31,7 +31,7 @@ export default function ColorDock({ color, onSelectColor }) {
                 } ${isSelected ? 'scale-110 ring-[3px] ring-litale-forest ring-offset-2 ring-offset-litale-card' : ''}`}
               >
                 {isSelected && (
-                  <Check aria-hidden="true" className="h-5 w-5" style={{ color: inkOn(swatch.hex) }} strokeWidth={3.25} />
+                  <CheckIcon aria-hidden="true" className="h-5 w-5" style={{ color: inkOn(swatch.hex) }} strokeWidth={3.25} />
                 )}
               </button>
             </li>
@@ -47,7 +47,7 @@ export default function ColorDock({ color, onSelectColor }) {
             }`}
           >
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#1E2923]">
-              <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={3} />
+              <PlusIcon aria-hidden="true" className="h-4 w-4" strokeWidth={3} />
             </span>
             <input
               type="color"

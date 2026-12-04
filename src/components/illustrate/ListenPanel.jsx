@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Play, Square } from 'lucide-react';
+import { Square } from 'lucide-react';
+import { PlayIcon } from '../icons';
 import PagongMascot from '../assets/PagongMascot';
 import PillButton from '../ui/PillButton';
 import { useAppServices } from '../../adapters/inbound/AppServicesContext';
@@ -74,7 +75,7 @@ export default function ListenPanel({ storyId = null, sceneId = null, voiceId = 
       <p className="max-w-lg text-2xl font-semibold leading-relaxed text-litale-ink sm:text-3xl">{text}</p>
       <PillButton
         variant="primary"
-        icon={isPlaying ? Square : Play}
+        icon={isPlaying ? Square : PlayIcon}
         onClick={toggle}
         aria-pressed={isPlaying}
         className="min-w-[260px]"

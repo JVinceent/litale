@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import { CheckIcon } from '../components/icons';
 import Eyebrow from '../components/ui/Eyebrow';
 import PillButton from '../components/ui/PillButton';
 import ModeSwitcher from '../components/illustrate/ModeSwitcher';
@@ -13,6 +14,8 @@ import ListenPanel from '../components/illustrate/ListenPanel';
 import TypePanel from '../components/illustrate/TypePanel';
 import SceneSwitcher from '../components/illustrate/SceneSwitcher';
 import { getSceneTemplate } from '../components/assets/SceneArtwork';
+import InlineSvg, { parseSvg } from '../components/assets/InlineSvg';
+import whiteboardFrameRaw from '../assets/containers/whiteboard-toy-frame.svg?raw';
 import { useScenePages } from '../hooks/useScenePages';
 import { useAutosave } from '../hooks/useAutosave';
 import { usePopup } from '../adapters/inbound/PopupContext';
@@ -25,6 +28,8 @@ import {
   strokeWidthFor,
 } from '../constants/illustrate';
 import { MANGO_TREE_STORY } from '../constants/sampleStories';
+
+const WHITEBOARD_FRAME = parseSvg(whiteboardFrameRaw);
 
 // One child's work on one scene. `fills` colors the sample drawing's shapes; `pageFills` are
 // taps on a generated coloring page ({ x, y, color } in page pixels).
@@ -345,11 +350,15 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
         )}
 
         {/* ── The whiteboard ─────────────────────────────── */}
-        <section
-          aria-label={`Scene ${sceneNumber} · ${stageLabel}`}
-          className="overflow-hidden rounded-3xl border-4 border-litale-line bg-litale-board shadow-[inset_0_2px_10px_rgba(30,41,35,0.08)]"
-        >
-          <div className="p-3 sm:p-4">
+        <section aria-label={`Scene ${sceneNumber} · ${stageLabel}`} className="relative">
+          {/* toy whiteboard frame (whiteboard-toy-frame.svg): its writing surface starts
+              30 of 800 units in, so the padding below lines the canvas up with it */}
+          <InlineSvg
+            svg={WHITEBOARD_FRAME}
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 h-full w-full dark:brightness-[0.88] [&_*]:[vector-effect:non-scaling-stroke]"
+          />
+          <div className="relative px-[3.75%] py-[4.5%]">
             <div
               className={`relative w-full overflow-hidden rounded-2xl shadow-[inset_0_1px_6px_rgba(30,41,35,0.10)] ${
                 isCanvasMode
@@ -415,7 +424,7 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
           )}
           <PillButton
             variant="primary"
-            icon={Check}
+            icon={CheckIcon}
             onClick={handleDone}
             busy={isSaving}
             className={`w-full ${autosaveStatus === 'idle' && !saveError ? 'lg:mt-auto' : ''}`}

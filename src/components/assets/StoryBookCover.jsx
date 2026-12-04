@@ -1,40 +1,35 @@
-import { Pencil } from 'lucide-react';
+import { PencilIcon } from '../icons';
+import InlineSvg, { parseSvg } from './InlineSvg';
+import coverTemplateRaw from '../../assets/containers/book-cover-template.svg?raw';
 
-// Book geometry (SVG units): a 120 × 160 cover. Its flat bottom edge is the
-// bottom of the component, so the book rests flush on a shelf ledge.
-const W = 120;
-const COVER_H = 160;
+const COVER_TEMPLATE = parseSvg(coverTemplateRaw);
+
+// The cover outline from book-cover-template.svg (viewBox 0 0 240 320), redrawn
+// on top in forest green to ring the book that's open.
+const COVER_OUTLINE = 'M2 2 H220 Q238 2 238 20 V300 Q238 318 220 318 H2 Z';
 
 /**
  * ─── BASE LAYER: the physical book ─────────────────────────────────────────
- * DROP-IN SLOT for a custom Illustrator / Figma book template:
- *   1. Export your book as an SVG with viewBox="0 0 120 160" (the cover,
- *      flat along the bottom) — keep that viewBox so the overlay below still
- *      lines up.
- *   2. Paste its shapes in place of the <path>/<g> elements here.
- *   3. On the cover shape, use fill={coverColor} so each book keeps its own
- *      colour. Leave the title / artwork to the overlay layer.
+ * Drawn from src/assets/containers/book-cover-template.svg (a 3:4 cover, flat
+ * along the bottom so it rests on the shelf). Its `cover-fill` group uses
+ * currentColor, so `color` paints each book its own cover colour. To swap the
+ * artwork, replace that file and keep the 240 × 320 viewBox and currentColor fill.
  */
-function BookFrame({ coverColor, frameColor, frameWidth = 1.5 }) {
+function BookFrame({ coverColor, isSelected = false }) {
   return (
-    <svg
-      viewBox={`0 0 ${W} ${COVER_H}`}
-      aria-hidden="true"
-      className="absolute inset-0 h-full w-full overflow-visible"
-    >
-      {/* the cover — rounded on the opening side, nearly square at the spine */}
-      <path
-        d={`M2 0 H110 Q120 0 120 10 V${COVER_H - 10} Q120 ${COVER_H} 110 ${COVER_H} H2 Q0 ${COVER_H} 0 ${COVER_H - 2} V2 Q0 0 2 0 Z`}
-        fill={coverColor}
-        stroke={frameColor}
-        strokeWidth={frameWidth}
-        vectorEffect="non-scaling-stroke"
+    <>
+      <InlineSvg
+        svg={COVER_TEMPLATE}
+        preserveAspectRatio="none"
+        className="absolute inset-0 h-full w-full overflow-visible"
+        style={{ color: coverColor }}
       />
-
-      {/* spine band + crease highlight */}
-      <path d={`M2 0 H12 V${COVER_H} H2 Q0 ${COVER_H} 0 ${COVER_H - 2} V2 Q0 0 2 0 Z`} fill="#1E2923" fillOpacity="0.15" />
-      <line x1="12.5" x2="12.5" y1="1" y2={COVER_H - 1} stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-    </svg>
+      {isSelected && (
+        <svg viewBox="0 0 240 320" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible">
+          <path d={COVER_OUTLINE} fill="none" stroke="#2B6E38" strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
+    </>
   );
 }
 
@@ -47,7 +42,7 @@ function BookFrame({ coverColor, frameColor, frameWidth = 1.5 }) {
  *  - isSelected: lifted, green outline + soft golden aura, "Now Reading" pill above
  *  - onSelect(): makes the book a button (omit for a static preview)
  *  - onEditTitle(): shows a pencil to rename the book
- *  - optional: frameColor, sticker (element), badge (element), ariaLabel, className
+ *  - optional: sticker (element), badge (element), ariaLabel, className
  */
 export default function StoryBookCover({
   title,
@@ -58,7 +53,6 @@ export default function StoryBookCover({
   isSelected = false,
   onSelect,
   onEditTitle,
-  frameColor = '#B8A992',
   sticker,
   badge,
   ariaLabel,
@@ -90,11 +84,7 @@ export default function StoryBookCover({
               : ''
         }`}
       >
-        <BookFrame
-          coverColor={coverColor}
-          frameColor={isSelected ? '#2B6E38' : frameColor}
-          frameWidth={isSelected ? 3 : 1.5}
-        />
+        <BookFrame coverColor={coverColor} isSelected={isSelected} />
 
         {/* ─── OVERLAY LAYER: title, artwork, author ─── */}
         <span
@@ -133,7 +123,7 @@ export default function StoryBookCover({
             isSelected ? '-translate-y-1.5 opacity-100' : 'opacity-0 group-hover:-translate-y-1.5'
           }`}
         >
-          <Pencil aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2.25} />
+          <PencilIcon aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2.25} />
         </button>
       )}
     </div>

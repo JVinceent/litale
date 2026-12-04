@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Palette, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
+import { PaletteIcon } from '../components/icons';
 import Eyebrow from '../components/ui/Eyebrow';
 import PillButton from '../components/ui/PillButton';
 import LanguageToggle from '../components/ui/LanguageToggle';
@@ -173,7 +174,7 @@ export default function ReadScreen({
               <PillButton
                 variant="secondary"
                 size="md"
-                icon={Palette}
+                icon={PaletteIcon}
                 onClick={() => setCustomizing({ storyId: story.id, focusTitle: false })}
               >
                 Customize Cover

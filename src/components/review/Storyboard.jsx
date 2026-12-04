@@ -1,4 +1,5 @@
-import { Check, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import { CheckIcon } from '../icons';
 import Card from '../ui/Card';
 import Eyebrow from '../ui/Eyebrow';
 import { getSceneIcon } from '../../constants/sceneIcons';
@@ -7,7 +8,7 @@ const PLACEHOLDER_SCENES = [1, 2, 3, 4].map((n) => ({ id: `placeholder-${n}`, ti
 
 const BADGES = {
   ready: { text: 'Check me', className: 'bg-litale-butter text-litale-ink' },
-  accepted: { text: 'Accepted', className: 'bg-litale-mint text-litale-mint-ink', icon: Check },
+  accepted: { text: 'Accepted', className: 'bg-litale-mint text-litale-mint-ink', icon: CheckIcon },
 };
 
 function TileFace({ scene, index, entry, isLoaded }) {
