@@ -17,7 +17,7 @@ function Connector({ walked }) {
   return (
     <span
       aria-hidden="true"
-      className={`hidden h-0 w-5 border-t-[3px] sm:block lg:w-7 ${
+      className={`hidden h-0 w-4 border-t-[3px] sm:block lg:w-5 ${
         walked ? 'border-solid border-litale-forest' : 'border-dotted border-litale-line'
       }`}
     />
@@ -26,15 +26,15 @@ function Connector({ walked }) {
 
 function StepPill({ step, state, isFirst, onSelect }) {
   return (
-    <li className="flex items-center sm:gap-2">
+    <li className="flex items-center sm:gap-1.5 xl:gap-2">
       {!isFirst && <Connector walked={state !== 'upcoming'} />}
       <button
         type="button"
         onClick={() => onSelect(step.id)}
         aria-current={state === 'active' ? 'step' : undefined}
-        className={`inline-flex min-h-[52px] w-full items-center sm:w-auto justify-center gap-2 whitespace-nowrap rounded-full px-5 text-lg font-semibold transition-colors duration-200 sm:px-6 ${STEP_STYLES[state]}`}
+        className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-base font-semibold transition-colors duration-200 sm:w-auto ${STEP_STYLES[state]}`}
       >
-        {state === 'completed' && <Check aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={3} />}
+        {state === 'completed' && <Check aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={3} />}
         <span className="sr-only">Step {step.number}: </span>
         {state !== 'completed' && <span aria-hidden="true">{step.number}.</span>}
         {step.label}
@@ -43,6 +43,31 @@ function StepPill({ step, state, isFirst, onSelect }) {
     </li>
   );
 }
+
+function Stepper({ currentIndex, onStepChange, className = '' }) {
+  return (
+    <nav aria-label="Story steps" className={className}>
+      <ol className="grid grid-cols-2 gap-2 whitespace-nowrap sm:flex sm:items-center sm:justify-center sm:gap-1.5 xl:gap-2">
+        {STEPS.map((step, index) => (
+          <StepPill
+            key={step.id}
+            step={step}
+            state={index === currentIndex ? 'active' : index < currentIndex ? 'completed' : 'upcoming'}
+            isFirst={index === 0}
+            onSelect={onStepChange}
+          />
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+const ICON_BUTTON =
+  'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-litale-forest bg-litale-card text-litale-forest transition-colors duration-200 hover:bg-litale-mint';
+
+// Far-right account action: Honey Yellow pill with charcoal ink so it outranks the outlined buttons.
+const ACCOUNT_BUTTON =
+  'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-2 border-[#1E2923] bg-[#FCE89B] px-5 py-2.5 text-base font-bold text-[#1E2923] shadow-sm transition hover:-translate-y-0.5 hover:brightness-95 dark:border-[#FCE89B] dark:bg-[#5C501E] dark:text-[#FFFDF8]';
 
 export default function TopNav({
   currentStep,
@@ -62,94 +87,84 @@ export default function TopNav({
 
   return (
     <header className="border-b border-litale-card-line bg-litale-bg/70 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-4 px-5 py-5 sm:px-8">
-        {/* Wordmark — back to the landing page */}
-        <button
-          type="button"
-          onClick={() => onStepChange(HOME)}
-          aria-label="Litale home"
-          className="rounded-lg text-3xl font-bold tracking-tight text-litale-ink"
-        >
-          Litale
-        </button>
-
-        {/* Stepper — sits in the centre on wide screens, its own row on small ones */}
-        <nav aria-label="Story steps" className="order-3 w-full xl:order-none xl:w-auto">
-          <ol className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-center sm:gap-2">
-            {STEPS.map((step, index) => (
-              <StepPill
-                key={step.id}
-                step={step}
-                state={index === currentIndex ? 'active' : index < currentIndex ? 'completed' : 'upcoming'}
-                isFirst={index === 0}
-                onSelect={onStepChange}
-              />
-            ))}
-          </ol>
-        </nav>
-
-        <div className="flex items-center gap-3">
-          {/* Quick tutorial / how-it-works tour */}
-          {onOpenTutorial && (
-            <button
-              type="button"
-              onClick={onOpenTutorial}
-              aria-label="How Litale works"
-              title="How Litale works (tutorial)"
-              className="flex h-[52px] w-[52px] items-center justify-center rounded-full border-[1.5px] border-litale-forest bg-litale-card text-litale-forest transition-colors duration-200 hover:bg-litale-mint"
-            >
-              <CircleHelp aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
-            </button>
-          )}
-
-          {/* Light / dark switch */}
+      <div className="mx-auto max-w-7xl px-5 py-4 sm:px-8">
+        <div className="flex flex-nowrap items-center justify-between gap-4 whitespace-nowrap xl:gap-6">
+          {/* Wordmark — back to the landing page */}
           <button
             type="button"
-            onClick={onToggleTheme}
-            aria-pressed={isDark}
-            aria-label="Dark mode"
-            title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="flex h-[52px] w-[52px] items-center justify-center rounded-full border-[1.5px] border-litale-forest bg-litale-card text-litale-forest transition-colors duration-200 hover:bg-litale-mint"
+            onClick={() => onStepChange(HOME)}
+            aria-label="Litale home"
+            className="shrink-0 rounded-lg text-3xl font-bold tracking-tight text-litale-ink"
           >
-            {isDark ? (
-              <Sun aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
-            ) : (
-              <Moon aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
+            Litale
+          </button>
+
+          {/* Stepper in the centre on wide screens, on every screen (all upcoming on the landing page) */}
+          <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="hidden xl:block" />
+
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Quick tutorial / how-it-works tour */}
+            {onOpenTutorial && (
+              <button
+                type="button"
+                onClick={onOpenTutorial}
+                aria-label="How Litale works"
+                title="How Litale works (tutorial)"
+                className={ICON_BUTTON}
+              >
+                <CircleHelp aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+              </button>
             )}
-          </button>
 
-          {/* Story archive shortcut */}
-          <button
-            type="button"
-            onClick={onOpenStoryTree}
-            className="inline-flex min-h-[52px] items-center gap-2 rounded-full border-[1.5px] border-litale-forest bg-litale-card px-5 text-lg font-semibold text-litale-forest transition-colors duration-200 hover:bg-litale-mint"
-          >
-            <TreeDeciduous aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
-            <span>Family Story Tree</span>
-          </button>
-
-          {/* Account action: Sign out when signed in, or Sign in when browsing in dev/guest mode */}
-          {isSignedIn && onSignOut ? (
+            {/* Light / dark switch */}
             <button
               type="button"
-              onClick={onSignOut}
-              title={authUser?.email ? `Signed in as ${authUser.email}` : 'Sign out'}
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-full border-[1.5px] border-litale-line bg-litale-card px-4 text-base font-semibold text-litale-ink transition-colors duration-200 hover:border-litale-forest hover:bg-litale-mint"
+              onClick={onToggleTheme}
+              aria-pressed={isDark}
+              aria-label="Dark mode"
+              title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className={ICON_BUTTON}
             >
-              <LogOut aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.25} />
-              <span>Sign out</span>
+              {isDark ? (
+                <Sun aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+              ) : (
+                <Moon aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+              )}
             </button>
-          ) : onOpenAuth ? (
+
+            {/* Story archive shortcut */}
             <button
               type="button"
-              onClick={onOpenAuth}
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-full border-[1.5px] border-litale-line bg-litale-card px-4 text-base font-semibold text-litale-ink transition-colors duration-200 hover:border-litale-forest hover:bg-litale-mint"
+              onClick={onOpenStoryTree}
+              aria-label="Family Story Tree"
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#1E2923]/30 bg-litale-card px-4 py-2 text-base font-semibold text-litale-forest transition-colors duration-200 hover:bg-litale-mint dark:border-litale-line"
             >
-              <LogIn aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.25} />
-              <span>Sign in</span>
+              <TreeDeciduous aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+              <span className="hidden sm:inline">Family Story Tree</span>
             </button>
-          ) : null}
+
+            {/* Account action (far right): Sign out when signed in, or Sign in when browsing in dev/guest mode */}
+            {isSignedIn && onSignOut ? (
+              <button
+                type="button"
+                onClick={onSignOut}
+                title={authUser?.email ? `Signed in as ${authUser.email}` : 'Sign out'}
+                className={ACCOUNT_BUTTON}
+              >
+                <LogOut aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.5} />
+                <span>Sign out</span>
+              </button>
+            ) : onOpenAuth ? (
+              <button type="button" onClick={onOpenAuth} className={ACCOUNT_BUTTON}>
+                <LogIn aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.5} />
+                <span>Sign in</span>
+              </button>
+            ) : null}
+          </div>
         </div>
+
+        {/* Below xl there isn't room for everything on one line, so the stepper gets its own row */}
+        <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="mt-4 xl:hidden" />
       </div>
     </header>
   );
