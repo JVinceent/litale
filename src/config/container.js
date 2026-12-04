@@ -7,6 +7,11 @@ import { createHttpClient } from '../adapters/outbound/http/httpClient.js';
 import { createHttpStoryRepository } from '../adapters/outbound/http/httpStoryRepository.js';
 import { createHttpAuthAdapter } from '../adapters/outbound/http/httpAuthAdapter.js';
 import { createHttpFileStorage } from '../adapters/outbound/http/httpFileStorage.js';
+import { createHttpStoryPipelineAdapters } from '../adapters/outbound/http/httpStoryPipelineAdapter.js';
+import { createHttpColoringPages } from '../adapters/outbound/http/httpColoringPages.js';
+import { createMockColoringPages } from '../adapters/outbound/mock/mockColoringPages.js';
+import { createHttpSceneAssistant } from '../adapters/outbound/http/httpSceneAssistant.js';
+import { createMockSceneAssistant } from '../adapters/outbound/mock/mockSceneAssistant.js';
 import { createMediaRecorderAdapter } from '../adapters/outbound/browser/mediaRecorderAdapter.js';
 import {
   createFakeFamilyCharacters,
@@ -47,16 +52,20 @@ export function createAppServices({
     fetchImpl,
   });
 
+  const pipelineHttp = useHttp ? createHttpStoryPipelineAdapters(backendHttp) : null;
+
   const ports = {
     // Owned by main repo
     storyRepository: useHttp ? createHttpStoryRepository(backendHttp) : createMockStoryRepository(),
     auth: useHttp ? createHttpAuthAdapter(backendHttp) : createMockAuthAdapter(),
     fileStorage: useHttp ? createHttpFileStorage(backendHttp) : createMockFileStorage(),
     voiceNarrator: createMockVoiceNarrator(),
+    coloringPages: useHttp ? createHttpColoringPages(backendHttp) : createMockColoringPages(),
+    sceneAssistant: useHttp ? createHttpSceneAssistant(backendHttp) : createMockSceneAssistant(),
 
-    // Owned by Doria (fake adapters only until integration)
-    speechToText: createFakeSpeechToText(),
-    sceneDivider: createFakeSceneDivider(),
+    // Backend-proxied AI workflow in http mode; fake adapters in offline mock mode
+    speechToText: pipelineHttp ? pipelineHttp.speechToText : createFakeSpeechToText(),
+    sceneDivider: pipelineHttp ? pipelineHttp.sceneDivider : createFakeSceneDivider(),
     familyCharacters: createFakeFamilyCharacters(),
     illustrationGenerator: createFakeIllustrationGenerator(),
     imageCleaner: createFakeImageCleaner(),

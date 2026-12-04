@@ -113,3 +113,21 @@ export function createFakeImageCleaner() {
     },
   };
 }
+
+/** Keeps the scene as it is and notes the request in `visual`, so the flow works offline. */
+export function createFakeSceneReviser() {
+  return {
+    async revise({ scene, request }) {
+      if (typeof request !== 'string' || !request.trim()) {
+        throw new Error('SceneReviser needs a request from the parent.');
+      }
+      return {
+        visual: `${scene.visual ?? ''} (Requested: ${request.trim()})`.trim(),
+        characters: scene.characters ?? [],
+        setting: scene.setting ?? '',
+        time: scene.time ?? null,
+        objects: scene.objects ?? [],
+      };
+    },
+  };
+}

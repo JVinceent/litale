@@ -5,6 +5,8 @@ import PillButton from '../components/ui/PillButton';
 import ModeCards from '../components/illustrate/ModeCards';
 import ToolStrip from '../components/illustrate/ToolStrip';
 import ColoringStage from '../components/illustrate/ColoringStage';
+import PageColoringStage from '../components/illustrate/PageColoringStage';
+import { useScenePages } from '../hooks/useScenePages';
 import StrokeCanvas from '../components/illustrate/StrokeCanvas';
 import ListenPanel from '../components/illustrate/ListenPanel';
 import TypePanel from '../components/illustrate/TypePanel';
@@ -13,13 +15,15 @@ import { getSceneArt } from '../components/illustrate/sceneArt';
 import { DEFAULT_ILLUSTRATE_MODE, DRAW_PEN_SIZE, ILLUSTRATE_MODES, SWATCHES } from '../constants/illustrate';
 import { MANGO_TREE_STORY } from '../constants/sampleStories';
 
-// One child's work on one scene.
-const EMPTY_ART = { fills: {}, colorStrokes: [], drawStrokes: [], caption: '' };
+// One child's work on one scene. `fills` colors the sample drawing's shapes; `pageFills` are
+// taps on a generated coloring page ({ x, y, color } in page pixels).
+const EMPTY_ART = { fills: {}, pageFills: [], colorStrokes: [], drawStrokes: [], caption: '' };
 
 const hasWork = (art) =>
   Boolean(
     art &&
       (Object.keys(art.fills ?? {}).length ||
+        art.pageFills?.length ||
         art.colorStrokes?.length ||
         art.drawStrokes?.length ||
         art.caption?.trim()),
@@ -44,7 +48,12 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
   const [artwork, setArtwork] = useState(() => story?.illustrations ?? {});
   const [isSaving, setIsSaving] = useState(false);
 
+  // Accepted coloring pages from Review; scenes without one keep the sample drawing.
+  const { pages } = useScenePages(story);
+  const [brokenPages, setBrokenPages] = useState({});
+
   const scene = scenes[sceneIndex];
+  const pageUrl = brokenPages[scene.id] ? null : (pages[scene.id] ?? null);
   const sceneNumber = sceneIndex + 1;
   const art = { ...EMPTY_ART, ...artwork[scene.id] };
   const stageLabel = ILLUSTRATE_MODES.find((m) => m.id === mode).stageLabel;
@@ -61,13 +70,13 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
     });
 
   const handleClear = () => {
-    if (mode === 'color') updateArt(scene.id, () => ({ fills: {}, colorStrokes: [] }));
+    if (mode === 'color') updateArt(scene.id, () => ({ fills: {}, pageFills: [], colorStrokes: [] }));
     if (mode === 'draw') updateArt(scene.id, () => ({ drawStrokes: [] }));
   };
 
   const canClear =
     mode === 'color'
-      ? Object.keys(art.fills).length > 0 || art.colorStrokes.length > 0
+      ? Object.keys(art.fills).length > 0 || art.pageFills.length > 0 || art.colorStrokes.length > 0
       : art.drawStrokes.length > 0;
 
   const handleDone = async () => {
@@ -117,6 +126,22 @@ export default function IllustrateScreen({ story, voiceId = null, onDone }) {
         );
       case 'color':
       default:
+        if (pageUrl) {
+          return (
+            <PageColoringStage
+              key={scene.id}
+              pageUrl={pageUrl}
+              fills={art.pageFills}
+              strokes={art.colorStrokes}
+              tool={tool}
+              color={color}
+              label={`Scene ${sceneNumber} coloring page`}
+              onAddFill={(fill) => updateArt(scene.id, (cur) => ({ pageFills: [...cur.pageFills, fill] }))}
+              onAddStroke={(stroke) => updateArt(scene.id, (cur) => ({ colorStrokes: [...cur.colorStrokes, stroke] }))}
+              onFallback={() => setBrokenPages((prev) => ({ ...prev, [scene.id]: true }))}
+            />
+          );
+        }
         return (
           <ColoringStage
             key={scene.id}

@@ -183,7 +183,7 @@ export function checkStory(output, n) {
   ];
 }
 
-async function errorMessage(res) {
+export async function errorMessage(res) {
   const body = await res.text();
   try {
     return JSON.parse(body).error?.message ?? body;

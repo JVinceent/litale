@@ -12,6 +12,7 @@ access, keys passed in by the composition root.
 | `scenePromptBuilder.js` | `scenePromptBuilder.build(scene, storyCharacters, cast)` | No API; builds the image prompt |
 | `sharpImageCleaner.js` | `imageCleaner.clean(imageBytes)` | No API; turns the page into black lines on white |
 | `builtinCharacterFaces.js` | `builtinCharacterFaces.load(design, lifeStage)` | No API; the approved face images in `server/assets/characters/` |
+| `groqSceneReviser.js` | `sceneReviser.revise({ scene, storyCharacters, request })` | GPT-OSS-120B on Groq; applies a parent's request to one scene |
 
 `familyCharacters` (the character registry) is not built yet.
 
@@ -22,7 +23,7 @@ otherwise, so local development and tests run offline without keys.
 
 | Variable | Used by |
 |---|---|
-| `GROQ_API_KEY` | `speechToText`, `sceneDivider` |
+| `GROQ_API_KEY` | `speechToText`, `sceneDivider`, `sceneReviser` |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | `illustrationGenerator`, `imageCleaner` |
 
 `imageCleaner` needs no key, but it is switched on together with the real generator, because the
@@ -83,6 +84,14 @@ The API adapters use Node's built-in `fetch`, `FormData` and `Blob` (Node 18 or 
   are. Both settings can be changed: `createSharpImageCleaner({ threshold, hollow })`.
 - It gives the same result, pixel for pixel, as the cleanup script used in the experiments.
 
+**`sceneReviser.revise({ scene, storyCharacters, request })`** → `{ visual, characters, setting, time, objects }`
+- `request` is the parent's own words, such as "Lolo should be driving the jeep". Only what it
+  asks for changes; the storyteller's words (`text`) never change.
+- It throws if the answer names unknown people, lists someone twice, mentions people who are
+  not in the scene, or uses an invalid life stage. Calling again usually works. It waits and
+  retries up to twice on HTTP 429.
+- `POST /scenes/:sceneId/revise` returns the result as a proposal and saves nothing.
+
 ## How a coloring page is made
 
 1. `POST /process`: `SpeechToText` then `SceneDivider`. The story keeps `storyCharacters`, and each
@@ -137,6 +146,7 @@ npm --prefix server test
 ```
 
 The adapter tests (`server/tests/speechToText.test.js`, `sceneDivider.test.js`,
-`scenePromptBuilder.test.js`, `illustrationGenerator.test.js`, `imageCleaner.test.js`) make no
+`scenePromptBuilder.test.js`, `illustrationGenerator.test.js`, `imageCleaner.test.js`,
+`sceneReviser.test.js`) make no
 network calls. They use saved responses from a real run on a test story, in
 `server/tests/fixtures/doria/`, or small images built in the test.

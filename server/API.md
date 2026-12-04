@@ -5,6 +5,7 @@ Auth header (when `STORAGE_MODE=supabase`): `Authorization: Bearer <supabase-acc
 *(When `STORAGE_MODE=memory`, auth defaults to dev user `"Lola"` and accepts optional `x-dev-user-id` / `x-dev-family-id` headers.)*
 
 All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**. DB tables store paths only; responses include short-lived signed URLs (`audioUrl`, `rawUrl`, `pageUrl`, `artworkUrl`, `url`).
+*(When `STORAGE_MODE=memory`, signed URLs point to `GET /mock-signed/<bucket>/<path>?exp=<unix seconds>`, which serves the file until it expires (`403` after, `404` if missing). The route exists only in memory mode, for local development.)*
 
 ---
 
@@ -36,6 +37,12 @@ All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**.
 | `POST /api/stories/:id/process` | — *(runs `SpeechToText` → `SceneDivider`)* | `200` `Story` *(populated `transcript`, `word_timings`, `storyCharacters`, 4 `scenes` with `characters`, `setting`, `time`, `objects`)* |
 | `POST /api/stories/:id/approve-story` | `{ title?, scenes, characters? }` *(exact 4 scenes; send scenes back with their `characters`, `setting`, `time`, `objects`; `characters` = corrected story characters)* | `200` `Story` (`storyApproved: true`) |
 | `POST /api/stories/:id/approve-characters` | `{ characterIds: string[] }` | `200` `Story` (`charactersApproved: true`) |
+
+## Scene Revision ("Ask")
+
+| Method & Path | Request | Response |
+|---|---|---|
+| `POST /api/stories/:id/scenes/:sceneId/revise` | `{ scene, request }` (`scene`: the reviewer's current draft of that scene, with `characters`, `setting`, `time`, `objects`; `request`: what should change, 1–300 characters, e.g. "Lolo should be driving the jeep") | `200` the scene with revised `visual`, `characters`, `setting`, `time`, `objects`. `text` is never changed and **nothing is saved**; the reviewer sends it back later with the story. Returns **`400`** for an empty or long request or a scene without picture details, **`404`** for an unknown scene, **`502`** when the model fails (try again) |
 
 ## Coloring Pages (Per Scene — Never Overwrites)
 

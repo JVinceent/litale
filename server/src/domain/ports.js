@@ -14,6 +14,8 @@
  *   - imageCleaner:          clean(imageBytes) -> Uint8Array (PNG bytes)
  *   - scenePromptBuilder:    build(scene, storyCharacters, cast) -> { prompt, references, notes }
  *   - builtinCharacterFaces: load(design, lifeStage) -> Uint8Array (PNG face reference)
+ *   - sceneReviser:          revise({ scene, storyCharacters, request }) -> picture details
+ *                            ({ visual, characters, setting, time, objects })
  *   - familyCharacters:      TBD by Doria (no character tables or endpoints here)
  */
 
@@ -45,6 +47,7 @@ export const PORT_METHODS = Object.freeze({
   imageCleaner: ['clean'],
   scenePromptBuilder: ['build'],
   builtinCharacterFaces: ['load'],
+  sceneReviser: ['revise'],
 });
 
 export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[portName]) {

@@ -22,6 +22,7 @@ import {
 } from '../domain/storagePaths.js';
 
 const DEFAULT_SIGNED_URL_TTL_SECONDS = 3600;
+const MAX_REVISION_REQUEST_LENGTH = 300;
 
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
 
@@ -40,6 +41,7 @@ export function createStoryService({
   imageCleaner,
   scenePromptBuilder,
   builtinCharacterFaces,
+  sceneReviser,
   signedUrlTtlSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS,
 }) {
   assertPort('storyRepository', storyRepository);
@@ -50,6 +52,7 @@ export function createStoryService({
   assertPort('imageCleaner', imageCleaner);
   assertPort('scenePromptBuilder', scenePromptBuilder);
   assertPort('builtinCharacterFaces', builtinCharacterFaces);
+  assertPort('sceneReviser', sceneReviser);
 
   const hydrateStory = async (story) => {
     if (!story) return null;
@@ -266,6 +269,50 @@ export function createStoryService({
         updatedAt: new Date().toISOString(),
       });
       return hydrateStory(saved);
+    },
+
+    /**
+     * "Ask": applies a parent's request to one scene's picture details. `scene` is the
+     * reviewer's current draft of that scene, which may hold unsaved edits. The result is a
+     * proposal only: nothing is saved, and the storyteller's words never change.
+     */
+    async reviseScene({ familyId, storyId, sceneId, scene, request }) {
+      const story = await requireOwnedStory(familyId, storyId);
+      const stored = story.scenes?.find((s) => s.id === sceneId);
+      if (!stored) {
+        const err = new Error(`Scene "${sceneId}" not found on story "${storyId}".`);
+        err.statusCode = 404;
+        throw err;
+      }
+      const wish = typeof request === 'string' ? request.trim() : '';
+      if (!wish || wish.length > MAX_REVISION_REQUEST_LENGTH) {
+        throw badRequest(`Say what should change, in 1 to ${MAX_REVISION_REQUEST_LENGTH} characters.`);
+      }
+      const base = scene && typeof scene === 'object' ? scene : stored;
+      if (typeof base.setting !== 'string' || !Array.isArray(base.characters)) {
+        throw badRequest('This scene has no picture details to change.');
+      }
+
+      let proposal;
+      try {
+        proposal = await sceneReviser.revise({ scene: base, storyCharacters: story.storyCharacters ?? [], request: wish });
+      } catch {
+        const err = new Error('Could not change the scene right now. Please try again.');
+        err.statusCode = 502;
+        throw err;
+      }
+      const { visual, characters, setting, time, objects } = proposal;
+      return {
+        ...base,
+        visual,
+        characters,
+        setting,
+        time,
+        objects,
+        id: stored.id,
+        position: stored.position,
+        text: base.text ?? stored.text,
+      };
     },
 
     async approveStoryCharacters({ familyId, storyId, characterIds = [] }) {
