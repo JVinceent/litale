@@ -82,8 +82,10 @@ export default function TopNav({
   onOpenTutorial = null,
 }) {
   const isDark = theme === 'dark';
-  // -1 on the landing page, so every step shows as upcoming.
+  // -1 on the landing page.
   const currentIndex = STEPS.findIndex((step) => step.id === currentStep);
+  // The landing page already shows the four steps in "How it works", so the stepper waits for Steps 1–4.
+  const showStepper = currentIndex !== -1;
 
   return (
     <header className="border-b border-litale-card-line bg-litale-bg/70 backdrop-blur-sm">
@@ -100,7 +102,9 @@ export default function TopNav({
           </button>
 
           {/* Stepper in the centre on wide screens, on every screen (all upcoming on the landing page) */}
-          <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="hidden xl:block" />
+          {showStepper && (
+            <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="hidden xl:block" />
+          )}
 
           <div className="flex shrink-0 items-center gap-2">
             {/* Quick tutorial / how-it-works tour */}
@@ -164,7 +168,9 @@ export default function TopNav({
         </div>
 
         {/* Below xl there isn't room for everything on one line, so the stepper gets its own row */}
-        <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="mt-4 xl:hidden" />
+        {showStepper && (
+          <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="mt-4 xl:hidden" />
+        )}
       </div>
     </header>
   );
