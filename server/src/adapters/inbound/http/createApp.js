@@ -59,6 +59,21 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
     }),
   );
 
+  app.post(
+    '/api/families/join',
+    asyncRoute(async (req, res) => {
+      const user = await authVerifier.verifyUserOnly(req);
+      const joined = await familyService.joinFamilyByCode({
+        userId: user.id,
+        inviteCode: req.body?.inviteCode,
+        displayName: req.body?.displayName || user.name,
+        role: req.body?.role || 'storyteller',
+        voiceId: req.body?.voiceId ?? null,
+      });
+      res.status(200).json(joined);
+    }),
+  );
+
   // ── Family-scoped auth middleware for all remaining /api/* routes ───────────
   app.use(
     '/api',
@@ -81,6 +96,25 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
     }),
   );
 
+  app.patch(
+    '/api/families/me',
+    asyncRoute(async (req, res) => {
+      const updated = await familyService.renameFamily({
+        familyId: req.user.familyId,
+        name: req.body?.name,
+      });
+      res.json(updated);
+    }),
+  );
+
+  app.get(
+    '/api/families/stats',
+    asyncRoute(async (req, res) => {
+      const stats = await familyService.getFamilyStats({ familyId: req.user.familyId });
+      res.json(stats);
+    }),
+  );
+
   app.post(
     '/api/families/members',
     asyncRoute(async (req, res) => {
@@ -92,6 +126,31 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
         voiceId: req.body?.voiceId ?? null,
       });
       res.status(201).json(member);
+    }),
+  );
+
+  app.patch(
+    '/api/families/members/:memberId',
+    asyncRoute(async (req, res) => {
+      const updated = await familyService.updateMember({
+        familyId: req.user.familyId,
+        memberId: req.params.memberId,
+        displayName: req.body?.displayName,
+        role: req.body?.role,
+        voiceId: req.body?.voiceId,
+      });
+      res.json(updated);
+    }),
+  );
+
+  app.delete(
+    '/api/families/members/:memberId',
+    asyncRoute(async (req, res) => {
+      const removed = await familyService.removeMember({
+        familyId: req.user.familyId,
+        memberId: req.params.memberId,
+      });
+      res.json(removed);
     }),
   );
 
@@ -141,6 +200,17 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
         patch: req.body ?? {},
       });
       res.json(saved);
+    }),
+  );
+
+  app.delete(
+    '/api/stories/:id',
+    asyncRoute(async (req, res) => {
+      const removed = await storyService.deleteStory({
+        familyId: req.user.familyId,
+        storyId: req.params.id,
+      });
+      res.json(removed);
     }),
   );
 
