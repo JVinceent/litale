@@ -226,7 +226,7 @@ CLOUDFLARE_ACCOUNT_ID=
 CLOUDFLARE_API_TOKEN=
 ```
 
-### Still Open for Doria
+### Still Open for
 1. ~~Port the image cleanup Python script to a Node ES module implementing `ImageCleaner.clean(imageBytes) -> Uint8Array`.~~ Done: `server/src/adapters/outbound/doria/sharpImageCleaner.js`.
 2. Define the **`FamilyCharacters`** port interface + character tables/migrations (intentionally **omitted** from `server/supabase/schema.sql`).
 3. Confirm whether character reference images (`{familyId}/characters/{characterId}/{lifeStage}_{view}.png`) will be uploaded through `FileStorage` or a dedicated character upload endpoint once `FamilyCharacters` is defined.

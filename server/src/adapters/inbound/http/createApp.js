@@ -308,8 +308,14 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
 
   // Centralized error handler
   app.use((err, _req, res, _next) => {
+    if (err?.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'File is too large. Maximum size is 25 MB.' });
+    }
+    if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+      return res.status(400).json({ error: 'Invalid JSON request body.' });
+    }
     const status = err.statusCode ?? 500;
-    res.status(status).json({
+    return res.status(status).json({
       error: err.message || 'Internal server error',
       ...(err.statusCode && err.code ? { code: err.code } : {}),
       ...(err.statusCode && err.details ? { details: err.details } : {}),

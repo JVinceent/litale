@@ -190,7 +190,10 @@ export default function ScenePopup({
       ref={dialogRef}
       aria-labelledby="scene-popup-title"
       onClose={onClose}
-      onClick={(e) => e.target === dialogRef.current && onClose()}
+      onCancel={(e) => {
+        if (isAsking) e.preventDefault();
+      }}
+      onClick={(e) => e.target === dialogRef.current && !isEditing && !isAsking && onClose()}
       className="m-auto max-h-[92vh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-3xl border border-litale-line bg-litale-card p-0 text-litale-ink shadow-xl backdrop:bg-[#1E2923]/50 backdrop:backdrop-blur-sm"
     >
       <div className="flex flex-col gap-5 p-6 sm:p-8">

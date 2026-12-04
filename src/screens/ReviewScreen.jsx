@@ -190,6 +190,17 @@ export default function ReviewScreen({ story, userName, onSaveDraft, onPrepareFo
   const isDrawing = Boolean(busySceneId);
   const emptyTranscriptError = `${userName}'s words can't be empty. Type them back in, or press Cancel.`;
 
+  // Warn before accidentally closing/reloading while edits are unsaved or a page is being drawn.
+  useEffect(() => {
+    if (!isEditingAnything && !isDrawing) return undefined;
+    const onBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isEditingAnything, isDrawing]);
+
   const say = (message, isError = false) => {
     setError(isError ? message : '');
     setNotice(isError ? '' : message);

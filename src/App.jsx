@@ -31,6 +31,7 @@ export default function App() {
   const [currentStep, setCurrentStep] = useState(firstEntry.step);
   const [stories, setStories] = useState([]);
   const [storiesLoaded, setStoriesLoaded] = useState(false);
+  const [storiesError, setStoriesError] = useState('');
   const [activeStoryId, setActiveStoryId] = useState(firstEntry.storyId);
   // Changes only when another tale is opened, so saving a new draft (which gives it an id)
   // does not reset the Review screen and its open scene popup.
@@ -44,6 +45,22 @@ export default function App() {
   const activeStoryRef = useRef(activeStory);
   activeStoryRef.current = activeStory;
 
+  const loadStories = useCallback(() => {
+    setStoriesLoaded(false);
+    setStoriesError('');
+    return storyUseCases
+      .loadStoryTree()
+      .then((tree) => {
+        setStories(tree);
+      })
+      .catch(() => {
+        setStoriesError("Couldn't open your family library right now. Please check your connection and try again.");
+      })
+      .finally(() => {
+        setStoriesLoaded(true);
+      });
+  }, [storyUseCases]);
+
   useEffect(() => {
     let active = true;
     storyUseCases
@@ -56,9 +73,16 @@ export default function App() {
     storyUseCases
       .loadStoryTree()
       .then((tree) => {
-        if (active) setStories(tree);
+        if (active) {
+          setStories(tree);
+          setStoriesError('');
+        }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (active) {
+          setStoriesError("Couldn't open your family library right now. Please check your connection and try again.");
+        }
+      })
       .finally(() => {
         if (active) setStoriesLoaded(true);
       });
@@ -278,6 +302,8 @@ export default function App() {
           <ReadScreen
             stories={stories}
             isLoading={!storiesLoaded}
+            loadError={storiesError}
+            onRetryLoad={loadStories}
             activeStoryId={activeStoryId}
             voiceId={currentUser.voiceId}
             onSelectStory={handleSelectStory}

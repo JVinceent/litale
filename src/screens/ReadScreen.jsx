@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Palette } from 'lucide-react';
+import { Palette, RefreshCw } from 'lucide-react';
 import Eyebrow from '../components/ui/Eyebrow';
 import PillButton from '../components/ui/PillButton';
 import LanguageToggle from '../components/ui/LanguageToggle';
@@ -75,6 +75,8 @@ function StoryReader({ story, language: chosenLanguage, voiceId, isOpening }) {
 export default function ReadScreen({
   stories,
   isLoading = false,
+  loadError = '',
+  onRetryLoad,
   activeStoryId,
   voiceId = null,
   onSelectStory,
@@ -155,6 +157,18 @@ export default function ReadScreen({
               voiceId={voiceId}
               isOpening={openingId === story.id}
             />
+          ) : loadError ? (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-4 rounded-3xl border border-litale-stop/40 bg-litale-page p-8 text-lg"
+            >
+              <p className="font-medium text-litale-ink">{loadError}</p>
+              {onRetryLoad && (
+                <PillButton variant="secondary" size="md" icon={RefreshCw} onClick={onRetryLoad}>
+                  Try again
+                </PillButton>
+              )}
+            </div>
           ) : (
             <p className="rounded-3xl border border-litale-nook-line bg-litale-page p-8 text-lg">
               {isLoading ? 'Opening your family library…' : 'No finished books yet. Record a tale to make the first one!'}

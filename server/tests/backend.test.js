@@ -327,6 +327,15 @@ test('HTTP adapter: full backend API (families, stories, workflow, coloring page
     const key = encodeURIComponent(`${BUCKETS.RECORDINGS}/${created.audio_path}`);
     const foreignSigned = await fetch(`${base}/api/files/${key}`, { headers: { 'x-dev-family-id': FAM_B } });
     assert.equal(foreignSigned.status, 403);
+
+    // 7. Malformed JSON returns 400 instead of 500
+    const badJsonRes = await fetch(`${base}/api/families`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dev-user-id': USER_NEW },
+      body: '{"broken":',
+    });
+    assert.equal(badJsonRes.status, 400);
+    assert.match((await badJsonRes.json()).error, /Invalid JSON/i);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
