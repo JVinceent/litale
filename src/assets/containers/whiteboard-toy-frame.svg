@@ -1,6 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" >
-  <rect x="2" y="2" width="796" height="516" rx="28" fill="#E5F1DF"/>
-  <path d="M3.25 486 Q3.25 512.75 30 512.75 H770 Q796.75 512.75 796.75 486 V490 Q796.75 516.75 770 516.75 H30 Q3.25 516.75 3.25 490 Z" fill="#C8DEC0"/>
-  <rect x="2" y="2" width="796" height="516" rx="28" fill="none" stroke="#1E2923"/>
-  <rect x="30" y="30" width="740" height="460" rx="18" fill="#FCFDFB" stroke="#1E2923"/>
+<svg viewBox="0 0 800 520" xmlns="http://www.w3.org/2000/svg">
+  <path
+    fill="#E3EFE2"
+    fill-rule="evenodd"
+    d="
+      M30 2
+      H770
+      A28 28 0 0 1 798 30
+      V490
+      A28 28 0 0 1 770 518
+      H30
+      A28 28 0 0 1 2 490
+      V30
+      A28 28 0 0 1 30 2
+      Z
+
+      M46 30
+      H754
+      A16 16 0 0 1 770 46
+      V474
+      A16 16 0 0 1 754 490
+      H46
+      A16 16 0 0 1 30 474
+      V46
+      A16 16 0 0 1 46 30
+      Z
+    "
+  />
+
+  <rect
+    x="2"
+    y="2"
+    width="796"
+    height="516"
+    rx="28"
+    fill="none"
+    stroke="#1E2923"
+    stroke-width="2.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <rect
+    x="30"
+    y="30"
+    width="740"
+    height="460"
+    rx="16"
+    fill="none"
+    stroke="#1E2923"
+    stroke-width="2.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <path
+    d="M14 18 C15 15 18 13 21 14"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    opacity="0.75"
+  />
+
+  <circle
+    cx="15.5"
+    cy="13.5"
+    r="1.6"
+    fill="#FFFFFF"
+    opacity="0.75"
+  />
 </svg>

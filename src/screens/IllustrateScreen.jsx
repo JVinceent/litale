@@ -350,25 +350,21 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
         )}
 
         {/* ── The whiteboard ─────────────────────────────── */}
-        <section aria-label={`Scene ${sceneNumber} · ${stageLabel}`} className="relative">
-          {/* toy whiteboard frame (whiteboard-toy-frame.svg): its writing surface starts
-              30 of 800 units in, so the padding below lines the canvas up with it */}
-          <InlineSvg
-            svg={WHITEBOARD_FRAME}
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-0 h-full w-full dark:brightness-[0.88] [&_*]:[vector-effect:non-scaling-stroke]"
-          />
-          <div className="relative px-[3.75%] py-[4.5%]">
-            <div
-              className={`relative w-full overflow-hidden rounded-2xl shadow-[inset_0_1px_6px_rgba(30,41,35,0.10)] ${
-                isCanvasMode
-                  ? 'aspect-[4/3] bg-[#FCFDFB] dark:brightness-[0.88]'
-                  : 'min-h-[300px] bg-litale-board sm:aspect-[4/3] sm:min-h-0'
-              }`}
-            >
-              <div className={isCanvasMode ? 'absolute inset-0' : 'h-full sm:absolute sm:inset-0 sm:overflow-y-auto'}>
-                {renderStage()}
-              </div>
+        <section aria-label={`Scene ${sceneNumber} · ${stageLabel}`} className="flex flex-col gap-4">
+          {/* The board keeps whiteboard-toy-frame.svg's own 800 × 520 shape, so the frame never
+              stretches and nothing outside its rounded border is painted. */}
+          <div className="relative aspect-[800/520] w-full bg-transparent">
+            {/* The writing surface fills the frame's 740 × 460 cutout behind a uniform 30-unit
+                bezel: 30/800 = 3.75%, 30/520 = 5.77%, 740/800 = 92.5%, 460/520 = 88.46%. */}
+            <div className="absolute left-[3.75%] top-[5.77%] h-[88.46%] w-[92.5%] overflow-hidden rounded-[14px] bg-white dark:brightness-[0.88]">
+              {isCanvasMode ? (
+                // Every drawing layer is 4:3 (1000×750 strokes, 400×300 art, generated pages),
+                // so the canvas keeps 4:3 and sits centred on the white board. Pointer math
+                // (clientX/Y over getBoundingClientRect) then maps 1:1 onto its pixel buffer.
+                <div className="relative mx-auto aspect-[4/3] h-full max-w-full">{renderStage()}</div>
+              ) : (
+                <div className="absolute inset-0 overflow-y-auto bg-litale-board">{renderStage()}</div>
+              )}
 
               {mode === 'draw' && (
                 <button
@@ -390,6 +386,13 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
                 </button>
               )}
             </div>
+
+            {/* whiteboard-toy-frame.svg on top: its cutout is see-through, so the 2.5px inner ink
+                border sits right on the drawing area's edge. Clicks pass through to the canvas. */}
+            <InlineSvg
+              svg={WHITEBOARD_FRAME}
+              className="pointer-events-none absolute inset-0 z-10 h-full w-full dark:brightness-[0.88] [&_*]:[vector-effect:non-scaling-stroke]"
+            />
           </div>
 
           {isCanvasMode && (
