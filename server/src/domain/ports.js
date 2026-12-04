@@ -12,7 +12,7 @@
  *   - sceneDivider:          divide(transcript) -> Scenes
  *   - illustrationGenerator: generate(prompt, referenceImages) -> Uint8Array | { bytes, model?, seed?, width?, height? }
  *   - imageCleaner:          clean(imageBytes) -> Uint8Array (PNG bytes)
- *   - scenePromptBuilder:    build(scene, storyCharacters, cast) -> { prompt, references, notes }
+ *   - scenePromptBuilder:    build(scene, storyCharacters, cast) -> { prompt, references, characters, notes }
  *   - builtinCharacterFaces: load(design, lifeStage) -> Uint8Array (PNG face reference)
  *   - sceneReviser:          revise({ scene, storyCharacters, request }) -> picture details
  *                            ({ visual, characters, setting, time, objects })

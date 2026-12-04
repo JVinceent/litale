@@ -42,6 +42,7 @@ export function createStoryService({
   scenePromptBuilder,
   builtinCharacterFaces,
   sceneReviser,
+  sendBuiltinFaces = false,
   signedUrlTtlSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS,
 }) {
   assertPort('storyRepository', storyRepository);
@@ -95,8 +96,8 @@ export function createStoryService({
    * Scenes from the real SceneDivider carry structured details (`setting`, `characters`).
    * Their prompt comes from the ScenePromptBuilder and their reference images from the
    * reviewer's `cast`: [{ storyCharacterId: 'char_001', characterId?, design, lifeStage }].
-   * With `characterId` the face is the saved character's stored image; without it, the
-   * built-in face for that design and life stage is used.
+   * With `characterId` the face is the saved character's stored image. Without it, the person
+   * is described in words only, or by the built-in face when `sendBuiltinFaces` is on.
    * Older scenes without those details keep the previous behaviour (`visual` + `referencePaths`).
    *
    * Each reference is either { path } (private storage) or { design, lifeStage } (built-in).
@@ -117,7 +118,14 @@ export function createStoryService({
 
     const byStoryId = new Map(cast.map((c) => [c.storyCharacterId, c]));
     const castByStoryId = Object.fromEntries(
-      cast.map((c) => [c.storyCharacterId, { design: c.design, lifeStage: c.lifeStage ?? c.life_stage }]),
+      cast.map((c) => [
+        c.storyCharacterId,
+        {
+          design: c.design,
+          lifeStage: c.lifeStage ?? c.life_stage,
+          reference: Boolean(c.characterId) || sendBuiltinFaces,
+        },
+      ]),
     );
     let built;
     try {
@@ -126,16 +134,16 @@ export function createStoryService({
       throw badRequest(err.message);
     }
 
-    const picked = built.references.map((r) => ({ ...r, characterId: byStoryId.get(r.characterId).characterId ?? null }));
+    const savedId = (storyCharacterId) => byStoryId.get(storyCharacterId).characterId ?? null;
     return {
       prompt: built.prompt,
-      references: picked.map(({ characterId, design, lifeStage, view }) =>
-        characterId
-          ? { path: characterRefPath({ familyId, characterId, lifeStage, view }) }
+      references: built.references.map(({ characterId, design, lifeStage, view }) =>
+        savedId(characterId)
+          ? { path: characterRefPath({ familyId, characterId: savedId(characterId), lifeStage, view }) }
           : { design, lifeStage },
       ),
-      characters: picked.map(({ characterId, design, lifeStage }) => ({
-        characterId: characterId ?? `builtin:${design}`,
+      characters: built.characters.map(({ characterId, design, lifeStage }) => ({
+        characterId: savedId(characterId) ?? `builtin:${design}`,
         lifeStage,
       })),
     };

@@ -24,6 +24,9 @@ import { createScenePromptBuilder } from '../adapters/outbound/doria/scenePrompt
 import { createSharpImageCleaner } from '../adapters/outbound/doria/sharpImageCleaner.js';
 import { createBuiltinCharacterFaces } from '../adapters/outbound/doria/builtinCharacterFaces.js';
 
+// The approved line thickness of a coloring page, in pixels on a 1024 px wide page.
+const PAGE_LINE_WIDTH = 7;
+
 /**
  * Backend Composition Root.
  *
@@ -86,7 +89,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
       })
       : createFakeIllustrationGenerator(),
     // No API, but it needs a real image: the fake generator returns placeholder bytes.
-    imageCleaner: useCloudflare ? createSharpImageCleaner() : createFakeImageCleaner(),
+    imageCleaner: useCloudflare ? createSharpImageCleaner({ lineWidth: PAGE_LINE_WIDTH }) : createFakeImageCleaner(),
     scenePromptBuilder: createScenePromptBuilder(), // no API, so no fake needed
     builtinCharacterFaces: createBuiltinCharacterFaces(), // approved faces shipped in server/assets
 
@@ -103,6 +106,8 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     scenePromptBuilder: ports.scenePromptBuilder,
     builtinCharacterFaces: ports.builtinCharacterFaces,
     sceneReviser: ports.sceneReviser,
+    // Off by default: the built-in faces are drawn in a different style from the page style.
+    sendBuiltinFaces: env.SEND_BUILTIN_FACES === 'true',
     signedUrlTtlSeconds,
   });
 

@@ -57,3 +57,31 @@ test('ImageCleaner: hollow 0 keeps solid areas; bad input and options are reject
   assert.throws(() => createSharpImageCleaner({ threshold: 0 }), /threshold/);
   assert.throws(() => createSharpImageCleaner({ hollow: 4 }), /hollow/);
 });
+
+test('ImageCleaner: lineWidth thickens thin lines to the target and leaves thicker ones alone', async () => {
+  const page = (lineWidth) => {
+    const pixels = Buffer.alloc(120 * 90, 255);
+    for (let y = 10; y < 80; y++) for (let x = 50; x < 50 + lineWidth; x++) pixels[y * 120 + x] = 0;
+    return sharp(pixels, { raw: { width: 120, height: 90, channels: 1 } }).png().toBuffer();
+  };
+  const widthOf = async (bytes) => {
+    const { at } = await readGray(bytes);
+    return Array.from({ length: 120 }, (_, x) => at(x, 45)).filter((v) => v === 0).length;
+  };
+  const cleaner = createSharpImageCleaner({ lineWidth: 7 });
+
+  assert.equal(await widthOf(await cleaner.clean(await page(6))), 7);
+  assert.equal(await widthOf(await cleaner.clean(await page(5))), 7);
+  assert.equal(await widthOf(await cleaner.clean(await page(8))), 8, 'lines are never made thinner');
+  assert.equal(await widthOf(await cleaner.clean(await page(1))), 4, 'growth is limited, so details do not fill in');
+  assert.equal(await widthOf(await createSharpImageCleaner().clean(await page(6))), 6, 'off by default');
+
+  const result = await cleaner.clean(await page(6));
+  const { data, info } = await sharp(result).greyscale().raw().toBuffer({ resolveWithObject: true });
+  assert.deepEqual([info.width, info.height], [120, 90]);
+  assert.ok(data.every((v) => v === 0 || v === 255), 'still only black and white');
+
+  const blank = await sharp({ create: { width: 20, height: 20, channels: 3, background: '#fff' } }).png().toBuffer();
+  assert.equal((await readGray(await cleaner.clean(blank))).at(10, 10), 255);
+  assert.throws(() => createSharpImageCleaner({ lineWidth: -1 }), /lineWidth/);
+});

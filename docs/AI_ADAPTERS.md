@@ -68,21 +68,26 @@ The API adapters use Node's built-in `fetch`, `FormData` and `Blob` (Node 18 or 
 - Output is a JPEG, 1024×768 (landscape).
 - Each call uses a new random seed, so regenerating gives a different picture.
 
-**`scenePromptBuilder.build(scene, storyCharacters, cast)`** → `{ prompt, references, notes }`
+**`scenePromptBuilder.build(scene, storyCharacters, cast)`** → `{ prompt, references, characters, notes }`
 - `cast` is chosen by a person: `{ char_001: { design: 'female', lifeStage: 'adult' }, ... }`.
   Ages always come from `cast`, because the model's ages are often wrong. `notes` lists where
   the model suggested a different age.
 - `references` is the ordered list of images to send, `{ characterId, design, lifeStage,
   view: 'face' }`, which maps to `characterRefPath({ familyId, characterId, lifeStage, view })`.
-- The prompt applies the agreed page style: clean medium-weight outlines, white inside every
-  shape, simple layered background, landscape.
+- The prompt applies the agreed page style (`PAGE_STYLE`): simple kawaii line art, thick rounded
+  outlines, chubby characters with dot eyes, few objects, lots of white space, landscape.
+- `characters` lists everyone in the scene. A cast entry with `reference: false` is described in
+  words only and has no entry in `references`.
 
 **`imageCleaner.clean(imageBytes)`** → grayscale PNG `Uint8Array`, same size as the input
 - Pixels darker than 100 (of 255) become black, all others white, so gray and light color fill
   disappear.
 - Solid black areas 13 pixels wide or more keep only their outline; thinner lines stay as they
-  are. Both settings can be changed: `createSharpImageCleaner({ threshold, hollow })`.
-- It gives the same result, pixel for pixel, as the cleanup script used in the experiments.
+  are. Both settings can be changed: `createSharpImageCleaner({ threshold, hollow, lineWidth })`.
+- `lineWidth` (the app uses 7) thickens a page whose typical line is thinner, by at most 3 pixels.
+  Lines are never made thinner. Diagonal lines can measure about 1 pixel more.
+- With `lineWidth` off (the default), it gives the same result, pixel for pixel, as the cleanup
+  script used in the experiments.
 
 **`sceneReviser.revise({ scene, storyCharacters, request })`** → `{ visual, characters, setting, time, objects }`
 - `request` is the parent's own words, such as "Lolo should be driving the jeep". Only what it
@@ -111,9 +116,11 @@ The API adapters use Node's built-in `fetch`, `FormData` and `Blob` (Node 18 or 
    (1024×768). A person in the scene without a `cast` entry returns **400**.
    - With `characterId`: the saved character's image at
      `characterRefPath({ familyId, characterId, lifeStage, view: "face" })`.
-   - Without `characterId`: the built-in face for that `design` and `lifeStage`, from
-     `server/assets/characters/{design}/{lifeStage}_face.png`. The page records it as
-     `builtin:female` or `builtin:male`. This needs no uploads, so it works in memory mode:
+   - Without `characterId`: the person is described in words only, because the built-in faces are
+     drawn in a different style from the page style. Set `SEND_BUILTIN_FACES=true` to send the
+     face from `server/assets/characters/{design}/{lifeStage}_face.png` instead. Either way the
+     page records `builtin:female` or `builtin:male`. This needs no uploads, so it works in
+     memory mode:
      ```json
      { "cast": [{ "storyCharacterId": "char_002", "design": "male", "lifeStage": "elderly" }] }
      ```
