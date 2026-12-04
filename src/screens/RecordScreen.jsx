@@ -35,6 +35,17 @@ export default function RecordScreen({ userName, onSaveRecording }) {
     if (isActive && document.activeElement === document.body) document.getElementById('stop-save')?.focus();
   }, [isActive]);
 
+  // Warn before accidentally refreshing or closing the tab with an unsaved recording.
+  useEffect(() => {
+    if (!isActive || isSaving) return undefined;
+    const onBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isActive, isSaving]);
+
   // What Pagong says after trying to start: listening, or why the microphone is not.
   const startedMessage = (result) => {
     if (result?.fallbackReason === 'permission-denied') return MASCOT_MESSAGES.micBlocked(userName);

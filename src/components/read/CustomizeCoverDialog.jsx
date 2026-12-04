@@ -23,6 +23,7 @@ export default function CustomizeCoverDialog({ story, focusTitle = false, onClos
   const [theme, setTheme] = useState(null);
   const [sticker, setSticker] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState('');
   const isOpen = Boolean(story);
 
   useEffect(() => {
@@ -32,6 +33,7 @@ export default function CustomizeCoverDialog({ story, focusTitle = false, onClos
       setTitle(story.title);
       setTheme(story.cover?.theme ?? null);
       setSticker(story.cover?.sticker ?? null);
+      setError('');
       if (!dialog.open) dialog.showModal();
       if (focusTitle) {
         requestAnimationFrame(() => {
@@ -47,10 +49,13 @@ export default function CustomizeCoverDialog({ story, focusTitle = false, onClos
 
   const handleSave = async (event) => {
     event.preventDefault();
+    setError('');
     setIsSaving(true);
     try {
       await onSave({ title: title.trim() || story.title, cover: { theme, sticker } });
       onClose();
+    } catch (err) {
+      setError(err?.message || "Couldn't save your cover right now. Please try again.");
     } finally {
       setIsSaving(false);
     }
@@ -62,7 +67,11 @@ export default function CustomizeCoverDialog({ story, focusTitle = false, onClos
     <dialog
       ref={dialogRef}
       onClose={onClose}
-      onCancel={onClose}
+      onCancel={(e) => {
+        if (isSaving) e.preventDefault();
+        else onClose();
+      }}
+      onClick={(e) => e.target === dialogRef.current && !isSaving && onClose()}
       aria-labelledby="cover-dialog-title"
       className="w-[calc(100%-2rem)] max-w-3xl rounded-3xl border border-litale-line bg-litale-card p-0 text-litale-ink shadow-xl backdrop:bg-[#1E2923]/50"
     >
@@ -171,8 +180,14 @@ export default function CustomizeCoverDialog({ story, focusTitle = false, onClos
             </div>
           </div>
 
+          {error && (
+            <p role="alert" className="mt-5 text-base font-semibold text-litale-ink">
+              {error}
+            </p>
+          )}
+
           <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <PillButton variant="secondary" size="md" icon={X} onClick={onClose}>
+            <PillButton variant="secondary" size="md" icon={X} onClick={onClose} disabled={isSaving}>
               Cancel
             </PillButton>
             <PillButton type="submit" variant="primary" size="md" icon={Save} busy={isSaving}>

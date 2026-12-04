@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppServices } from '../adapters/inbound/AppServicesContext';
+import { pickWarmVoice } from '../domain/readAloudVoice';
 
 const RATE = 0.85; // warm, unhurried pace for early readers
 const SCENE_PAUSE_MS = 700; // little breath between pages
@@ -16,16 +17,8 @@ const estimateWordMs = (word) => {
 };
 
 // Tagalog prefers a Filipino voice when the device has one, else falls back to English.
-function pickWarmVoice(language = 'en') {
-  const all = window.speechSynthesis.getVoices();
-  if (language === 'tl') {
-    const filipino = all.find((v) => /^(fil|tl)/i.test(v.lang ?? ''));
-    if (filipino) return filipino;
-  }
-  const voices = all.filter((v) => v.lang?.toLowerCase().startsWith('en'));
-  const warm = /(samantha|karen|moira|tessa|serena|aria|jenny|libby|sonia|zira|female)/i;
-  return voices.find((v) => warm.test(v.name)) ?? voices.find((v) => v.default) ?? voices[0] ?? null;
-}
+const pickDeviceVoice = (language = 'en') =>
+  pickWarmVoice(language, canSpeak ? window.speechSynthesis.getVoices() : []);
 
 /**
  * Reads a story aloud scene by scene and reports which word is being spoken.
@@ -66,7 +59,19 @@ export function useReadAloud(scenes, { storyId, language = 'en', voiceId = null 
     }
   };
 
-  useEffect(() => stopOutput, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (canSpeak) {
+      // Prime Chrome/Edge async voice list before the first Play tap.
+      window.speechSynthesis.getVoices();
+      const onVoicesChanged = () => window.speechSynthesis.getVoices();
+      window.speechSynthesis.addEventListener?.('voiceschanged', onVoicesChanged);
+      return () => {
+        window.speechSynthesis.removeEventListener?.('voiceschanged', onVoicesChanged);
+        stopOutput();
+      };
+    }
+    return stopOutput;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Language switched: restart the current page in the new words.
   const scenesRef = useRef(scenes);
@@ -174,7 +179,7 @@ export function useReadAloud(scenes, { storyId, language = 'en', voiceId = null 
 
     const utterance = new SpeechSynthesisUtterance(rest.join(' '));
     utterance.rate = RATE;
-    const voice = pickWarmVoice(language);
+    const voice = pickDeviceVoice(language);
     if (voice) {
       utterance.voice = voice;
       utterance.lang = voice.lang;

@@ -118,7 +118,8 @@ export function createSupabaseStoryRepository(supabase) {
       objects: scene.objects ?? [],
       details: scene.details ?? {},
     }));
-    const { error } = await supabase.from('scenes').upsert(rows, { onConflict: 'id' });
+    if (!rows.length) return;
+    const { error } = await supabase.from('scenes').upsert(rows, { onConflict: 'story_id,position' });
     if (error) throw new Error(`Supabase scenes upsert failed: ${error.message}`);
   };
 

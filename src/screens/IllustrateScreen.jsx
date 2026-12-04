@@ -80,8 +80,10 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
   const [sceneIndex, setSceneIndex] = useState(0);
   const [artwork, setArtwork] = useState(() => story?.illustrations ?? {});
   const [isSaving, setIsSaving] = useState(false);
-  // "sceneId:mode" → snapshots to step back through
+  const [saveError, setSaveError] = useState('');
+  // "sceneId:mode" → undo & redo snapshots
   const [history, setHistory] = useState({});
+  const [redoHistory, setRedoHistory] = useState({});
 
   // The child's work is saved a few seconds after each change, and when the screen closes.
   const autosave = useAutosave(artwork, (illustrations) => onAutosave?.(illustrations), {
@@ -116,23 +118,37 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
       return { ...prev, [sceneId]: { ...current, ...change(current) } };
     });
 
-  // Every coloring/drawing change saves a snapshot first, so it can be undone.
+  // Every coloring/drawing change saves a snapshot first, so it can be undone (and clears redo).
   const changeCanvasArt = (kind, change) => {
     const key = `${scene.id}:${kind}`;
     const before = SNAPSHOT[kind](art);
     setHistory((prev) => ({ ...prev, [key]: [...(prev[key] ?? []), before].slice(-MAX_UNDO) }));
+    setRedoHistory((prev) => (prev[key]?.length ? { ...prev, [key]: [] } : prev));
     updateArt(scene.id, change);
   };
 
   const historyKey = `${scene.id}:${mode}`;
   const canUndo = (history[historyKey]?.length ?? 0) > 0;
+  const canRedo = (redoHistory[historyKey]?.length ?? 0) > 0;
 
   const handleUndo = () => {
     const stack = history[historyKey];
-    if (!stack?.length) return;
+    if (!stack?.length || !SNAPSHOT[mode]) return;
     const previous = stack[stack.length - 1];
+    const current = SNAPSHOT[mode](art);
     setHistory((prev) => ({ ...prev, [historyKey]: stack.slice(0, -1) }));
+    setRedoHistory((prev) => ({ ...prev, [historyKey]: [...(prev[historyKey] ?? []), current].slice(-MAX_UNDO) }));
     updateArt(scene.id, () => previous);
+  };
+
+  const handleRedo = () => {
+    const stack = redoHistory[historyKey];
+    if (!stack?.length || !SNAPSHOT[mode]) return;
+    const next = stack[stack.length - 1];
+    const current = SNAPSHOT[mode](art);
+    setRedoHistory((prev) => ({ ...prev, [historyKey]: stack.slice(0, -1) }));
+    setHistory((prev) => ({ ...prev, [historyKey]: [...(prev[historyKey] ?? []), current].slice(-MAX_UNDO) }));
+    updateArt(scene.id, () => next);
   };
 
   const canClear =
@@ -175,16 +191,23 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
       pageFills: clearedFill ? [...cur.pageFills, clearedFill] : cur.pageFills,
     }));
 
-  // Ctrl/Cmd + Z while coloring or drawing (not while typing in a box).
+  // Ctrl/Cmd + Z (Undo) and Ctrl/Cmd + Shift + Z / Ctrl + Y (Redo) while coloring or drawing.
   const undoRef = useRef(handleUndo);
+  const redoRef = useRef(handleRedo);
   undoRef.current = handleUndo;
+  redoRef.current = handleRedo;
   useEffect(() => {
     if (!isCanvasMode) return undefined;
     const onKeyDown = (event) => {
       const typing = /^(INPUT|TEXTAREA)$/.test(event.target.tagName);
-      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !typing) {
+      if (typing || !(event.ctrlKey || event.metaKey)) return;
+      const key = event.key.toLowerCase();
+      if (key === 'z' && !event.shiftKey) {
         event.preventDefault();
         undoRef.current();
+      } else if ((key === 'z' && event.shiftKey) || key === 'y') {
+        event.preventDefault();
+        redoRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -192,11 +215,14 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
   }, [isCanvasMode]);
 
   const handleDone = async () => {
+    setSaveError('');
     setIsSaving(true);
     try {
       // Let any autosave finish first, so the finished book is the last thing saved.
       await autosave.flush();
       await onDone({ scenes, illustrations: artwork });
+    } catch (err) {
+      setSaveError(err?.message || "Couldn't save your finished artwork right now. Please try again.");
     } finally {
       setIsSaving(false);
     }
@@ -350,6 +376,8 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
               onSelectSize={setBrushSize}
               onUndo={handleUndo}
               canUndo={canUndo}
+              onRedo={handleRedo}
+              canRedo={canRedo}
               onClear={handleClear}
               canClear={canClear}
             />
@@ -358,6 +386,11 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
 
         <div className="flex flex-col gap-4">
           <SceneSwitcher scenes={scenes} selectedIndex={sceneIndex} onSelect={setSceneIndex} startedIds={startedIds} />
+          {saveError && (
+            <p role="alert" className="rounded-2xl border border-litale-stop/40 bg-litale-card px-3 py-2 text-center text-base font-medium text-litale-ink">
+              {saveError}
+            </p>
+          )}
           {autosaveStatus !== 'idle' && (
             <p role="status" aria-live="polite" className="text-center text-base text-litale-ink/70 lg:mt-auto">
               {AUTOSAVE_LABELS[autosaveStatus]}
@@ -368,7 +401,7 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
             icon={Check}
             onClick={handleDone}
             busy={isSaving}
-            className={`w-full ${autosaveStatus === 'idle' ? 'lg:mt-auto' : ''}`}
+            className={`w-full ${autosaveStatus === 'idle' && !saveError ? 'lg:mt-auto' : ''}`}
           >
             {isSaving ? 'Saving…' : 'Done'}
           </PillButton>

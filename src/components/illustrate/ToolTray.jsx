@@ -1,4 +1,4 @@
-import { Trash2, Undo2 } from 'lucide-react';
+import { Redo2, Trash2, Undo2 } from 'lucide-react';
 import { BRUSH_SIZES, MODE_TOOLS } from '../../constants/illustrate';
 
 const Divider = () => <span aria-hidden="true" className="hidden h-12 w-px shrink-0 bg-litale-line sm:block" />;
@@ -18,7 +18,20 @@ const actionButton =
  * colour is shown by the ticked swatch in the colour dock.)
  * Only shown in Color and Draw modes.
  */
-export default function ToolTray({ mode, tool, onSelectTool, color, size, onSelectSize, onUndo, canUndo, onClear, canClear }) {
+export default function ToolTray({
+  mode,
+  tool,
+  onSelectTool,
+  color,
+  size,
+  onSelectSize,
+  onUndo,
+  canUndo,
+  onRedo,
+  canRedo = false,
+  onClear,
+  canClear,
+}) {
   const tools = MODE_TOOLS[mode];
 
   return (
@@ -92,6 +105,19 @@ export default function ToolTray({ mode, tool, onSelectTool, color, size, onSele
           <Undo2 aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
           Undo
         </button>
+        {onRedo && (
+          <button
+            type="button"
+            onClick={onRedo}
+            disabled={!canRedo}
+            aria-keyshortcuts="Control+Shift+Z Control+Y"
+            title="Redo (Ctrl+Y)"
+            className={actionButton}
+          >
+            <Redo2 aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
+            Redo
+          </button>
+        )}
         <button type="button" onClick={onClear} disabled={!canClear} title="Clear this page (you can undo it)" className={actionButton}>
           <Trash2 aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
           Clear

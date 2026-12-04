@@ -115,36 +115,44 @@ export default function PageColoringStage({
     onAddStroke(stroke, point ? { ...point, color: PAPER } : null);
   };
 
+  const stageStyle = page ? { aspectRatio: `${page.width} / ${page.height}` } : undefined;
+
   return (
-    <div className="relative h-full w-full" role={readOnly ? 'img' : 'group'} aria-label={label}>
-      <canvas
-        ref={canvasRef}
-        width={page?.width ?? 1024}
-        height={page?.height ?? 768}
-        onClick={handleTap}
-        aria-hidden="true"
-        className={`absolute inset-0 h-full w-full bg-white ${!readOnly && isFill ? 'cursor-pointer' : ''}`}
-      />
+    <div
+      className="relative flex h-full w-full items-center justify-center bg-white"
+      role={readOnly ? 'img' : 'group'}
+      aria-label={label}
+    >
+      <div className="relative max-h-full max-w-full" style={stageStyle ?? { width: '100%', height: '100%' }}>
+        <canvas
+          ref={canvasRef}
+          width={page?.width ?? 1024}
+          height={page?.height ?? 768}
+          onClick={handleTap}
+          aria-hidden="true"
+          className={`block h-full w-full bg-white ${!readOnly && isFill ? 'touch-none cursor-pointer' : ''}`}
+        />
 
-      <StrokeCanvas
-        strokes={strokes}
-        onAddStroke={handleStroke}
-        color={color}
-        size={size}
-        erase={isEraser}
-        enabled={!readOnly && !isFill}
-        label="Crayon layer"
-        className="absolute inset-0 h-full w-full"
-      />
+        <StrokeCanvas
+          strokes={strokes}
+          onAddStroke={handleStroke}
+          color={color}
+          size={size}
+          erase={isEraser}
+          enabled={!readOnly && !isFill}
+          label="Crayon layer"
+          className="absolute inset-0 h-full w-full"
+        />
 
-      <img
-        src={pageUrl}
-        alt=""
-        draggable={false}
-        crossOrigin="anonymous"
-        className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain"
-        style={{ mixBlendMode: 'multiply' }}
-      />
+        <img
+          src={pageUrl}
+          alt=""
+          draggable={false}
+          crossOrigin="anonymous"
+          className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain"
+          style={{ mixBlendMode: 'multiply' }}
+        />
+      </div>
 
       {!page && !readOnly && (
         <span className="pointer-events-none absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-litale-card/90 px-4 py-2 text-base font-semibold text-litale-forest">
