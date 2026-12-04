@@ -7,7 +7,7 @@ const HOW_IT_WORKS = [
     number: 1,
     title: 'Record',
     icon: MicIcon,
-    text: 'Lola tells a memory in her own voice while Pagong listens.',
+    text: 'Lola tells a memory in her own voice while Toto listens.',
   },
   {
     number: 2,

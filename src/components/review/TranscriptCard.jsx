@@ -32,7 +32,7 @@ export default function TranscriptCard({ userName, paragraphs, editText, onEdit,
       ) : isEditing ? (
         <div className="mt-5 flex flex-1 animate-fade-in flex-col gap-4">
           <label htmlFor="transcript-editor" className="text-base font-semibold text-litale-forest-muted">
-            Fix any words Pagong heard wrong. Leave an empty line between paragraphs.
+            Fix any words Toto heard wrong. Leave an empty line between paragraphs.
           </label>
           <textarea
             id="transcript-editor"
