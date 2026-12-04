@@ -19,6 +19,7 @@ import { createGroqSpeechToText } from '../adapters/outbound/doria/groqSpeechToT
 import { createGroqSceneDivider } from '../adapters/outbound/doria/groqSceneDivider.js';
 import { createCloudflareIllustrationGenerator } from '../adapters/outbound/doria/cloudflareIllustrationGenerator.js';
 import { createScenePromptBuilder } from '../adapters/outbound/doria/scenePromptBuilder.js';
+import { createSharpImageCleaner } from '../adapters/outbound/doria/sharpImageCleaner.js';
 
 /**
  * Backend Composition Root.
@@ -26,7 +27,8 @@ import { createScenePromptBuilder } from '../adapters/outbound/doria/scenePrompt
  * - STORAGE_MODE=memory (default): zero-setup local dev & automated tests.
  * - STORAGE_MODE=supabase: real Supabase Postgres + Auth + private Storage signed URLs.
  * - Doria's pure data/bytes AI adapters are used when their API keys are set
- *   (GROQ_API_KEY; CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN). Without keys the fake
+ *   (GROQ_API_KEY; CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN, which also switch on the
+ *   image cleaner). Without keys the fake
  *   adapters stay in place, so local dev and tests run offline. `overrides` still wins.
  */
 export function createBackendContainer({ env = process.env, overrides = {} } = {}) {
@@ -56,6 +58,8 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     authVerifier = createMemoryAuthVerifier({ familyRepository });
   }
 
+  const useCloudflare = Boolean(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN);
+
   const ports = {
     storyRepository,
     familyRepository,
@@ -69,13 +73,14 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     sceneDivider: env.GROQ_API_KEY
       ? createGroqSceneDivider({ apiKey: env.GROQ_API_KEY })
       : createFakeSceneDivider(),
-    illustrationGenerator: env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN
+    illustrationGenerator: useCloudflare
       ? createCloudflareIllustrationGenerator({
         accountId: env.CLOUDFLARE_ACCOUNT_ID,
         token: env.CLOUDFLARE_API_TOKEN,
       })
       : createFakeIllustrationGenerator(),
-    imageCleaner: createFakeImageCleaner(), // real cleanup not ported yet
+    // No API, but it needs a real image: the fake generator returns placeholder bytes.
+    imageCleaner: useCloudflare ? createSharpImageCleaner() : createFakeImageCleaner(),
     scenePromptBuilder: createScenePromptBuilder(), // no API, so no fake needed
 
     ...overrides,
