@@ -225,6 +225,31 @@ export function useReadAloud(scenes, { storyId, language = 'en', voiceId = null 
     else playScene(sceneIndex, Math.max(wordIndex, 0));
   };
 
+  // A child taps a word: the stone moves there. While playing, reading carries on
+  // from that word; while paused, the word alone is spoken as a preview.
+  const stepToWord = (index) => {
+    const words = sceneWords[sceneIndex];
+    if (!words || index < 0 || index >= words.length) return;
+    if (isPlaying) {
+      playScene(sceneIndex, index);
+      return;
+    }
+    stopOutput();
+    setIsFinished(false);
+    setWordIndex(index);
+    if (!canSpeak) return;
+    const utterance = new SpeechSynthesisUtterance(words[index].replace(/[^\p{L}\p{N}'-]/gu, ''));
+    utterance.rate = RATE;
+    const voice = pickDeviceVoice(language);
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else if (language === 'tl') {
+      utterance.lang = 'fil-PH';
+    }
+    window.speechSynthesis.speak(utterance);
+  };
+
   const goToScene = (index) => {
     stopOutput();
     setIsPlaying(false);
@@ -240,7 +265,7 @@ export function useReadAloud(scenes, { storyId, language = 'en', voiceId = null 
       ? (wordsBefore + (wordIndex >= 0 ? wordIndex + 1 : 0)) / totalWords
       : 0;
 
-  return { sceneIndex, wordIndex, isPlaying, isFinished, progress, toggle, goToScene, sceneWords };
+  return { sceneIndex, wordIndex, isPlaying, isFinished, progress, toggle, goToScene, stepToWord, sceneWords };
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
