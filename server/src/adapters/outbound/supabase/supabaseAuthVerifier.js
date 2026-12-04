@@ -9,6 +9,7 @@ export function createSupabaseAuthVerifier(supabase) {
     if (!token) {
       const err = new Error('Missing Bearer token.');
       err.statusCode = 401;
+      err.code = 'UNAUTHORIZED';
       throw err;
     }
 
@@ -16,11 +17,13 @@ export function createSupabaseAuthVerifier(supabase) {
     if (userErr || !userData?.user) {
       const err = new Error('Invalid or expired session token.');
       err.statusCode = 401;
+      err.code = 'UNAUTHORIZED';
       throw err;
     }
 
     return {
       id: userData.user.id,
+      email: userData.user.email ?? null,
       name: userData.user.user_metadata?.name || userData.user.email || 'Storyteller',
     };
   };
@@ -41,11 +44,13 @@ export function createSupabaseAuthVerifier(supabase) {
       if (memErr || !membership) {
         const err = new Error('User does not belong to a family yet. Create or join a family first.');
         err.statusCode = 403;
+        err.code = 'NO_FAMILY';
         throw err;
       }
 
       return {
         id: user.id,
+        email: user.email,
         familyId: membership.family_id,
         name: membership.display_name || user.name,
         voiceId: membership.voice_id ?? null,

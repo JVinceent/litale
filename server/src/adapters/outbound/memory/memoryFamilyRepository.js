@@ -169,7 +169,9 @@ export function createMemoryFamilyRepository({ storyRepository = null } = {}) {
       };
     },
 
-    findMembershipByUserId(userId) {
+    findMembershipByUserId(userIdOrObj) {
+      const userId = typeof userIdOrObj === 'string' ? userIdOrObj : userIdOrObj?.userId;
+      if (!userId) return null;
       for (const list of members.values()) {
         const match = list.find((m) => m.userId === userId);
         if (match) return clone(match);

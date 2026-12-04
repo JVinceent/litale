@@ -1,4 +1,5 @@
 import { createStoryUseCases } from '../application/storyUseCases.js';
+import { createAuthUseCases } from '../application/authUseCases.js';
 import { createMockStoryRepository } from '../adapters/outbound/mock/mockStoryRepository.js';
 import { createMockAuthAdapter } from '../adapters/outbound/mock/mockAuthAdapter.js';
 import { createMockFileStorage } from '../adapters/outbound/mock/mockFileStorage.js';
@@ -13,6 +14,7 @@ import { createMockColoringPages } from '../adapters/outbound/mock/mockColoringP
 import { createHttpSceneAssistant } from '../adapters/outbound/http/httpSceneAssistant.js';
 import { createMockSceneAssistant } from '../adapters/outbound/mock/mockSceneAssistant.js';
 import { createMediaRecorderAdapter } from '../adapters/outbound/browser/mediaRecorderAdapter.js';
+import { createSessionStore } from '../adapters/outbound/browser/sessionStore.js';
 import {
   createFakeFamilyCharacters,
   createFakeIllustrationGenerator,
@@ -40,15 +42,18 @@ function readEnv(env) {
 export function createAppServices({
   env = import.meta.env ?? {},
   getAuthToken = null,
+  sessionStore = null,
   fetchImpl,
   overrides = {},
 } = {}) {
   const config = readEnv(env);
   const useHttp = config.apiMode === 'http';
+  const activeSessionStore = sessionStore ?? createSessionStore();
+  const resolveAuthToken = getAuthToken ?? (() => activeSessionStore.get()?.accessToken ?? null);
 
   const backendHttp = createHttpClient({
     baseUrl: config.apiBaseUrl,
-    getAuthToken,
+    getAuthToken: resolveAuthToken,
     fetchImpl,
   });
 
@@ -57,7 +62,9 @@ export function createAppServices({
   const ports = {
     // Owned by main repo
     storyRepository: useHttp ? createHttpStoryRepository(backendHttp) : createMockStoryRepository(),
-    auth: useHttp ? createHttpAuthAdapter(backendHttp) : createMockAuthAdapter(),
+    auth: useHttp
+      ? createHttpAuthAdapter(backendHttp, { sessionStore: activeSessionStore })
+      : createMockAuthAdapter(),
     fileStorage: useHttp ? createHttpFileStorage(backendHttp) : createMockFileStorage(),
     voiceNarrator: createMockVoiceNarrator(),
     coloringPages: useHttp ? createHttpColoringPages(backendHttp) : createMockColoringPages(),
@@ -74,11 +81,13 @@ export function createAppServices({
   };
 
   const storyUseCases = createStoryUseCases(ports);
+  const authUseCases = createAuthUseCases({ auth: ports.auth });
   const createRecorder = () => createMediaRecorderAdapter({ mode: config.recorderMode });
 
   return {
     config,
     storyUseCases,
+    authUseCases,
     createRecorder,
   };
 }

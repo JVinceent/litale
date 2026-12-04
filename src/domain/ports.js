@@ -21,7 +21,7 @@
 export const PORT_METHODS = Object.freeze({
   // Main repo ports
   storyRepository: ['listStories', 'createStoryFromRecording', 'saveStory'],
-  auth: ['getCurrentUser'],
+  auth: ['getCurrentUser', 'getSession', 'signIn', 'signUp', 'refreshSession', 'signOut'],
   fileStorage: ['uploadFile', 'getFileUrl'],
   audioRecorder: ['start', 'pause', 'resume', 'stop', 'reset', 'getLevel'],
   voiceNarrator: ['synthesizeVoice'],
@@ -65,6 +65,28 @@ export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[por
  *
  * @typedef {Object} AuthPort
  * @property {() => Promise<import('./story').Storyteller>} getCurrentUser
+ * @property {() => Promise<{
+ *   status: 'authenticated'|'unauthenticated'|'needs_onboarding',
+ *   user: import('./story').Storyteller|null,
+ *   hasStoredSession: boolean,
+ * }>} getSession
+ * @property {(input: { email: string, password: string }) => Promise<{
+ *   user: import('./story').Storyteller,
+ *   familyId: string|null,
+ *   needsOnboarding: boolean,
+ * }>} signIn
+ * @property {(input: { email: string, password: string, name?: string }) => Promise<{
+ *   user: import('./story').Storyteller,
+ *   familyId: string|null,
+ *   needsOnboarding: boolean,
+ *   emailConfirmationRequired?: boolean,
+ * }>} signUp
+ * @property {() => Promise<{
+ *   user: import('./story').Storyteller,
+ *   familyId: string|null,
+ *   needsOnboarding: boolean,
+ * }>} refreshSession
+ * @property {() => Promise<{ signedOut: boolean }>} signOut
  *
  * @typedef {Object} FileStoragePort  (shared storage boundary; confirm final shape with Doria)
  * @property {(input: {

@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import TopNav from './components/layout/TopNav';
 import LandingPage from './screens/LandingPage';
+import AuthScreen from './screens/AuthScreen';
 import RecordScreen from './screens/RecordScreen';
 import ReviewScreen from './screens/ReviewScreen';
 import IllustrateScreen from './screens/IllustrateScreen';
 import ReadScreen from './screens/ReadScreen';
+import Card from './components/ui/Card';
+import PillButton from './components/ui/PillButton';
 import { HOME } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
 import { isReadableStory, upsertStoryInList } from './domain/story';
@@ -24,9 +27,12 @@ const DEFAULT_STORYTELLER = { id: 'local-lola', familyId: 'local-family', name: 
  * All backend & AI operations go through `useAppServices().storyUseCases`.
  */
 export default function App() {
-  const { storyUseCases } = useAppServices();
+  const { storyUseCases, authUseCases } = useAppServices();
 
   const [currentUser, setCurrentUser] = useState(DEFAULT_STORYTELLER);
+  const [authStatus, setAuthStatus] = useState('loading'); // 'loading' | 'authenticated' | 'unauthenticated' | 'needs_onboarding'
+  const [hasStoredSession, setHasStoredSession] = useState(false);
+  const [showAuthScreen, setShowAuthScreen] = useState(false);
   const [firstEntry] = useState(currentEntry);
   const [currentStep, setCurrentStep] = useState(firstEntry.step);
   const [stories, setStories] = useState([]);
@@ -63,34 +69,89 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    storyUseCases
-      .getCurrentStoryteller()
-      .then((user) => {
-        if (active && user?.name) setCurrentUser(user);
-      })
-      .catch(() => {});
+    const bootstrap = async () => {
+      try {
+        const session = await authUseCases.restoreSession();
+        if (!active) return;
 
-    storyUseCases
-      .loadStoryTree()
-      .then((tree) => {
-        if (active) {
-          setStories(tree);
-          setStoriesError('');
+        setHasStoredSession(Boolean(session.hasStoredSession));
+        if (session.user?.name) setCurrentUser(session.user);
+
+        if (session.status === 'unauthenticated') {
+          setAuthStatus('unauthenticated');
+          setStories([]);
+          setStoriesLoaded(true);
+          return;
         }
-      })
-      .catch(() => {
-        if (active) {
-          setStoriesError("Couldn't open your family library right now. Please check your connection and try again.");
+
+        if (session.status === 'needs_onboarding') {
+          setAuthStatus('needs_onboarding');
+          setStories([]);
+          setStoriesLoaded(true);
+          return;
         }
-      })
-      .finally(() => {
-        if (active) setStoriesLoaded(true);
-      });
+
+        setAuthStatus('authenticated');
+        await loadStories();
+      } catch {
+        if (!active) return;
+        // Network/server unreachable: stay usable and let loadStories report the connection error cleanly.
+        setAuthStatus('authenticated');
+        await loadStories();
+      }
+    };
+
+    bootstrap();
 
     return () => {
       active = false;
     };
-  }, [storyUseCases]);
+  }, [authUseCases, loadStories]);
+
+  const handleAuthSuccess = useCallback(
+    async (result) => {
+      if (result?.emailConfirmationRequired) return result;
+      if (result?.user?.name) setCurrentUser(result.user);
+      setHasStoredSession(true);
+      setShowAuthScreen(false);
+      if (result?.needsOnboarding) {
+        setAuthStatus('needs_onboarding');
+        setStories([]);
+        setStoriesLoaded(true);
+      } else {
+        setAuthStatus('authenticated');
+        await loadStories();
+      }
+      return result;
+    },
+    [loadStories],
+  );
+
+  const handleSignIn = useCallback(
+    async (credentials) => {
+      const result = await authUseCases.signIn(credentials);
+      return handleAuthSuccess(result);
+    },
+    [authUseCases, handleAuthSuccess],
+  );
+
+  const handleSignUp = useCallback(
+    async (details) => {
+      const result = await authUseCases.signUp(details);
+      return handleAuthSuccess(result);
+    },
+    [authUseCases, handleAuthSuccess],
+  );
+
+  const handleSignOut = useCallback(async () => {
+    await authUseCases.signOut();
+    setHasStoredSession(false);
+    setAuthStatus('unauthenticated');
+    setShowAuthScreen(false);
+    setStories([]);
+    setActiveStoryId(null);
+    setStoriesLoaded(true);
+  }, [authUseCases]);
 
   const goToStep = useCallback((stepId) => {
     setCurrentStep(stepId);
@@ -267,6 +328,43 @@ export default function App() {
   }, [goToStep]);
 
   const renderStep = () => {
+    if (authStatus === 'loading') {
+      return (
+        <p role="status" className="py-16 text-center text-xl font-medium text-litale-ink">
+          Checking your session…
+        </p>
+      );
+    }
+
+    if (authStatus === 'unauthenticated' || showAuthScreen) {
+      return (
+        <AuthScreen
+          onSignIn={handleSignIn}
+          onSignUp={handleSignUp}
+          onCancel={showAuthScreen && authStatus === 'authenticated' ? () => setShowAuthScreen(false) : null}
+        />
+      );
+    }
+
+    if (authStatus === 'needs_onboarding') {
+      return (
+        <div className="mx-auto max-w-lg py-10">
+          <Card>
+            <h1 className="text-2xl font-bold text-litale-ink">Welcome, {currentUser.name}!</h1>
+            <p className="mt-3 text-base text-litale-muted">
+              You&apos;re signed in, and your account isn&apos;t linked to a family yet. Family onboarding
+              (Create or Join a Family with an invite code) will be wired right here next.
+            </p>
+            <div className="mt-6">
+              <PillButton variant="secondary" size="md" onClick={handleSignOut}>
+                Sign out
+              </PillButton>
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
     if (awaitingStory) {
       return (
         <p role="status" className="py-16 text-center text-xl font-medium text-litale-ink">
@@ -323,10 +421,20 @@ export default function App() {
     <div className="min-h-screen">
       <TopNav
         currentStep={currentStep}
-        onStepChange={goToStep}
-        onOpenStoryTree={openStoryTree}
+        onStepChange={(step) => {
+          setShowAuthScreen(false);
+          goToStep(step);
+        }}
+        onOpenStoryTree={() => {
+          setShowAuthScreen(false);
+          openStoryTree();
+        }}
         theme={theme}
         onToggleTheme={toggleTheme}
+        authUser={currentUser}
+        isSignedIn={hasStoredSession}
+        onOpenAuth={authStatus === 'authenticated' && !hasStoredSession ? () => setShowAuthScreen(true) : null}
+        onSignOut={hasStoredSession ? handleSignOut : null}
       />
       <main
         id="main"

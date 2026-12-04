@@ -1,14 +1,17 @@
 import { createStoryService } from '../application/storyService.js';
 import { createFamilyService } from '../application/familyService.js';
+import { createAuthService } from '../application/authService.js';
 import { createMemoryStoryRepository } from '../adapters/outbound/memory/memoryStoryRepository.js';
 import { createMemoryFamilyRepository } from '../adapters/outbound/memory/memoryFamilyRepository.js';
 import { createMemoryFileStorage } from '../adapters/outbound/memory/memoryFileStorage.js';
 import { createMemoryAuthVerifier } from '../adapters/outbound/memory/memoryAuthVerifier.js';
+import { createMemoryAuthProvider } from '../adapters/outbound/memory/memoryAuthProvider.js';
 import { createSupabaseAdminClient } from '../adapters/outbound/supabase/supabaseClient.js';
 import { createSupabaseStoryRepository } from '../adapters/outbound/supabase/supabaseStoryRepository.js';
 import { createSupabaseFamilyRepository } from '../adapters/outbound/supabase/supabaseFamilyRepository.js';
 import { createSupabaseFileStorage } from '../adapters/outbound/supabase/supabaseFileStorage.js';
 import { createSupabaseAuthVerifier } from '../adapters/outbound/supabase/supabaseAuthVerifier.js';
+import { createSupabaseAuthProvider } from '../adapters/outbound/supabase/supabaseAuthProvider.js';
 import { createDevFamilyAuthVerifier, DEFAULT_DEV_FAMILY } from '../adapters/outbound/supabase/devFamilyAuthVerifier.js';
 import {
   createFakeIllustrationGenerator,
@@ -56,6 +59,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
   let familyRepository;
   let fileStorage;
   let authVerifier;
+  let authProvider;
 
   if (storageMode === 'supabase') {
     const supabase = createSupabaseAdminClient({
@@ -65,6 +69,10 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     storyRepository = createSupabaseStoryRepository(supabase);
     familyRepository = createSupabaseFamilyRepository(supabase);
     fileStorage = createSupabaseFileStorage(supabase);
+    authProvider = createSupabaseAuthProvider({
+      url: env.SUPABASE_URL,
+      apiKey: env.SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_ROLE_KEY,
+    });
     // AUTH_MODE=dev: one test family and no login, until the login screen exists. Local use only.
     if (env.AUTH_MODE === 'dev') {
       if (env.NODE_ENV === 'production') {
@@ -84,7 +92,8 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     storyRepository = createMemoryStoryRepository();
     familyRepository = createMemoryFamilyRepository({ storyRepository });
     fileStorage = createMemoryFileStorage({ baseUrl: env.PUBLIC_BASE_URL ?? `http://localhost:${port}` });
-    authVerifier = createMemoryAuthVerifier({ familyRepository });
+    authProvider = createMemoryAuthProvider();
+    authVerifier = createMemoryAuthVerifier({ familyRepository, authProvider });
   }
 
   const useOpenAi = Boolean(env.OPENAI_API_KEY);
@@ -110,6 +119,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     familyRepository,
     fileStorage,
     authVerifier,
+    authProvider,
 
     // Doria-owned AI ports: real adapters when keys are configured, fakes otherwise.
     speechToText: env.GROQ_API_KEY
@@ -152,10 +162,16 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     familyRepository: ports.familyRepository,
   });
 
+  const authService = createAuthService({
+    authProvider: ports.authProvider,
+    familyRepository: ports.familyRepository,
+  });
+
   return {
     config: { storageMode, pictures, authMode: storageMode === 'supabase' ? (env.AUTH_MODE === 'dev' ? 'dev' : 'supabase') : 'memory', port, corsOrigin },
     storyService,
     familyService,
+    authService,
     authVerifier: ports.authVerifier,
     // Only memory storage can serve its own signed URLs (local development).
     signedFileReader: typeof ports.fileStorage.readSignedFile === 'function' ? ports.fileStorage : null,

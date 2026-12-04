@@ -146,5 +146,18 @@ export function createSupabaseFamilyRepository(supabase) {
         memberCount: Number(data?.memberCount ?? 0),
       };
     },
+
+    async findMembershipByUserId(userIdOrObj) {
+      const userId = typeof userIdOrObj === 'string' ? userIdOrObj : userIdOrObj?.userId;
+      if (!userId) return null;
+      const { data, error } = await supabase
+        .from('family_members')
+        .select('*')
+        .eq('user_id', userId)
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new Error(`Supabase findMembershipByUserId failed: ${error.message}`);
+      return data ? mapMemberRow(data) : null;
+    },
   };
 }

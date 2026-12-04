@@ -1,4 +1,4 @@
-import { Check, Moon, Sun, TreeDeciduous } from 'lucide-react';
+import { Check, LogIn, LogOut, Moon, Sun, TreeDeciduous } from 'lucide-react';
 import { HOME, STEPS } from '../../constants/steps';
 
 const STEP_STYLES = {
@@ -44,7 +44,17 @@ function StepPill({ step, state, isFirst, onSelect }) {
   );
 }
 
-export default function TopNav({ currentStep, onStepChange, onOpenStoryTree, theme, onToggleTheme }) {
+export default function TopNav({
+  currentStep,
+  onStepChange,
+  onOpenStoryTree,
+  theme,
+  onToggleTheme,
+  authUser = null,
+  isSignedIn = false,
+  onOpenAuth = null,
+  onSignOut = null,
+}) {
   const isDark = theme === 'dark';
   // -1 on the landing page, so every step shows as upcoming.
   const currentIndex = STEPS.findIndex((step) => step.id === currentStep);
@@ -103,6 +113,28 @@ export default function TopNav({ currentStep, onStepChange, onOpenStoryTree, the
             <TreeDeciduous aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
             <span>Family Story Tree</span>
           </button>
+
+          {/* Account action: Sign out when signed in, or Sign in when browsing in dev/guest mode */}
+          {isSignedIn && onSignOut ? (
+            <button
+              type="button"
+              onClick={onSignOut}
+              title={authUser?.email ? `Signed in as ${authUser.email}` : 'Sign out'}
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-full border-[1.5px] border-litale-line bg-litale-card px-4 text-base font-semibold text-litale-ink transition-colors duration-200 hover:border-litale-forest hover:bg-litale-mint"
+            >
+              <LogOut aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+              <span>Sign out</span>
+            </button>
+          ) : onOpenAuth ? (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-full border-[1.5px] border-litale-line bg-litale-card px-4 text-base font-semibold text-litale-ink transition-colors duration-200 hover:border-litale-forest hover:bg-litale-mint"
+            >
+              <LogIn aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+              <span>Sign in</span>
+            </button>
+          ) : null}
         </div>
       </div>
     </header>

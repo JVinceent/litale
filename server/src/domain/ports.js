@@ -44,9 +44,11 @@ export const PORT_METHODS = Object.freeze({
     'updateFamilyMember',
     'removeFamilyMember',
     'getFamilyStats',
+    'findMembershipByUserId',
   ],
   fileStorage: ['uploadBytes', 'downloadBytes', 'createSignedUrl'],
   authVerifier: ['verifyRequest', 'verifyUserOnly'],
+  authProvider: ['signUp', 'signIn', 'refreshSession', 'signOut'],
 
   // Doria pure data/bytes ports
   speechToText: ['transcribe'],

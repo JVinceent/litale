@@ -9,11 +9,15 @@ All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**.
 
 ---
 
-## Health & Onboarding
+## Health, Auth & Onboarding
 
 | Method & Path | Auth | Request | Response |
 |---|---|---|---|
 | `GET /health` | Public | — | `200` `{ status: "ok", service: "litale-backend" }` |
+| `POST /api/auth/signup` | Public | `{ email, password, name? }` | `201` `{ accessToken, refreshToken, user, familyId, needsOnboarding, emailConfirmationRequired? }` |
+| `POST /api/auth/login` | Public | `{ email, password }` | `200` `{ accessToken, refreshToken, user, familyId, needsOnboarding }` |
+| `POST /api/auth/refresh` | Public | `{ refreshToken }` | `200` `{ accessToken, refreshToken, user, familyId, needsOnboarding }` |
+| `POST /api/auth/logout` | Public / Bearer | `{ refreshToken? }` | `200` `{ signedOut: true }` |
 | `POST /api/families` | JWT only *(no family needed yet)* | `{ name, displayName?, role?, voiceId? }` | `201` `{ family, member }` *(family includes 6-char `inviteCode`)* |
 | `POST /api/families/join` | JWT only *(no family needed yet)* | `{ inviteCode, displayName?, role?, voiceId? }` | `200` `{ family, member }` (`404` if invite code invalid) |
 

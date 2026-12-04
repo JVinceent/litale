@@ -16,7 +16,14 @@ const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next
  * coloring page storage/review, artworks, and private signed URLs.
  * Character CRUD routes are omitted until Doria defines FamilyCharacters.
  */
-export function createApp({ storyService, familyService, authVerifier, signedFileReader = null, corsOrigin = '*' }) {
+export function createApp({
+  storyService,
+  familyService,
+  authService = null,
+  authVerifier,
+  signedFileReader = null,
+  corsOrigin = '*',
+}) {
   assertPort('authVerifier', authVerifier);
 
   const app = express();
@@ -26,6 +33,55 @@ export function createApp({ storyService, familyService, authVerifier, signedFil
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', service: 'litale-backend' });
   });
+
+  // ── Public Auth (signup, login, token refresh, logout) ──────────────────────
+  if (authService) {
+    app.post(
+      '/api/auth/signup',
+      asyncRoute(async (req, res) => {
+        const result = await authService.signUp({
+          email: req.body?.email,
+          password: req.body?.password,
+          name: req.body?.name,
+        });
+        res.status(201).json(result);
+      }),
+    );
+
+    app.post(
+      '/api/auth/login',
+      asyncRoute(async (req, res) => {
+        const result = await authService.login({
+          email: req.body?.email,
+          password: req.body?.password,
+        });
+        res.json(result);
+      }),
+    );
+
+    app.post(
+      '/api/auth/refresh',
+      asyncRoute(async (req, res) => {
+        const result = await authService.refresh({
+          refreshToken: req.body?.refreshToken,
+        });
+        res.json(result);
+      }),
+    );
+
+    app.post(
+      '/api/auth/logout',
+      asyncRoute(async (req, res) => {
+        const header = req.headers?.authorization ?? '';
+        const accessToken = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
+        const result = await authService.logout({
+          accessToken,
+          refreshToken: req.body?.refreshToken ?? null,
+        });
+        res.json(result);
+      }),
+    );
+  }
 
   // Memory storage only: serve its signed URLs so images load in the browser during local
   // development. Supabase serves its own signed URLs, so this route is not mounted there.
