@@ -1,68 +1,134 @@
-# Litale — Full-Stack Hexagonal Monorepo
+# Litale
 
 *Turning Family Stories into a Child's First Books.*
 
-Frontend (React 18 + Vite + Tailwind CSS 3) and Backend (Node.js ES modules + Express + Supabase) in one repository, both following **Hexagonal Architecture (Ports & Adapters)** so Doria's pure data/bytes AI adapters plug straight into the backend without touching storage or DB tables.
+A family member records a story. Litale turns it into 1 to 4 scenes, draws a coloring page for
+each scene in the family's chosen style, the child colors the pages, and the family reads the
+finished book together.
+
+Frontend (React 18 + Vite + Tailwind CSS 3) and backend (Node.js ES modules + Express + Supabase)
+live in one repository. Both follow **Hexagonal Architecture (Ports & Adapters)**: the AI adapters
+take and return plain data or bytes and never touch storage or database tables.
 
 ## Quick Start
 
 ```bash
-# 1. Install deps (frontend + backend)
+# 1. Install dependencies (frontend + backend)
 npm install
 npm --prefix server install
 
-# 2. Run tests & build
+# 2. Run tests and build
 npm run test:all
 npm run build
 
-# 3. Run frontend + backend locally (zero external keys needed in memory mode)
-npm run dev:server   # http://localhost:3000 (STORAGE_MODE=memory)
+# 3. Run backend + frontend locally (no keys needed in memory mode)
+npm run dev:server   # http://localhost:3000
 npm run dev          # http://localhost:5173
 ```
 
-To connect the frontend to your local backend, copy `.env.example` → `.env` and set `VITE_API_MODE=http`.
+To connect the frontend to your local backend, copy `.env.example` → `.env` and set
+`VITE_API_MODE=http` and `VITE_API_BASE_URL=http://localhost:3000`.
 
-## Monorepo Hexagonal Layout
+Without API keys the backend uses offline fake adapters, so everything runs and tests pass
+without a network.
+
+## How a Story Becomes a Book
+
+1. **Record**: record in the browser, or upload an audio file.
+2. **Speech-to-text**: Whisper Large v3 (Groq) turns the audio into text with word timings.
+3. **Story understanding**: GPT-OSS-120B (Groq) finds 1 to 4 scenes and, for each scene, who is
+   in it, their age, what they do, who gives what to whom, the place, the weather and feelings,
+   each with proof from the story. Code checks every fact, and unclear words become questions
+   for the parent.
+4. **Review**: the parent fixes the words or scene details and answers the questions.
+5. **Coloring pages**: GPT Image 2.6 draws each scene from the storyteller's own words, the
+   checked facts and the family's style pages. FLUX is the backup when GPT Image fails. Every
+   page is cleaned to black lines on white and needs the parent's approval.
+6. **Illustrate**: the child colors the pages; the coloring saves itself as they go.
+7. **Read**: the family reads the finished book together.
+
+## Project Layout
 
 Dependency rule on both sides: **Adapters → Application → Domain**.
 
 ```
 litale/
 ├── src/                                   # FRONTEND (React + Vite)
-│   ├── domain/                            # Entities, approval guard, port contracts
+│   ├── domain/                            # Story rules, approval guard, port contracts
 │   ├── application/                       # Story use cases
 │   ├── adapters/
 │   │   ├── inbound/                       # AppServicesContext (React boundary)
-│   │   └── outbound/                      # mock/, http/, browser/ (MediaRecorder), fake/ (Doria UI stubs)
+│   │   └── outbound/                      # mock/, http/, browser/ (MediaRecorder), fake/ (offline AI stand-ins)
 │   └── config/container.js                # Frontend composition root
 │
 └── server/                                # BACKEND (Node.js ES modules)
-    ├── supabase/schema.sql                # Postgres tables + 3 private buckets + RLS (no character tables)
+    ├── assets/                            # Built-in character faces and the style pages
+    ├── supabase/                          # schema.sql and migrations/
     └── src/
         ├── domain/
-        │   ├── entities.js                # UUID v4, LIFE_STAGES (middle_aged), 4-scene validator, ColoringPage
-        │   ├── storagePaths.js            # Exact private bucket paths + family ownership guard
-        │   └── ports.js                   # Owned ports + Doria pure data/bytes AI ports
+        │   ├── entities.js                # IDs, life stages, 1-to-4-scene validator, coloring page records
+        │   ├── storyRules.js              # Checks on what the language model understood
+        │   ├── storagePaths.js            # Private bucket paths + family ownership guard
+        │   └── ports.js                   # All port contracts
         ├── application/
-        │   └── storyService.js            # Core owns DB + storage + signed URLs; calls Doria pure adapters
+        │   └── storyService.js            # Owns database, storage and signed URLs; calls the AI ports
         ├── adapters/
-        │   ├── inbound/http/createApp.js  # Express API (auth, stories, recordings, private signed URLs)
+        │   ├── inbound/http/createApp.js  # Express API
         │   └── outbound/
-        │       ├── memory/                # Zero-setup local dev & test adapters
-        │       ├── supabase/              # Postgres + Auth JWT + private Storage signed URLs
-        │       ├── doria/                 # Real AI adapters (Groq, Cloudflare), used when API keys are set
-        │       └── fake/                  # Offline fake AI adapters (used when keys are not set)
-        └── config/container.js            # Backend composition root (STORAGE_MODE=memory|supabase)
+        │       ├── memory/                # Zero-setup local development and tests
+        │       ├── supabase/              # Postgres, Auth, private Storage
+        │       ├── doria/                 # Real AI adapters (Groq, OpenAI, Cloudflare)
+        │       └── fake/                  # Offline AI adapters (used when keys are not set)
+        └── config/container.js            # Backend composition root
 ```
 
-## Agreed Contract with Doria
+## AI Ports
 
-### 1. IDs (UUID v4 / Supabase `gen_random_uuid()`)
-- Main backend creates `familyId`, `storyId`, `sceneId`, `generationId`.
-- Doria's side creates `characterId`.
+The AI adapters plug into `server/src/config/container.js` behind these ports:
 
-### 2. Private Supabase Storage (DB keeps paths only; API issues short-lived signed URLs)
-| Bucket | Path Convention |
+| Port | Does |
+|---|---|
+| `speechToText.transcribe(audio)` | → `{ text, words: [{ word, start, end }] }` |
+| `sceneDivider.divide(transcript)` | → `{ title, characters, scenes (1 to 4), notes }` |
+| `scenePromptBuilder.build(scene, storyCharacters, cast)` | → `{ prompt, references, characters, notes, styleSet? }` |
+| `stylePages.load(set)` | → the family's style pages (`people` or `animals`) |
+| `illustrationGenerator.generate(prompt, referenceImages)` | → `{ bytes, model, seed, width, height }` |
+| `imageCleaner.clean(imageBytes)` | → black-and-white PNG |
+| `sceneReviser.revise({ scene, storyCharacters, request })` | → updated picture details for one scene |
+| `builtinCharacterFaces.load(design, lifeStage)` | → a built-in face image |
+
+`familyCharacters` (saved family characters) is not built yet.
+
+See [docs/AI_ADAPTERS.md](docs/AI_ADAPTERS.md) for inputs, outputs, settings and known limits.
+
+**Workflow rule:** coloring pages are made only after **both** the story and its characters are
+approved (`canGenerateColoringPages`).
+
+## Configuration
+
+Backend settings go in `server/.env` (copy `server/.env.example`). Never commit it.
+
+| Setting | Purpose |
+|---|---|
+| `STORAGE_MODE` | `memory` (default, lost on restart) or `supabase` |
+| `AUTH_MODE` | `supabase` (default, real login) or `dev` (one test family, no login; local only) |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase project (backend only) |
+| `GROQ_API_KEY` | Speech-to-text, story understanding and scene edits |
+| `OPENAI_API_KEY` | Coloring pages with GPT Image 2.6 (paid, about $0.05 a page) |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | FLUX: the backup with an OpenAI key, or the only image model without one |
+| `CORS_ORIGIN` | The frontend's address |
+
+Frontend settings go in `.env` (copy `.env.example`): `VITE_API_MODE` (`mock` or `http`) and
+`VITE_API_BASE_URL`.
+
+The backend prints its setup when it starts, for example
+`storage=supabase, auth=dev, pictures=gpt-image, flux backup`.
+
+## Private Storage
+
+The database keeps file paths only; the API gives out short-lived signed URLs.
+
+| Bucket | Path |
 |---|---|
 | `recordings` | `{familyId}/{storyId}.{ext}` |
 | `artworks` | `{familyId}/{sceneId}/{artworkId}.png` |
@@ -70,39 +136,18 @@ litale/
 | `illustrations` | `{familyId}/scenes/{sceneId}/{generationId}.raw.jpg` |
 | `illustrations` | `{familyId}/scenes/{sceneId}/{generationId}.png` |
 
-- `lifeStage`: `infant | child | teen | adult | middle_aged | elderly`
-- `view`: `face | full_body`
-- Regenerating a scene creates a new `generationId` — never overwrites an existing page.
+- The backend creates `familyId`, `storyId`, `sceneId` and `generationId` (UUID v4).
+- `lifeStage`: `infant | child | teen | adult | middle_aged | elderly`; `view`: `face | full_body`.
+- Making a page again creates a new `generationId`; an existing page is never overwritten.
 
-### 3. Plugging In Doria's Adapters (`server/src/config/container.js`)
-Doria's ES modules plug into `server/src/config/container.js` behind these pure data/bytes ports (no DB/storage inside AI adapters):
-- `SpeechToText.transcribe(audio)` → `{ text, words: [{ word, start, end }] }`
-- `SceneDivider.divide(transcript)` → `{ title, scenes: [4 scenes] }` *(core strips `sentence_start`/`sentence_end` after validation)*
-- `IllustrationGenerator.generate(prompt, referenceImages)` → raw image bytes *(max 4 refs, `<512×512`)*
-- `ImageCleaner.clean(imageBytes)` → PNG bytes
-- `ScenePromptBuilder.build(scene, storyCharacters, cast)` → `{ prompt, references, notes }` *(no API; builds each page's prompt from scene data)*
-- `FamilyCharacters` → TBD by Doria (no character tables or endpoints created yet)
-
-Real adapters for the first four live in `server/src/adapters/outbound/doria/` and are used when
-`GROQ_API_KEY` and `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` are set (the image cleaner
-switches on with the Cloudflare keys). See
-[docs/AI_ADAPTERS.md](docs/AI_ADAPTERS.md) for inputs, outputs, open decisions and known limits.
-
-**Workflow rule enforced in domain & backend service:** Coloring pages generate only after **both** story approval and character approval (`canGenerateColoringPages`).
-
-## Switching Backend to Supabase
+## Using Supabase
 
 1. In the Supabase SQL Editor, run these in order. Each one is safe to run again:
    1. `server/supabase/schema.sql` (tables, RLS and 3 private buckets; only for a new project)
    2. `server/supabase/migrations/20261201000000_add_scene_details.sql`
    3. `server/supabase/migrations/20261204000000_add_story_understanding.sql`
    4. `server/supabase/migrations/20261205000000_keep_story_progress.sql`
-2. Copy `server/.env.example` → `server/.env`, set:
-   ```env
-   STORAGE_MODE=supabase
-   SUPABASE_URL=https://<project>.supabase.co
-   SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
-   ```
+2. In `server/.env`, set `STORAGE_MODE=supabase`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 3. Restart `npm run dev:server`.
 
 **Before the login screen exists:** set `AUTH_MODE=dev`. Every request then uses one test family
@@ -113,3 +158,10 @@ to start with it when `NODE_ENV=production`.
 Saved in Supabase: books, scenes and their checked details, the parent's questions, every coloring
 page and which one was accepted, the cover, and the child's coloring (saved a few seconds after
 each change).
+
+## Branches and Releases
+
+- New work goes on its own branch and into `staging` through a pull request.
+- `main` holds releases: `staging` is merged into `main` when a version is ready, and `main` is
+  what gets deployed.
+- Commit and pull request messages follow Conventional Commits.
