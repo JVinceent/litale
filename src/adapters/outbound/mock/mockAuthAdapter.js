@@ -72,5 +72,15 @@ export function createMockAuthAdapter(
       signedInExplicitly = false;
       return { signedOut: true };
     },
+
+    /** Local helper so mock onboarding updates the mock auth user's familyId. */
+    linkFamily({ familyId, displayName }) {
+      if (!current) return;
+      current = {
+        ...current,
+        familyId,
+        name: displayName || current.name,
+      };
+    },
   };
 }

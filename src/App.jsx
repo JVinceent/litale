@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import TopNav from './components/layout/TopNav';
 import LandingPage from './screens/LandingPage';
 import AuthScreen from './screens/AuthScreen';
+import OnboardingScreen from './screens/OnboardingScreen';
+import TutorialWalkthrough from './components/onboarding/TutorialWalkthrough';
 import RecordScreen from './screens/RecordScreen';
 import ReviewScreen from './screens/ReviewScreen';
 import IllustrateScreen from './screens/IllustrateScreen';
 import ReadScreen from './screens/ReadScreen';
-import Card from './components/ui/Card';
-import PillButton from './components/ui/PillButton';
 import { HOME } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
 import { isReadableStory, upsertStoryInList } from './domain/story';
@@ -27,12 +27,13 @@ const DEFAULT_STORYTELLER = { id: 'local-lola', familyId: 'local-family', name: 
  * All backend & AI operations go through `useAppServices().storyUseCases`.
  */
 export default function App() {
-  const { storyUseCases, authUseCases } = useAppServices();
+  const { storyUseCases, authUseCases, familyUseCases } = useAppServices();
 
   const [currentUser, setCurrentUser] = useState(DEFAULT_STORYTELLER);
   const [authStatus, setAuthStatus] = useState('loading'); // 'loading' | 'authenticated' | 'unauthenticated' | 'needs_onboarding'
   const [hasStoredSession, setHasStoredSession] = useState(false);
   const [showAuthScreen, setShowAuthScreen] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
   const [firstEntry] = useState(currentEntry);
   const [currentStep, setCurrentStep] = useState(firstEntry.step);
   const [stories, setStories] = useState([]);
@@ -159,6 +160,31 @@ export default function App() {
     // Move focus to the new screen so screen-reader users hear where they are.
     requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
   }, []);
+
+  const handleCreateFamily = useCallback(
+    (payload) => familyUseCases.createFamily(payload),
+    [familyUseCases],
+  );
+
+  const handleJoinFamily = useCallback(
+    (payload) => familyUseCases.joinFamily(payload),
+    [familyUseCases],
+  );
+
+  const handleOnboardingComplete = useCallback(
+    async ({ family, member, startRecording }) => {
+      setCurrentUser((prev) => ({
+        ...prev,
+        familyId: family.id,
+        name: member?.displayName || prev.name,
+        voiceId: member?.voiceId ?? prev.voiceId ?? null,
+      }));
+      setAuthStatus('authenticated');
+      await loadStories();
+      goToStep(startRecording ? 'record' : HOME);
+    },
+    [loadStories, goToStep],
+  );
 
   // The browser's Back and Forward buttons.
   const showEntry = useCallback(
@@ -348,20 +374,26 @@ export default function App() {
 
     if (authStatus === 'needs_onboarding') {
       return (
-        <div className="mx-auto max-w-lg py-10">
-          <Card>
-            <h1 className="text-2xl font-bold text-litale-ink">Welcome, {currentUser.name}!</h1>
-            <p className="mt-3 text-base text-litale-muted">
-              You&apos;re signed in, and your account isn&apos;t linked to a family yet. Family onboarding
-              (Create or Join a Family with an invite code) will be wired right here next.
-            </p>
-            <div className="mt-6">
-              <PillButton variant="secondary" size="md" onClick={handleSignOut}>
-                Sign out
-              </PillButton>
-            </div>
-          </Card>
-        </div>
+        <OnboardingScreen
+          defaultDisplayName={currentUser.name}
+          onCreateFamily={handleCreateFamily}
+          onJoinFamily={handleJoinFamily}
+          onComplete={handleOnboardingComplete}
+          onSignOut={handleSignOut}
+        />
+      );
+    }
+
+    if (showTutorial) {
+      return (
+        <TutorialWalkthrough
+          memberName={currentUser.name}
+          onFinish={({ startRecording }) => {
+            setShowTutorial(false);
+            goToStep(startRecording ? 'record' : HOME);
+          }}
+          onSkip={() => setShowTutorial(false)}
+        />
       );
     }
 
@@ -423,10 +455,12 @@ export default function App() {
         currentStep={currentStep}
         onStepChange={(step) => {
           setShowAuthScreen(false);
+          setShowTutorial(false);
           goToStep(step);
         }}
         onOpenStoryTree={() => {
           setShowAuthScreen(false);
+          setShowTutorial(false);
           openStoryTree();
         }}
         theme={theme}
@@ -435,6 +469,14 @@ export default function App() {
         isSignedIn={hasStoredSession}
         onOpenAuth={authStatus === 'authenticated' && !hasStoredSession ? () => setShowAuthScreen(true) : null}
         onSignOut={hasStoredSession ? handleSignOut : null}
+        onOpenTutorial={
+          authStatus === 'authenticated'
+            ? () => {
+                setShowAuthScreen(false);
+                setShowTutorial((open) => !open);
+              }
+            : null
+        }
       />
       <main
         id="main"

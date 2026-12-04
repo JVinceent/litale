@@ -1,4 +1,4 @@
-import { Check, LogIn, LogOut, Moon, Sun, TreeDeciduous } from 'lucide-react';
+import { Check, CircleHelp, LogIn, LogOut, Moon, Sun, TreeDeciduous } from 'lucide-react';
 import { HOME, STEPS } from '../../constants/steps';
 
 const STEP_STYLES = {
@@ -54,6 +54,7 @@ export default function TopNav({
   isSignedIn = false,
   onOpenAuth = null,
   onSignOut = null,
+  onOpenTutorial = null,
 }) {
   const isDark = theme === 'dark';
   // -1 on the landing page, so every step shows as upcoming.
@@ -88,6 +89,19 @@ export default function TopNav({
         </nav>
 
         <div className="flex items-center gap-3">
+          {/* Quick tutorial / how-it-works tour */}
+          {onOpenTutorial && (
+            <button
+              type="button"
+              onClick={onOpenTutorial}
+              aria-label="How Litale works"
+              title="How Litale works (tutorial)"
+              className="flex h-[52px] w-[52px] items-center justify-center rounded-full border-[1.5px] border-litale-forest bg-litale-card text-litale-forest transition-colors duration-200 hover:bg-litale-mint"
+            >
+              <CircleHelp aria-hidden="true" className="h-6 w-6" strokeWidth={2.25} />
+            </button>
+          )}
+
           {/* Light / dark switch */}
           <button
             type="button"

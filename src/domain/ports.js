@@ -22,6 +22,7 @@ export const PORT_METHODS = Object.freeze({
   // Main repo ports
   storyRepository: ['listStories', 'createStoryFromRecording', 'saveStory'],
   auth: ['getCurrentUser', 'getSession', 'signIn', 'signUp', 'refreshSession', 'signOut'],
+  family: ['createFamily', 'joinFamily', 'getMyFamily', 'getFamilyStats'],
   fileStorage: ['uploadFile', 'getFileUrl'],
   audioRecorder: ['start', 'pause', 'resume', 'stop', 'reset', 'getLevel'],
   voiceNarrator: ['synthesizeVoice'],
@@ -87,6 +88,12 @@ export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[por
  *   needsOnboarding: boolean,
  * }>} refreshSession
  * @property {() => Promise<{ signedOut: boolean }>} signOut
+ *
+ * @typedef {Object} FamilyPort
+ * @property {(input: { name: string, displayName?: string, role?: 'storyteller'|'guardian'|'child', voiceId?: string|null }) => Promise<{ family: Object, member: Object }>} createFamily
+ * @property {(input: { inviteCode: string, displayName?: string, role?: 'storyteller'|'guardian'|'child', voiceId?: string|null }) => Promise<{ family: Object, member: Object }>} joinFamily
+ * @property {() => Promise<{ family: Object, members: Object[] }>} getMyFamily
+ * @property {() => Promise<{ totalStories: number, completedBooks: number, totalArtworks: number, memberCount: number }>} getFamilyStats
  *
  * @typedef {Object} FileStoragePort  (shared storage boundary; confirm final shape with Doria)
  * @property {(input: {

@@ -1,12 +1,15 @@
 import { createStoryUseCases } from '../application/storyUseCases.js';
 import { createAuthUseCases } from '../application/authUseCases.js';
+import { createFamilyUseCases } from '../application/familyUseCases.js';
 import { createMockStoryRepository } from '../adapters/outbound/mock/mockStoryRepository.js';
 import { createMockAuthAdapter } from '../adapters/outbound/mock/mockAuthAdapter.js';
+import { createMockFamilyAdapter } from '../adapters/outbound/mock/mockFamilyAdapter.js';
 import { createMockFileStorage } from '../adapters/outbound/mock/mockFileStorage.js';
 import { createMockVoiceNarrator } from '../adapters/outbound/mock/mockVoiceNarrator.js';
 import { createHttpClient } from '../adapters/outbound/http/httpClient.js';
 import { createHttpStoryRepository } from '../adapters/outbound/http/httpStoryRepository.js';
 import { createHttpAuthAdapter } from '../adapters/outbound/http/httpAuthAdapter.js';
+import { createHttpFamilyAdapter } from '../adapters/outbound/http/httpFamilyAdapter.js';
 import { createHttpFileStorage } from '../adapters/outbound/http/httpFileStorage.js';
 import { createHttpStoryPipelineAdapters } from '../adapters/outbound/http/httpStoryPipelineAdapter.js';
 import { createHttpColoringPages } from '../adapters/outbound/http/httpColoringPages.js';
@@ -59,12 +62,20 @@ export function createAppServices({
 
   const pipelineHttp = useHttp ? createHttpStoryPipelineAdapters(backendHttp) : null;
 
+  const mockAuth = useHttp ? null : createMockAuthAdapter();
+
   const ports = {
     // Owned by main repo
     storyRepository: useHttp ? createHttpStoryRepository(backendHttp) : createMockStoryRepository(),
     auth: useHttp
       ? createHttpAuthAdapter(backendHttp, { sessionStore: activeSessionStore })
-      : createMockAuthAdapter(),
+      : mockAuth,
+    family: useHttp
+      ? createHttpFamilyAdapter(backendHttp, { sessionStore: activeSessionStore })
+      : createMockFamilyAdapter({
+          onFamilyLinked: ({ family, member }) =>
+            mockAuth.linkFamily?.({ familyId: family.id, displayName: member.displayName }),
+        }),
     fileStorage: useHttp ? createHttpFileStorage(backendHttp) : createMockFileStorage(),
     voiceNarrator: createMockVoiceNarrator(),
     coloringPages: useHttp ? createHttpColoringPages(backendHttp) : createMockColoringPages(),
@@ -82,12 +93,14 @@ export function createAppServices({
 
   const storyUseCases = createStoryUseCases(ports);
   const authUseCases = createAuthUseCases({ auth: ports.auth });
+  const familyUseCases = createFamilyUseCases({ family: ports.family });
   const createRecorder = () => createMediaRecorderAdapter({ mode: config.recorderMode });
 
   return {
     config,
     storyUseCases,
     authUseCases,
+    familyUseCases,
     createRecorder,
   };
 }

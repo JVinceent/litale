@@ -1,0 +1,53 @@
+/**
+ * REST HTTP FamilyPort adapter.
+ * Calls Litale's `/api/families*` endpoints and keeps stored session metadata synced after onboarding.
+ */
+export function createHttpFamilyAdapter(httpClient, { sessionStore = null } = {}) {
+  const syncSessionWithFamily = (result) => {
+    if (!sessionStore || !result?.family?.id) return;
+    const stored = sessionStore.get();
+    if (!stored) return;
+    sessionStore.set({
+      ...stored,
+      familyId: result.family.id,
+      needsOnboarding: false,
+      user: {
+        ...(stored.user ?? {}),
+        familyId: result.family.id,
+        name: result.member?.displayName || stored.user?.name || 'Storyteller',
+      },
+    });
+  };
+
+  return {
+    async createFamily({ name, displayName, role = 'storyteller', voiceId = null }) {
+      const result = await httpClient.postJson('/api/families', {
+        name,
+        displayName,
+        role,
+        voiceId,
+      });
+      syncSessionWithFamily(result);
+      return result;
+    },
+
+    async joinFamily({ inviteCode, displayName, role = 'storyteller', voiceId = null }) {
+      const result = await httpClient.postJson('/api/families/join', {
+        inviteCode,
+        displayName,
+        role,
+        voiceId,
+      });
+      syncSessionWithFamily(result);
+      return result;
+    },
+
+    async getMyFamily() {
+      return httpClient.get('/api/families/me');
+    },
+
+    async getFamilyStats() {
+      return httpClient.get('/api/families/stats');
+    },
+  };
+}
