@@ -19,11 +19,11 @@ const divided = fixture('jeep.scene-divider-result.json');
 const M4A = new Uint8Array([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]);
 
 // Real AI adapters with stand-in fetch functions, on the memory backend. No network.
-async function setup() {
+async function setup(env = {}) {
   const fileStorage = createMemoryFileStorage({ baseUrl: 'http://localhost:3000' });
   const imageFetch = fakeFetch({ body: { result: { image: Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64') } } });
   const { storyService } = createBackendContainer({
-    env: { STORAGE_MODE: 'memory' },
+    env: { STORAGE_MODE: 'memory', ...env },
     overrides: {
       fileStorage,
       speechToText: createGroqSpeechToText({ apiKey: 'k', fetchImpl: fakeFetch({ body: whisper }) }),
@@ -112,8 +112,26 @@ test('coloring page: prompt and reference images come from scene data and the ca
   assert.deepEqual(page.characters, order.map((characterId) => ({ characterId, life_stage: 'adult' })));
 });
 
-test('coloring page: a cast without characterId uses the built-in faces', async () => {
+test('coloring page: built-in faces are not sent unless they are switched on', async () => {
   const { storyService, imageFetch, drafted } = await setup();
+  await storyService.approveStoryDraft({ familyId: FAM, storyId: drafted.id, scenes: drafted.scenes });
+  await storyService.approveStoryCharacters({ familyId: FAM, storyId: drafted.id, characterIds: [] });
+  const cast = [
+    { storyCharacterId: 'char_001', design: 'female', lifeStage: 'adult' },
+    { storyCharacterId: 'char_002', design: 'male', lifeStage: 'elderly' },
+  ];
+
+  const page = await storyService.generateSceneColoringPage({ familyId: FAM, storyId: drafted.id, sceneId: drafted.scenes[1].id, cast });
+
+  const form = imageFetch.calls[0].init.body;
+  assert.ok(form.get('prompt').startsWith(PAGE_STYLE));
+  assert.doesNotMatch(form.get('prompt'), /reference images/);
+  assert.equal(form.get('input_image_0'), null);
+  assert.equal(page.characters.length, 2, 'the page still records who is in it');
+});
+
+test('coloring page: a cast without characterId uses the built-in faces when switched on', async () => {
+  const { storyService, imageFetch, drafted } = await setup({ SEND_BUILTIN_FACES: 'true' });
   await storyService.approveStoryDraft({ familyId: FAM, storyId: drafted.id, scenes: drafted.scenes });
   await storyService.approveStoryCharacters({ familyId: FAM, storyId: drafted.id, characterIds: [] });
   const cast = [

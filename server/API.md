@@ -48,7 +48,7 @@ All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**.
 
 | Method & Path | Request | Response |
 |---|---|---|
-| `POST /api/stories/:id/scenes/:sceneId/coloring-pages` | `{ cast: [{ storyCharacterId, characterId?, design, lifeStage }] }` for scenes with structured details (`design`: `female` or `male`; with `characterId` the reference image loads from `characterRefPath(characterId, lifeStage, "face")`, without it the built-in face for that design and life stage is used). Older scenes without details: `{ characters?: [{ characterId, life_stage }], referencePaths?: string[] }` *(max 4 refs)* | `201` `ColoringPage` *(with signed `rawUrl`, `pageUrl`)* — returns **`409`** if story or characters not approved, **`400`** if a person in the scene has no `cast` entry |
+| `POST /api/stories/:id/scenes/:sceneId/coloring-pages` | `{ cast: [{ storyCharacterId, characterId?, design, lifeStage }] }` for scenes with structured details (`design`: `female` or `male`; with `characterId` the reference image loads from `characterRefPath(characterId, lifeStage, "face")`, without it the person is described in words only, or by the built-in face when `SEND_BUILTIN_FACES=true`). Older scenes without details: `{ characters?: [{ characterId, life_stage }], referencePaths?: string[] }` *(max 4 refs)* | `201` `ColoringPage` *(with signed `rawUrl`, `pageUrl`)* — returns **`409`** if story or characters not approved, **`400`** if a person in the scene has no `cast` entry |
 | `GET /api/stories/:id/scenes/:sceneId/coloring-pages` | — | `200` `ColoringPage[]` *(version history, newest first)* |
 | `PATCH /api/stories/:id/scenes/:sceneId/coloring-pages/:generationId` | `{ status: "accepted" \| "rejected" }` | `200` `ColoringPage` |
 
