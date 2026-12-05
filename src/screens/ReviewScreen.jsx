@@ -7,9 +7,10 @@ import DraftFailed from '../components/review/DraftFailed';
 import DraftStatusPill from '../components/review/DraftStatusPill';
 import TranscriptCard from '../components/review/TranscriptCard';
 import DraftCard from '../components/review/DraftCard';
-import FamilyQuestions from '../components/review/FamilyQuestions';
 import Storyboard from '../components/review/Storyboard';
 import ScenePopup from '../components/review/ScenePopup';
+import TotoHelper from '../components/review/TotoHelper';
+import { applyChoice, openAsks, scenesForAsk, typedPlace } from '../domain/totoAsks';
 import { DEFAULT_LANGUAGE } from '../constants/languages';
 import {
   COLORING_PAGE_STATUS,
@@ -122,6 +123,15 @@ export default function ReviewScreen({
   const [cast, setCast] = useState({});
   const [pictures, setPictures] = useState({});
   const [busySceneId, setBusySceneId] = useState(null);
+
+  // Toto's questions: ids answered or skipped, his panel, and the nudge before the first picture.
+  const [handled, setHandled] = useState(() => new Set());
+  const [totoOpen, setTotoOpen] = useState(false);
+  const [ignored, setIgnored] = useState(false); // a question or the nudge was skipped: Toto is sad
+  const [nudgeDone, setNudgeDone] = useState(false); // the nudge shows once per visit
+  const [nudgeSceneId, setNudgeSceneId] = useState(null);
+  const [drawSceneId, setDrawSceneId] = useState(null); // "Draw scene N now" after answering
+  const [pendingDrawId, setPendingDrawId] = useState(null);
 
   // Latest values for async handlers.
   const storyRef = useRef(story);
@@ -314,10 +324,98 @@ export default function ReviewScreen({
     if (scenes && (await persist({ ...draft, scenes }, 'Story changes saved.'))) setScenesBeforeEdit(null);
   };
 
-  const handleCastChange = (personId, change) =>
-    setCast((prev) => ({ ...prev, [personId]: { ...prev[personId], ...change } }));
+  /* ── Toto's questions ───────────────────────────────── */
+  const asks = useMemo(
+    () => (draft ? openAsks({ asks: draft.storyNotes?.asks, scenes: draft.scenes, cast, people, handled }) : []),
+    [draft, cast, people, handled],
+  );
+  const totoMood = asks.length === 0 ? 'welcome' : ignored ? 'sad' : 'asking';
+  const markHandled = (ask) => setHandled((prev) => new Set(prev).add(ask.id));
 
-  const handleAsk = (scene, request) => storyUseCases.reviseScene({ story: storyRef.current, scene, request });
+  // A changed draft is shown at once and saved, so later steps see the answer.
+  const saveAnswer = (next) => {
+    setDraft(next);
+    draftRef.current = next;
+    return persist(next, 'Saved.');
+  };
+
+  const handleChoose = (ask, value) => {
+    const out = applyChoice({ ask, value, draft: draftRef.current, cast });
+    setCast(out.cast);
+    if (out.draft !== draftRef.current) saveAnswer(out.draft);
+    markHandled(ask);
+  };
+
+  const handleSkip = (ask) => {
+    markHandled(ask);
+    setIgnored(true);
+  };
+
+  // The change the language model proposes for one scene, put into the draft.
+  const reviseInto = async (current, scene, request) => {
+    const revised = await storyUseCases.reviseScene({ story: storyRef.current, scene, request: request.slice(0, 300) });
+    const { visual, characters, setting, time, objects } = revised;
+    return {
+      ...current,
+      scenes: current.scenes.map((s) => (s.id === scene.id ? { ...s, visual, characters, setting, time, objects } : s)),
+    };
+  };
+
+  // A typed answer: a place is used as typed; anything else goes to the scene assistant. Throws on failure.
+  const handleType = async (ask, text) => {
+    let next = draftRef.current;
+    if (ask.kind === 'place') {
+      next = typedPlace(next, ask.scene, text);
+    } else {
+      for (const scene of scenesForAsk(ask, next.scenes)) {
+        next = await reviseInto(next, scene, `${ask.text} Answer: ${text}`);
+      }
+    }
+    if (!(await saveAnswer(next))) throw new Error('Not saved');
+    markHandled(ask);
+  };
+
+  const handleAskChange = async (sceneNumber, text) => {
+    const scene = draftRef.current.scenes.find((s) => s.position === sceneNumber) ?? draftRef.current.scenes[sceneNumber - 1];
+    const next = await reviseInto(draftRef.current, scene, text);
+    if (!(await saveAnswer(next))) throw new Error('Not saved');
+  };
+
+  // Generate asks once first while Toto still has questions.
+  const requestGenerate = (scene) => {
+    if (asks.length && !nudgeDone) {
+      setNudgeSceneId(scene.id);
+      return;
+    }
+    handleGenerate(scene);
+  };
+
+  const answerNudge = () => {
+    setNudgeDone(true);
+    setNudgeSceneId(null);
+    setDrawSceneId(openSceneId);
+    setOpenSceneId(null);
+    setTotoOpen(true);
+  };
+
+  const skipNudge = (scene) => {
+    setNudgeDone(true);
+    setNudgeSceneId(null);
+    setIgnored(true);
+    handleGenerate(scene);
+  };
+
+  const askToto = () => {
+    setOpenSceneId(null);
+    setTotoOpen(true);
+  };
+
+  const drawNow = () => {
+    setTotoOpen(false);
+    setOpenSceneId(drawSceneId);
+    setPendingDrawId(drawSceneId);
+    setDrawSceneId(null);
+  };
 
   // Generate approves first: the current draft is saved as the approved story, then drawn.
   const handleGenerate = async (scene) => {
@@ -407,9 +505,13 @@ export default function ReviewScreen({
 
   const openIndex = draft?.scenes.findIndex((s) => s.id === openSceneId) ?? -1;
   const openScene = openIndex >= 0 ? draft.scenes[openIndex] : null;
-  const openScenePeople = openScene
-    ? people.filter((p) => (openScene.characters ?? []).some((c) => c.character_id === p.id))
-    : [];
+
+  // "Draw scene N now": once that scene's popup is open again, start its picture with the new answers.
+  useEffect(() => {
+    if (!pendingDrawId || !openScene || openScene.id !== pendingDrawId) return;
+    setPendingDrawId(null);
+    handleGenerate(openScene);
+  }, [pendingDrawId, openScene]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const header = (status, title) => (
     <div className="flex flex-wrap items-end justify-between gap-4">
@@ -431,7 +533,8 @@ export default function ReviewScreen({
   }
 
   return (
-    <div className="flex flex-col gap-6 lg:gap-8">
+    // Bottom space so Toto, floating bottom-left, never covers the last line.
+    <div className="flex flex-col gap-6 pb-24 lg:gap-8">
       {/* ── Header ───────────────────────────────────────────── */}
       {header(isReady ? 'ready' : 'working', "Here's your story draft")}
 
@@ -466,8 +569,6 @@ export default function ReviewScreen({
         />
       </div>
 
-      <FamilyQuestions questions={draft?.storyNotes?.questions} />
-
       <Storyboard scenes={draft?.scenes} pictures={pictures} onOpenScene={setOpenSceneId} isLocked={isEditingScenes} />
 
       {openScene && (
@@ -475,17 +576,37 @@ export default function ReviewScreen({
           key={openScene.id}
           scene={openScene}
           number={openIndex + 1}
-          people={openScenePeople}
-          cast={cast}
-          onCastChange={handleCastChange}
           entry={entryOf(openScene.id)}
           problem={sceneCastProblem(openScene, cast, people)}
           busy={Boolean(busySceneId) || isSaving}
+          nudge={nudgeSceneId === openScene.id ? { count: asks.length } : null}
+          onNudgeAnswer={answerNudge}
+          onNudgeSkip={() => skipNudge(openScene)}
+          onAskToto={askToto}
           onChangeScene={(patch) => changeScene(openScene.id, patch)}
-          onAsk={(request) => handleAsk(openScene, request)}
-          onGenerate={() => handleGenerate(openScene)}
+          onGenerate={() => requestGenerate(openScene)}
           onAccept={() => handleAccept(openScene)}
-          onClose={() => setOpenSceneId(null)}
+          onClose={() => {
+            setNudgeSceneId(null);
+            setOpenSceneId(null);
+          }}
+        />
+      )}
+
+      {isReady && (
+        <TotoHelper
+          asks={asks}
+          mood={totoMood}
+          open={totoOpen && !openScene}
+          onOpenChange={setTotoOpen}
+          disabled={isEditingAnything || isDrawing || isSaving}
+          onChoose={handleChoose}
+          onSkip={handleSkip}
+          onType={handleType}
+          onAskChange={handleAskChange}
+          sceneCount={draft.scenes.length}
+          drawSceneNumber={drawSceneId ? draft.scenes.findIndex((s) => s.id === drawSceneId) + 1 : null}
+          onDrawNow={drawNow}
         />
       )}
 

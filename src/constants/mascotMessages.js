@@ -13,6 +13,19 @@ export const MASCOT_MESSAGES = {
     `Start a brand-new tale, ${name}? Tap “Yes, start over” and I'll listen from the beginning.`,
 };
 
+// What Toto says on Review, where he asks the questions that make the pictures right.
+export const TOTO_REVIEW = {
+  nudge: (count) =>
+    `I have ${count} quick question${count === 1 ? '' : 's'} so the picture comes out right.`,
+  allSet: 'All set! Your pictures will come out right.',
+  sad: (count) => `I still have ${count} question${count === 1 ? '' : 's'}. They help the picture look like your story.`,
+  thinking: 'Toto is changing the picture details…',
+  typeFailed: "I couldn't change that right now. Please try again.",
+  changed: 'Done! I changed the picture details.',
+  anythingElse: 'Want to change anything else in a picture?',
+  lookAlike: 'Two people would look the same. Tap Toto to fix it.',
+};
+
 // "Need an idea?" prompts. `message` is what Pagong says when the prompt is chosen.
 export const STORY_PROMPTS = [
   {
