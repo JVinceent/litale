@@ -209,6 +209,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     sceneReviser: ports.sceneReviser,
     stylePages: ports.stylePages,
     demoPages: ports.demoPages,
+    contentSafety: ports.contentSafety,
     // Off by default: the built-in faces are drawn in a different style from the page style.
     sendBuiltinFaces: env.SEND_BUILTIN_FACES === 'true',
     signedUrlTtlSeconds,
