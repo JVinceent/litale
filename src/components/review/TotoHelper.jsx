@@ -103,7 +103,9 @@ export default function TotoHelper({
 
   // In <body>: a screen's page-turn animation would otherwise carry a fixed element with it.
   return createPortal(
-    <div className="fixed bottom-4 left-4 z-40 flex flex-col items-start gap-3 sm:bottom-6 sm:left-6">
+    // The same width and padding as the page (App.jsx), so Toto's left edge lines up with the cards.
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 sm:bottom-6">
+    <div className="mx-auto flex max-w-7xl flex-col items-start gap-3 px-5 sm:px-8 [&>*]:pointer-events-auto">
       <dialog
         ref={panelRef}
         aria-labelledby="toto-heading"
@@ -224,6 +226,7 @@ export default function TotoHelper({
           </span>
         )}
       </button>
+    </div>
     </div>,
     document.body,
   );
