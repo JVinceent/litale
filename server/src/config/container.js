@@ -35,6 +35,7 @@ import { createFallbackIllustrationGenerator } from '../adapters/outbound/ai/fal
 import { createStoryWordsPromptBuilder } from '../adapters/outbound/ai/storyWordsPromptBuilder.js';
 import { createAssetStylePages } from '../adapters/outbound/ai/assetStylePages.js';
 import { createAssetDemoPages } from '../adapters/outbound/ai/assetDemoPages.js';
+import { createContentSafety } from '../adapters/outbound/ai/openaiContentSafety.js';
 import { createCloudflareSpeechToText } from '../adapters/outbound/ai/cloudflareSpeechToText.js';
 import {
   cloudflareChatUrl,
@@ -182,6 +183,9 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     builtinCharacterFaces: createBuiltinCharacterFaces(), // approved faces shipped in server/assets
     stylePages: createAssetStylePages(), // the family's style pages shipped in server/assets/style
     demoPages: createAssetDemoPages(), // the demo presets' saved pages in server/assets/demo
+    // Severe words only: the phrase list, then OpenAI's free moderation model when its own key is set.
+    // Not OPENAI_API_KEY: that one switches pictures to GPT Image.
+    contentSafety: createContentSafety({ moderationKey: env.OPENAI_MODERATION_KEY || null }),
     voiceNarrator:
       env.TTS_MODE === 'fake'
         ? createFakeVoiceNarrator()
@@ -205,6 +209,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     sceneReviser: ports.sceneReviser,
     stylePages: ports.stylePages,
     demoPages: ports.demoPages,
+    contentSafety: ports.contentSafety,
     // Off by default: the built-in faces are drawn in a different style from the page style.
     sendBuiltinFaces: env.SEND_BUILTIN_FACES === 'true',
     signedUrlTtlSeconds,
@@ -230,6 +235,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
       speech: chainName(speechChain),
       storyModel: chainName(dividerChain),
       ttsMode: env.TTS_MODE === 'fake' ? 'fake' : 'edge',
+      safety: env.OPENAI_MODERATION_KEY ? 'list+openai' : 'list',
       authMode: storageMode === 'supabase' ? (env.AUTH_MODE === 'dev' ? 'dev' : 'supabase') : 'memory',
       port,
       corsOrigin,

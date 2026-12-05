@@ -28,6 +28,7 @@ import {
   strokeWidthFor,
 } from '../constants/illustrate';
 import { MANGO_TREE_STORY } from '../constants/sampleStories';
+import { flaggedFrom } from '../domain/contentSafety';
 
 const WHITEBOARD_FRAME = parseSvg(whiteboardFrameRaw);
 
@@ -244,7 +245,8 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
       await autosave.flush();
       await onDone({ scenes, illustrations: artwork });
     } catch (err) {
-      setSaveError(err?.message || "Couldn't save your finished artwork right now. Please try again.");
+      // Flagged words already got the kind-words popup; no red error on top of it.
+      if (!flaggedFrom(err)) setSaveError(err?.message || "Couldn't save your finished artwork right now. Please try again.");
     } finally {
       setIsSaving(false);
     }
