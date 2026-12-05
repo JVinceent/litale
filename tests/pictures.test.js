@@ -4,6 +4,7 @@ import {
   applyApprovedCharacters,
   applyApprovedDraft,
   castToList,
+  findLookAlike,
   guessDesign,
   listStoryPeople,
   sceneCastProblem,
@@ -89,7 +90,17 @@ test('domain: who is who — people in the scenes, guesses, and cast checks', ()
 
   const scene = processedStory().scenes[1];
   const people2 = listStoryPeople(processedStory());
-  assert.match(sceneCastProblem(scene, {}, people2), /Choose who storyteller \(girl\) is/);
+  // Nobody chosen yet is not a problem: those people are drawn from the back.
+  assert.equal(sceneCastProblem(scene, {}, people2), null);
+  assert.equal(
+    sceneCastProblem(scene, { char_001: { design: null, lifeStage: 'adult' }, char_002: { design: null, lifeStage: 'adult' } }, people2),
+    null,
+    'two people of unknown gender cannot look like twins',
+  );
+  assert.deepEqual(
+    findLookAlike(scene, { char_001: { design: 'male', lifeStage: 'elderly' }, char_002: { design: 'male', lifeStage: 'elderly' } }, people2),
+    { firstId: 'char_001', secondId: 'char_002' },
+  );
   assert.equal(
     sceneCastProblem(scene, { char_001: { design: 'female', lifeStage: 'child' }, char_002: { design: 'male', lifeStage: 'elderly' } }, people2),
     null,
@@ -102,6 +113,7 @@ test('domain: who is who — people in the scenes, guesses, and cast checks', ()
 
   assert.deepEqual(castToList({ char_002: { design: 'male', lifeStage: 'elderly' }, char_009: { design: null, lifeStage: 'adult' } }), [
     { storyCharacterId: 'char_002', design: 'male', lifeStage: 'elderly' },
+    { storyCharacterId: 'char_009', design: null, lifeStage: 'adult' },
   ]);
 });
 
@@ -115,7 +127,8 @@ test('use cases: make, accept and save scene pictures (mock coloring pages)', as
   );
 
   const story = approved(processedStory());
-  await assert.rejects(() => useCases.makeScenePicture({ story, sceneId: 'scene-2', cast: {} }), /Choose who/);
+  const unchosen = await useCases.makeScenePicture({ story, sceneId: 'scene-3', cast: {} });
+  assert.equal(unchosen.status, 'ready_for_review', 'people not chosen yet are drawn from the back');
   await assert.rejects(() => useCases.makeScenePicture({ story, sceneId: 'nope', cast }), /not found/);
 
   const first = await useCases.makeScenePicture({ story, sceneId: 'scene-2', cast });
@@ -202,8 +215,8 @@ test('Who is who: animals and plants need no design; the story\'s own words sugg
   assert.deepEqual(people.map((p) => p.id), ['char_002']);
   assert.equal(people[0].suggestedDesign, 'female', '"woman" from the story wins over the role');
 
-  // Only the person needs a choice; the turtle never blocks the picture.
-  assert.match(sceneCastProblem(story.scenes[0], {}, people), /Choose who/);
+  // Nothing blocks the picture: an unchosen person is drawn from the back, the turtle from the words.
+  assert.equal(sceneCastProblem(story.scenes[0], {}, people), null);
   assert.equal(sceneCastProblem(story.scenes[0], { char_002: { design: 'female', lifeStage: 'adult' } }, people), null);
   const onlyTurtle = { position: 2, characters: [story.scenes[0].characters[0]] };
   assert.equal(sceneCastProblem(onlyTurtle, {}, people), null);
