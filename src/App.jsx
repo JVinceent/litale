@@ -15,6 +15,7 @@ import { HOME } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
 import { applyIllustrations, isDemoStory, isReadableStory, upsertStoryInList } from './domain/story';
 import { withDemoBooks } from './constants/demoBooks';
+import { flaggedFrom } from './domain/contentSafety';
 import { DEMO_PRESET_ID } from './constants/demoPresets';
 import { currentEntry, replaceEntry, useBrowserHistory } from './hooks/useBrowserHistory';
 import { useTheme } from './hooks/useTheme';
@@ -596,7 +597,9 @@ export default function App() {
         setStories((prev) => upsertStoryInList(prev, saved));
         popup.notifySuccess('Book cover updated.');
       } catch (err) {
-        popup.notifyError(err?.message || "Couldn't update that book right now.", 'Update failed');
+        const flag = flaggedFrom(err);
+        if (flag) popup.notifyUnsafe({ where: flag.where });
+        else popup.notifyError(err?.message || "Couldn't update that book right now.", 'Update failed');
         throw err;
       }
     },

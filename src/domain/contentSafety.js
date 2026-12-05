@@ -44,3 +44,12 @@ export function unsafeCopy({ where = '', audience = 'parent' } = {}) {
     confirmLabel: 'Edit the story',
   };
 }
+
+/** The id of the scene a safety flag points at (`scene:<n>`), or null. */
+export function flaggedSceneId({ safety, scenes = [] } = {}) {
+  const match = safety?.flagged ? /^scene:(\d+)$/.exec(safety.where ?? '') : null;
+  if (!match) return null;
+  const n = Number(match[1]);
+  const scene = scenes.find((s) => s.position === n) ?? (scenes[n - 1]?.position == null ? scenes[n - 1] : null);
+  return scene?.id ?? null;
+}
