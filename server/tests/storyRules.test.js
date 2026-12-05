@@ -105,6 +105,55 @@ test('rules: questions for the parent are short, not repeated, and at most 6', (
   assert.ok(story.notes.fixes.some((f) => /listener/.test(f)));
 });
 
+test('rules: Toto asks only picture questions, with answer choices, at most 3', () => {
+  const story = build({
+    sentences: ['Si Tatae ay mangingisda.', 'Tumawa si Tatae.'],
+    people: [person('p1', { role: 'father' }), person('p2', { role: 'child', then: 'child' })],
+    unclear: [
+      { sentence: 1, word: 'Tatae', maybe: 'Tatay', changes_picture: true },
+      { sentence: 2, word: 'Tumawa', maybe: 'Tumalon', changes_picture: false },
+    ],
+    scenes: [{ facts: { place: fact('', 'none', 0), objects: [{ thing: 'net', status: 'guess' }] } }],
+    planned: ['go to Batangas next summer'],
+  });
+  const { asks, questions } = story.notes;
+  assert.ok(asks.length <= 3);
+  assert.deepEqual(
+    { kind: asks[0].kind, text: asks[0].text, word: asks[0].word, maybe: asks[0].maybe },
+    { kind: 'word', text: 'I heard "Tatae". Did you mean "Tatay"?', word: 'Tatae', maybe: 'Tatay' },
+  );
+  assert.deepEqual(asks[0].choices.map((c) => c.value), ['yes', 'no']);
+  assert.ok(!asks.some((a) => a.word === 'Tumawa'), 'a word that does not change the picture is not asked');
+  assert.ok(!asks.some((a) => /happened yet|before or after/.test(a.text)));
+
+  const father = asks.find((a) => a.id === 'gender:char_001');
+  assert.deepEqual(father.characterIds, ['char_001']);
+  assert.deepEqual(father.choices, [{ label: 'Woman', value: 'female' }, { label: 'Man', value: 'male' }]);
+  const child = asks.find((a) => a.id === 'gender:char_002');
+  assert.deepEqual(child.choices.map((c) => c.label), ['Girl', 'Boy']);
+
+  assert.ok(questions.includes('I heard "Tatae". Did you mean "Tatay"?'));
+});
+
+test('rules: Toto asks the couple age, the place and guessed things with choices', () => {
+  const story = build({
+    sentences: ['Ikinasal sina Tatay at Nanay.'],
+    people: [
+      person('p1', { role: 'father', gender: 'man', gender_proof: 'Tatay', couple_with: 'p2' }),
+      person('p2', { role: 'mother', gender: 'woman', gender_proof: 'Nanay' }),
+    ],
+    scenes: [{ facts: { place: fact('church', 'guess', 1), objects: [{ thing: 'flowers', status: 'guess' }] } }],
+  });
+  const { asks } = story.notes;
+  const age = asks.find((a) => a.kind === 'age');
+  assert.deepEqual(age.characterIds, ['char_001', 'char_002']);
+  assert.deepEqual(age.choices.map((c) => c.value), ['child', 'teen', 'adult', 'middle_aged', 'elderly']);
+  const place = asks.find((a) => a.kind === 'place');
+  assert.deepEqual([place.id, place.scene, place.choices.map((c) => c.value)], ['place:1', 1, ['yes']]);
+  const things = asks.find((a) => a.kind === 'objects');
+  assert.deepEqual([things.scene, things.things, things.choices.map((c) => c.value)], [1, ['flowers'], ['yes', 'no']]);
+});
+
 test('rules: a person listed twice in one scene is one person doing both things', () => {
   const story = build({
     sentences: ['Inilagay ni Tatay ang sombrero sa ulo ko.', 'Binigay niya kay Nanay ang isda.'],
