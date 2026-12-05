@@ -51,6 +51,20 @@ export function createFakeSpeechToText({ delayMs = 600 } = {}) {
   };
 }
 
+// Toto's questions, in the same shape the real story checker sends (see server storyRules).
+const FAKE_QUESTIONS = ['I heard "Ambu". Did you mean "Ambo"?', 'Scene 1: was this at the mango tree in your yard?'];
+const FAKE_ASKS = [
+  {
+    id: 'word:ambo',
+    kind: 'word',
+    text: FAKE_QUESTIONS[0],
+    word: 'Ambu',
+    maybe: 'Ambo',
+    choices: [{ label: 'Yes, "Ambo"', value: 'yes' }, { label: 'No, keep "Ambu"', value: 'no' }],
+  },
+  { id: 'place:1', kind: 'place', scene: 1, text: FAKE_QUESTIONS[1], choices: [{ label: 'Yes', value: 'yes' }] },
+];
+
 /** 2 · SceneDivider fake adapter (DRAFT shape: { title, scenes: [4 scenes, positions 1–4] }) */
 export function createFakeSceneDivider({ delayMs = 600 } = {}) {
   return {
@@ -81,7 +95,8 @@ export function createFakeSceneDivider({ delayMs = 600 } = {}) {
         scenes,
         // Same shape as the real story notes, so the parent's questions show in mock mode too.
         storyNotes: {
-          questions: ['Did you say "Ambo" instead of "Ambu"?', 'Scene 1: was this at the mango tree in your yard?'],
+          questions: FAKE_QUESTIONS,
+          asks: FAKE_ASKS,
           unclearWords: [{ sentence: 3, word: 'Ambu', maybe: 'Ambo', matters: true }],
           planned: [],
           fixes: [],

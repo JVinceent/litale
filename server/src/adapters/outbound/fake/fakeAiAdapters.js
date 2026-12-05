@@ -83,7 +83,18 @@ export function createFakeSceneDivider() {
         ),
         // Same shape as the real divider's notes, so the parent's questions show offline too.
         notes: {
-          questions: ['Did you say "Ambo" instead of "Ambu"?', 'Scene 1: was this at the mango tree in your yard?'],
+          questions: ['I heard "Ambu". Did you mean "Ambo"?', 'Scene 1: was this at the mango tree in your yard?'],
+          asks: [
+            {
+              id: 'word:ambo',
+              kind: 'word',
+              text: 'I heard "Ambu". Did you mean "Ambo"?',
+              word: 'Ambu',
+              maybe: 'Ambo',
+              choices: [{ label: 'Yes, "Ambo"', value: 'yes' }, { label: 'No, keep "Ambu"', value: 'no' }],
+            },
+            { id: 'place:1', kind: 'place', scene: 1, text: 'Scene 1: was this at the mango tree in your yard?', choices: [{ label: 'Yes', value: 'yes' }] },
+          ],
           unclearWords: [{ sentence: 3, word: 'Ambu', maybe: 'Ambo', matters: true }],
           planned: [],
           fixes: [],
