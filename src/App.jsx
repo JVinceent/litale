@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import TopNav from './components/layout/TopNav';
 import SettingsDialog from './components/layout/SettingsDialog';
 import AmbientScenery from './components/layout/AmbientScenery';
@@ -15,9 +15,11 @@ import { HOME } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
 import { applyIllustrations, isDemoStory, isReadableStory, upsertStoryInList } from './domain/story';
 import { withDemoBooks } from './constants/demoBooks';
+import { captionSceneId, flaggedFrom, shouldWarnCaption } from './domain/contentSafety';
 import { DEMO_PRESET_ID } from './constants/demoPresets';
 import { currentEntry, replaceEntry, useBrowserHistory } from './hooks/useBrowserHistory';
 import { useTheme } from './hooks/useTheme';
+import { useScenery } from './hooks/useScenery';
 import { useAppServices } from './adapters/inbound/AppServicesContext';
 import { usePopup } from './adapters/inbound/PopupContext';
 
@@ -73,12 +75,18 @@ export default function App() {
   // Changes only when another tale is opened, so saving a new draft (which gives it an id)
   // does not reset the Review screen and its open scene popup.
   const [reviewKey, setReviewKey] = useState(0);
+  // Kids' captions already flagged, so autosave shows the kind-words popup once per caption.
+  const warnedCaptions = useRef(new Set());
   // storyId -> demo story id, for a story started with "Try a demo story" (this session only).
   const demoPresetByStory = useRef(new Map());
   const [scrollToTree, setScrollToTree] = useState(false);
   const mainRef = useRef(null);
   const hasUnsavedWorkRef = useRef(false);
   const { theme, toggleTheme } = useTheme();
+  // Which background the family picked (saved in localStorage as 'litale-scenery').
+  const { scenery, setScenery } = useScenery();
+  // A transition keeps the current scenery on screen while a newly picked one loads.
+  const changeScenery = useCallback((id) => startTransition(() => setScenery(id)), [setScenery]);
 
   const handleDirtyChange = useCallback((isDirty) => {
     hasUnsavedWorkRef.current = Boolean(isDirty);
@@ -546,14 +554,26 @@ export default function App() {
         goToStep('read');
         return;
       }
-      const saved = await storyUseCases.saveIllustrations({
-        story: activeStory,
-        familyId: currentUser.familyId,
-        scenes,
-        illustrations,
-        narratorName: currentUser.name,
-        existingCount: familyStoryCount,
-      });
+      let saved;
+      try {
+        saved = await storyUseCases.saveIllustrations({
+          story: activeStory,
+          familyId: currentUser.familyId,
+          scenes,
+          illustrations,
+          narratorName: currentUser.name,
+          existingCount: familyStoryCount,
+        });
+      } catch (err) {
+        // A kid's caption with words that aren't okay: stay on Illustrate so it can be changed.
+        const flag = flaggedFrom(err);
+        if (flag) {
+          // The rest of the coloring was saved; keep the app in step with it.
+          if (flag.story) upsertStory(flag.story);
+          popup.notifyUnsafe({ where: flag.where, audience: 'kid' });
+        }
+        throw err;
+      }
       upsertStory(saved);
       popup.notifySuccess('Storybook saved to your Family Story Tree!');
       goToStep('read');
@@ -570,10 +590,22 @@ export default function App() {
         upsertStory({ ...story, illustrations });
         return;
       }
-      const saved = await storyUseCases.saveColoringProgress({ story, illustrations });
-      if (saved) upsertStory(saved);
+      try {
+        const saved = await storyUseCases.saveColoringProgress({ story, illustrations });
+        if (saved) upsertStory(saved);
+      } catch (err) {
+        const flag = flaggedFrom(err);
+        const sceneId = captionSceneId(flag);
+        // Only a kid's caption is handled here; any other refusal goes on as an error.
+        if (sceneId == null) throw err;
+        // The server saved the coloring and kept the caption's last okay words. Ask once per caption.
+        if (flag.story) upsertStory(flag.story);
+        if (shouldWarnCaption(warnedCaptions.current, sceneId, illustrations?.[sceneId]?.caption)) {
+          popup.notifyUnsafe({ where: flag.where, audience: 'kid' });
+        }
+      }
     },
-    [storyUseCases, upsertStory],
+    [storyUseCases, upsertStory, popup],
   );
 
   // Family Story Tree: open a finished book, or finish an unreviewed one.
@@ -596,7 +628,9 @@ export default function App() {
         setStories((prev) => upsertStoryInList(prev, saved));
         popup.notifySuccess('Book cover updated.');
       } catch (err) {
-        popup.notifyError(err?.message || "Couldn't update that book right now.", 'Update failed');
+        const flag = flaggedFrom(err);
+        if (flag) popup.notifyUnsafe({ where: flag.where });
+        else popup.notifyError(err?.message || "Couldn't update that book right now.", 'Update failed');
         throw err;
       }
     },
@@ -771,9 +805,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      {/* The Wishing Garden behind every screen (z-0, above the body's background):
+      {/* The chosen scenery behind every screen (z-0, above the body's background):
           follows the TopNav theme toggle, and stays calm while a story is being made or read. */}
-      <AmbientScenery theme={theme} motionMode={sceneryMotion} />
+      <AmbientScenery scenery={scenery} theme={theme === 'dark' ? 'night' : 'day'} motionMode={sceneryMotion} />
       {/* Foreground UI layer, in front of the scenery. Toasts, dialogs and the book-opening
           overlay render outside it at z-40 and above, so they stay on top. */}
       <div className="relative z-10">
@@ -793,6 +827,8 @@ export default function App() {
           }}
           theme={theme}
           onToggleTheme={toggleTheme}
+          scenery={scenery}
+          onSceneryChange={changeScenery}
           authUser={currentUser}
           isSignedIn={hasStoredSession}
           hideNav={hideTopNavLinks}

@@ -156,12 +156,16 @@
   }
 }
 
-/* ── Ambient scenery (AmbientScenery.jsx): "The Wishing Garden" ─────────────
-   data-theme="day|night" crossfades the scenes (the night scene fades over the day
-   one); the hidden scene's animations are paused. data-motion="calm" hides the
-   extra accents and slows or stills the rest. Keyframes are prefixed `scenery-`
-   so they can't collide with Tailwind's own (e.g. `spin`). */
+/* ── Ambient scenery (AmbientScenery.jsx + ./sceneries/) ─────────────────────
+   The wrapper carries `.ambient-scenery.scenery-<name>`, data-theme="day|night" and
+   data-motion="magic|calm". Shared rules crossfade the day/night scenes (the night
+   scene fades over the day one) and pause the hidden scene's animations. Each
+   scenery's rules are scoped to its own class, and its keyframes carry its own
+   prefix (meadow-, campfire-, blossom-, waterfall-), so scenes never interfere with
+   each other or with Tailwind's keyframes (e.g. `spin`). data-motion="calm" hides the
+   extra accents and slows or stills the rest. */
 @layer components {
+  /* ── shared ── */
   .ambient-scenery .scene {
     position: absolute;
     inset: 0;
@@ -194,112 +198,325 @@
     animation-play-state: paused;
   }
 
-  /* plants, trees and bushes pivot at their base */
-  .ambient-scenery .sway,
-  .ambient-scenery .canopy,
-  .ambient-scenery .wing,
-  .ambient-scenery .bush {
-    transform-box: fill-box;
-    transform-origin: center bottom;
-  }
-
-  .ambient-scenery .sway {
-    animation: scenery-sway var(--dur, 5s) ease-in-out infinite alternate;
-    animation-delay: var(--delay, 0s);
-  }
-
-  /* Night flowers and grass only stir in a soft breeze. */
-  .ambient-scenery .night-scene .sway {
-    animation-name: scenery-night-sway;
-    animation-duration: 7s;
-  }
-
-  .ambient-scenery .canopy {
-    animation: scenery-canopy 9s ease-in-out infinite alternate;
-    animation-delay: var(--delay, 0s);
-  }
-
-  .ambient-scenery .bush {
-    animation: scenery-canopy 7s ease-in-out infinite alternate;
-    animation-delay: var(--delay, 0s);
-  }
-
-  .ambient-scenery .cloud {
-    animation: scenery-cloud var(--dur, 48s) ease-in-out infinite alternate;
-    animation-delay: var(--delay, 0s);
-  }
-
-  .ambient-scenery .ray {
-    animation: scenery-ray 14s ease-in-out infinite alternate;
-    transform-origin: 1160px 0;
-  }
-
-  .ambient-scenery .drift {
-    opacity: 0;
-    animation: scenery-drift var(--dur, 14s) linear infinite;
-    animation-delay: var(--delay, 0s);
-  }
-
-  .ambient-scenery .spin {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: scenery-spin 8s ease-in-out infinite alternate;
-  }
-
-  .ambient-scenery .float {
-    animation: scenery-float var(--dur, 8s) ease-in-out infinite;
-    animation-delay: var(--delay, 0s);
-  }
-
-  .ambient-scenery .twinkle {
-    animation: scenery-twinkle var(--dur, 9s) ease-in-out infinite;
-    animation-delay: var(--delay, 0s);
-  }
-
-  .ambient-scenery .flutter {
-    animation: scenery-flutter var(--dur, 13s) ease-in-out infinite;
-    animation-delay: var(--delay, 0s);
-  }
-
-  .ambient-scenery .wing {
-    transform-origin: center;
-    animation: scenery-wing 1.6s ease-in-out infinite alternate;
-  }
-
-  /* Meteors only fly at night, so their cycle restarts each time night falls. */
-  .ambient-scenery .meteor {
-    opacity: 0;
-  }
-
-  .ambient-scenery[data-theme='night'] .meteor {
-    animation: scenery-meteor 15s linear infinite;
-    animation-delay: var(--delay, 0s);
-  }
-
-  /* Calm mode (Steps 1–4): fewer, slower accents so nothing competes with the story.
-     These come after the night sway rule, which has the same specificity, so calm wins. */
   .ambient-scenery[data-motion='calm'] .extra {
     display: none;
   }
 
-  .ambient-scenery[data-motion='calm'] .sway {
-    animation-name: scenery-calm-sway;
+  /* ── Meadow ── */
+  /* plants, trees and bushes pivot at their base */
+  .scenery-meadow .sway,
+  .scenery-meadow .canopy,
+  .scenery-meadow .wing,
+  .scenery-meadow .bush {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+  }
+
+  .scenery-meadow .sway {
+    animation: meadow-sway var(--dur, 5s) ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+  }
+
+  /* Night flowers and grass only stir in a soft breeze. */
+  .scenery-meadow .night-scene .sway {
+    animation-name: meadow-night-sway;
+    animation-duration: 7s;
+  }
+
+  .scenery-meadow .canopy {
+    animation: meadow-canopy 9s ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .scenery-meadow .bush {
+    animation: meadow-canopy 7s ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .scenery-meadow .cloud {
+    animation: meadow-cloud var(--dur, 48s) ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .scenery-meadow .ray {
+    animation: meadow-ray 14s ease-in-out infinite alternate;
+    transform-origin: 1160px 0;
+  }
+
+  .scenery-meadow .drift {
+    opacity: 0;
+    animation: meadow-drift var(--dur, 14s) linear infinite;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .scenery-meadow .spin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: meadow-spin 8s ease-in-out infinite alternate;
+  }
+
+  .scenery-meadow .float {
+    animation: meadow-float var(--dur, 8s) ease-in-out infinite;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .scenery-meadow .twinkle {
+    animation: meadow-twinkle var(--dur, 9s) ease-in-out infinite;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .scenery-meadow .flutter {
+    animation: meadow-flutter var(--dur, 13s) ease-in-out infinite;
+    animation-delay: var(--delay, 0s);
+  }
+
+  .scenery-meadow .wing {
+    transform-origin: center;
+    animation: meadow-wing 1.6s ease-in-out infinite alternate;
+  }
+
+  /* Meteors only fly at night, so their cycle restarts each time night falls. */
+  .scenery-meadow .meteor {
+    opacity: 0;
+  }
+
+  .scenery-meadow[data-theme='night'] .meteor {
+    animation: meadow-meteor 15s linear infinite;
+    animation-delay: var(--delay, 0s);
+  }
+
+  /* Calm: these come after the night sway rule, which has the same specificity, so calm wins. */
+  .scenery-meadow[data-motion='calm'] .sway {
+    animation-name: meadow-calm-sway;
     animation-duration: 9s;
   }
 
-  .ambient-scenery[data-motion='calm'] .canopy,
-  .ambient-scenery[data-motion='calm'] .bush,
-  .ambient-scenery[data-motion='calm'] .wing {
+  .scenery-meadow[data-motion='calm'] .canopy,
+  .scenery-meadow[data-motion='calm'] .bush,
+  .scenery-meadow[data-motion='calm'] .wing {
     animation: none;
   }
 
-  .ambient-scenery[data-motion='calm'] .drift {
+  .scenery-meadow[data-motion='calm'] .drift {
     animation-duration: 24s;
   }
 
-  .ambient-scenery[data-motion='calm'][data-theme='night'] .meteor {
+  .scenery-meadow[data-motion='calm'][data-theme='night'] .meteor {
     animation-duration: 60s;
     animation-delay: var(--calm-delay, 0s);
+  }
+
+  /* ── Campfire ── */
+  .scenery-campfire .animated {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+  }
+
+  .scenery-campfire .flame {
+    animation: campfire-breathe 4s ease-in-out infinite alternate;
+  }
+
+  .scenery-campfire .inner {
+    animation: campfire-breathe 4.8s ease-in-out infinite alternate;
+  }
+
+  .scenery-campfire .glow {
+    animation: campfire-glow 5s ease-in-out infinite alternate;
+  }
+
+  .scenery-campfire .smoke {
+    opacity: 0;
+    animation: campfire-smoke var(--t, 12s) ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-campfire .ember {
+    opacity: 0;
+    animation: campfire-ember var(--t, 8s) ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-campfire .fly {
+    animation: campfire-fly var(--t, 8s) ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-campfire .sway {
+    animation: campfire-sway var(--t, 8s) ease-in-out infinite alternate;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-campfire .leaf {
+    opacity: 0;
+    animation: campfire-leaf var(--t, 13s) linear infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-campfire .star {
+    animation: campfire-glow 8s ease-in-out infinite alternate;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-campfire .meteor {
+    opacity: 0;
+    animation: campfire-meteor 15s linear infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-campfire .beam {
+    animation: campfire-beam 10s ease-in-out infinite alternate;
+  }
+
+  .scenery-campfire[data-motion='calm'] .sway,
+  .scenery-campfire[data-motion='calm'] .beam {
+    animation: none;
+  }
+
+  .scenery-campfire[data-motion='calm'] .flame,
+  .scenery-campfire[data-motion='calm'] .inner {
+    animation-duration: 8s;
+  }
+
+  .scenery-campfire[data-motion='calm'] .smoke {
+    animation-duration: 22s;
+  }
+
+  .scenery-campfire[data-motion='calm'] .meteor {
+    animation-duration: 45s;
+    animation-delay: var(--calm, 0s);
+  }
+
+  .scenery-campfire[data-motion='calm'] .fly {
+    animation-duration: 12s;
+  }
+
+  /* ── Blossom Field ── */
+  .scenery-blossom .canopy {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: blossom-sway var(--t, 9s) ease-in-out infinite alternate;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-blossom .flower {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: blossom-sway 8s ease-in-out infinite alternate;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-blossom .petal {
+    opacity: 0;
+    animation: blossom-drift var(--t, 13s) linear infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-blossom .twinkle {
+    animation: blossom-twinkle var(--t, 6s) ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-blossom .fly {
+    animation: blossom-fly var(--t, 6s) ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-blossom .meteor {
+    opacity: 0;
+    animation: blossom-meteor 18s linear infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  /* Each cloud sets its own animation-delay inline. */
+  .scenery-blossom .cloud {
+    animation: blossom-cloud 80s ease-in-out infinite alternate;
+  }
+
+  .scenery-blossom[data-motion='calm'] .canopy,
+  .scenery-blossom[data-motion='calm'] .flower {
+    animation: none;
+  }
+
+  .scenery-blossom[data-motion='calm'] .petal {
+    animation-duration: 30s;
+  }
+
+  .scenery-blossom[data-motion='calm'] .fly,
+  .scenery-blossom[data-motion='calm'] .twinkle {
+    animation-duration: 12s;
+  }
+
+  .scenery-blossom[data-motion='calm'] .meteor {
+    animation-duration: 45s;
+    animation-delay: var(--c, 0s);
+  }
+
+  /* ── Waterfalls ── */
+  .scenery-waterfall .canopy {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: waterfall-sway var(--t, 9s) ease-in-out infinite alternate;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-waterfall .twinkle {
+    animation: waterfall-twinkle var(--t, 6s) ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-waterfall .fly {
+    animation: waterfall-fly var(--t, 6s) ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-waterfall .meteor {
+    opacity: 0;
+    animation: waterfall-meteor 18s linear infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-waterfall .stream {
+    animation: waterfall-stream var(--t, 4s) linear infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-waterfall .mist {
+    animation: waterfall-mist var(--t, 7s) ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-waterfall .rise {
+    animation: waterfall-rise var(--t, 10s) ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-waterfall .ripple {
+    animation: waterfall-ripple 7s ease-in-out infinite alternate;
+    animation-delay: var(--d, 0s);
+  }
+
+  .scenery-waterfall[data-motion='calm'] .canopy {
+    animation: none;
+  }
+
+  .scenery-waterfall[data-motion='calm'] .fly,
+  .scenery-waterfall[data-motion='calm'] .twinkle,
+  .scenery-waterfall[data-motion='calm'] .stream {
+    animation-duration: 12s;
+  }
+
+  .scenery-waterfall[data-motion='calm'] .meteor {
+    animation-duration: 45s;
+    animation-delay: var(--c, 0s);
+  }
+
+  .scenery-waterfall[data-motion='calm'] .mist,
+  .scenery-waterfall[data-motion='calm'] .rise {
+    animation-duration: 20s;
+  }
+
+  .scenery-waterfall[data-motion='calm'] .ripple {
+    animation-duration: 16s;
   }
 
   /* Reduced motion: stop everything, hide what would freeze mid-flight, and leave
@@ -313,172 +530,263 @@
       transition: none !important;
     }
 
-    .ambient-scenery .drift,
-    .ambient-scenery .meteor {
+    .scenery-meadow .drift,
+    .scenery-meadow .meteor,
+    .scenery-campfire .meteor,
+    .scenery-campfire .leaf,
+    .scenery-campfire .ember,
+    .scenery-campfire .smoke {
       opacity: 0 !important;
     }
 
-    .ambient-scenery .float,
-    .ambient-scenery .twinkle {
+    .scenery-blossom .petal,
+    .scenery-blossom .meteor,
+    .scenery-waterfall .meteor {
+      display: none !important;
+    }
+
+    .scenery-meadow .float,
+    .scenery-meadow .twinkle {
       opacity: 0.5;
+    }
+
+    .scenery-campfire .fly {
+      opacity: 0.65 !important;
+    }
+
+    .scenery-blossom .fly,
+    .scenery-waterfall .fly {
+      opacity: 0.55;
+    }
+
+    .scenery-blossom .twinkle,
+    .scenery-waterfall .twinkle {
+      opacity: 0.45;
+    }
+
+    .scenery-waterfall .rise {
+      opacity: 0.35;
+    }
+
+    .scenery-waterfall .mist {
+      opacity: 0.25;
+    }
+
+    .scenery-waterfall .stream {
+      transform: none;
     }
   }
 }
 
-@keyframes scenery-sway {
-  from {
-    transform: rotate(-6deg);
-  }
-  to {
-    transform: rotate(9deg);
-  }
+/* Meadow keyframes */
+@keyframes meadow-sway {
+  from { transform: rotate(-6deg); }
+  to { transform: rotate(9deg); }
 }
 
-@keyframes scenery-night-sway {
-  from {
-    transform: rotate(-2deg);
-  }
-  to {
-    transform: rotate(3deg);
-  }
+@keyframes meadow-night-sway {
+  from { transform: rotate(-2deg); }
+  to { transform: rotate(3deg); }
 }
 
-@keyframes scenery-calm-sway {
-  from {
-    transform: rotate(-2deg);
-  }
-  to {
-    transform: rotate(3deg);
-  }
+@keyframes meadow-calm-sway {
+  from { transform: rotate(-2deg); }
+  to { transform: rotate(3deg); }
 }
 
-@keyframes scenery-canopy {
-  from {
-    transform: rotate(-2deg) translateX(-3px);
-  }
-  to {
-    transform: rotate(2deg) translateX(4px);
-  }
+@keyframes meadow-canopy {
+  from { transform: rotate(-2deg) translateX(-3px); }
+  to { transform: rotate(2deg) translateX(4px); }
 }
 
-@keyframes scenery-cloud {
-  from {
-    transform: translateX(-50px);
-  }
-  to {
-    transform: translateX(60px);
-  }
+@keyframes meadow-cloud {
+  from { transform: translateX(-50px); }
+  to { transform: translateX(60px); }
 }
 
-@keyframes scenery-ray {
-  from {
-    transform: rotate(-2deg);
-    opacity: 0.12;
-  }
-  to {
-    transform: rotate(3deg);
-    opacity: 0.26;
-  }
+@keyframes meadow-ray {
+  from { transform: rotate(-2deg); opacity: 0.12; }
+  to { transform: rotate(3deg); opacity: 0.26; }
 }
 
-@keyframes scenery-drift {
-  0% {
-    transform: translate(0, 0);
-    opacity: 0;
-  }
-  10% {
-    opacity: var(--alpha, 0.7);
-  }
-  35% {
-    transform: translate(100px, -24px);
-  }
-  65% {
-    transform: translate(205px, 45px);
-    opacity: var(--alpha, 0.7);
-  }
-  100% {
-    transform: translate(320px, 110px);
-    opacity: 0;
-  }
+@keyframes meadow-drift {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: var(--alpha, 0.7); }
+  35% { transform: translate(100px, -24px); }
+  65% { transform: translate(205px, 45px); opacity: var(--alpha, 0.7); }
+  100% { transform: translate(320px, 110px); opacity: 0; }
 }
 
-@keyframes scenery-spin {
-  from {
-    transform: rotate(-40deg);
-  }
-  to {
-    transform: rotate(160deg);
-  }
+@keyframes meadow-spin {
+  from { transform: rotate(-40deg); }
+  to { transform: rotate(160deg); }
 }
 
-@keyframes scenery-float {
-  0%,
-  100% {
-    transform: translate(0, 0);
-    opacity: 0.25;
-  }
-  35% {
-    transform: translate(14px, -20px);
-    opacity: 0.8;
-  }
-  70% {
-    transform: translate(28px, -9px);
-    opacity: 0.5;
-  }
+@keyframes meadow-float {
+  0%, 100% { transform: translate(0, 0); opacity: 0.25; }
+  35% { transform: translate(14px, -20px); opacity: 0.8; }
+  70% { transform: translate(28px, -9px); opacity: 0.5; }
 }
 
-@keyframes scenery-twinkle {
-  0%,
-  100% {
-    opacity: 0.22;
-  }
-  50% {
-    opacity: 0.75;
-  }
+@keyframes meadow-twinkle {
+  0%, 100% { opacity: 0.22; }
+  50% { opacity: 0.75; }
 }
 
-@keyframes scenery-flutter {
-  0%,
-  100% {
-    transform: translate(0, 0);
-  }
-  25% {
-    transform: translate(38px, -28px);
-  }
-  50% {
-    transform: translate(85px, -10px);
-  }
-  75% {
-    transform: translate(35px, 15px);
-  }
+@keyframes meadow-flutter {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(38px, -28px); }
+  50% { transform: translate(85px, -10px); }
+  75% { transform: translate(35px, 15px); }
 }
 
-@keyframes scenery-wing {
-  from {
-    transform: scaleX(0.65);
-  }
-  to {
-    transform: scaleX(1);
-  }
+@keyframes meadow-wing {
+  from { transform: scaleX(0.65); }
+  to { transform: scaleX(1); }
 }
 
-@keyframes scenery-meteor {
-  0% {
-    transform: translate(0, 0);
-    opacity: 0;
-  }
-  2% {
-    opacity: 0.8;
-  }
-  7% {
-    opacity: 0.95;
-  }
-  13.33% {
-    transform: translate(278px, 156px);
-    opacity: 0;
-  }
-  100% {
-    transform: translate(278px, 156px);
-    opacity: 0;
-  }
+@keyframes meadow-meteor {
+  0% { transform: translate(0, 0); opacity: 0; }
+  2% { opacity: 0.8; }
+  7% { opacity: 0.95; }
+  13.33% { transform: translate(278px, 156px); opacity: 0; }
+  100% { transform: translate(278px, 156px); opacity: 0; }
+}
+
+/* Campfire keyframes */
+@keyframes campfire-beam {
+  from { opacity: 0.12; }
+  to { opacity: 0.22; }
+}
+
+@keyframes campfire-breathe {
+  from { transform: rotate(-2deg) scale(0.96, 0.94); }
+  to { transform: rotate(2deg) scale(1.035, 1.07); }
+}
+
+@keyframes campfire-glow {
+  from { opacity: 0.45; }
+  to { opacity: 0.85; }
+}
+
+@keyframes campfire-smoke {
+  0% { transform: translate(0, 0) scale(0.7); opacity: 0; }
+  20% { opacity: 0.22; }
+  70% { opacity: 0.12; }
+  100% { transform: translate(38px, -115px) scale(1.4); opacity: 0; }
+}
+
+@keyframes campfire-ember {
+  0% { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 0.8; }
+  100% { transform: translate(22px, -105px); opacity: 0; }
+}
+
+@keyframes campfire-fly {
+  0%, 100% { transform: translate(0, 0); opacity: 0.25; }
+  50% { transform: translate(15px, -12px); opacity: 0.9; }
+  75% { transform: translate(-6px, 5px); opacity: 0.5; }
+}
+
+@keyframes campfire-sway {
+  from { transform: rotate(-2.5deg); }
+  to { transform: rotate(3deg); }
+}
+
+@keyframes campfire-leaf {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  12% { opacity: 0.75; }
+  65% { opacity: 0.55; }
+  100% { transform: translate(220px, 115px) rotate(240deg); opacity: 0; }
+}
+
+@keyframes campfire-meteor {
+  0% { transform: translate(0, 0); opacity: 0; }
+  2% { opacity: 0.8; }
+  10% { opacity: 0.7; }
+  16% { transform: translate(210px, 110px); opacity: 0; }
+  100% { transform: translate(210px, 110px); opacity: 0; }
+}
+
+/* Blossom Field keyframes */
+@keyframes blossom-sway {
+  from { transform: rotate(-2deg); }
+  to { transform: rotate(3deg); }
+}
+
+@keyframes blossom-drift {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.8; }
+  35% { transform: translate(85px, 25px) rotate(65deg); }
+  65% { transform: translate(180px, 95px) rotate(165deg); opacity: 0.65; }
+  100% { transform: translate(300px, 190px) rotate(270deg); opacity: 0; }
+}
+
+@keyframes blossom-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.7; }
+}
+
+@keyframes blossom-fly {
+  0%, 100% { transform: translate(0, 0); opacity: 0.3; }
+  50% { transform: translate(12px, -14px); opacity: 0.85; }
+}
+
+@keyframes blossom-meteor {
+  0% { transform: translate(0, 0); opacity: 0; }
+  2% { opacity: 0.8; }
+  10% { opacity: 0.7; }
+  16% { transform: translate(240px, 112px); opacity: 0; }
+  100% { transform: translate(240px, 112px); opacity: 0; }
+}
+
+@keyframes blossom-cloud {
+  from { transform: translateX(-20px); }
+  to { transform: translateX(40px); }
+}
+
+/* Waterfalls keyframes */
+@keyframes waterfall-sway {
+  from { transform: rotate(-2deg); }
+  to { transform: rotate(3deg); }
+}
+
+@keyframes waterfall-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.7; }
+}
+
+@keyframes waterfall-fly {
+  0%, 100% { transform: translate(0, 0); opacity: 0.3; }
+  50% { transform: translate(12px, -14px); opacity: 0.85; }
+}
+
+@keyframes waterfall-meteor {
+  0% { transform: translate(0, 0); opacity: 0; }
+  2% { opacity: 0.8; }
+  10% { opacity: 0.7; }
+  16% { transform: translate(240px, 112px); opacity: 0; }
+  100% { transform: translate(240px, 112px); opacity: 0; }
+}
+
+@keyframes waterfall-stream {
+  from { transform: translateY(-140px); }
+  to { transform: translateY(0); }
+}
+
+@keyframes waterfall-mist {
+  0%, 100% { transform: translate(0, 0); opacity: 0.18; }
+  50% { transform: translate(16px, -15px); opacity: 0.48; }
+}
+
+@keyframes waterfall-rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 0.65; }
+  70% { opacity: 0.42; }
+  100% { transform: translate(24px, -100px); opacity: 0; }
+}
+
+@keyframes waterfall-ripple {
+  from { transform: translateX(-8px); opacity: 0.25; }
+  to { transform: translateX(12px); opacity: 0.65; }
 }

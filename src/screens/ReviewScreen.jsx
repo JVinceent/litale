@@ -20,6 +20,7 @@ import {
   validateScenes,
 } from '../domain/story';
 import { describeDraftFailure } from '../domain/draftFailure';
+import { flaggedFrom, flaggedSceneId, remindOnOpen } from '../domain/contentSafety';
 import { useAppServices } from '../adapters/inbound/AppServicesContext';
 import { usePopup } from '../adapters/inbound/PopupContext';
 
@@ -88,6 +89,8 @@ export default function ReviewScreen({
 }) {
   const { storyUseCases } = useAppServices();
   const popup = usePopup();
+  // { flagged, category, where } when the story has words that are not okay for young readers.
+  const [safety, setSafety] = useState(() => story?.storyNotes?.safety ?? null);
 
   // A previously approved draft is shown straight away; otherwise ask the AI.
   const [draft, setDraft] = useState(() =>
@@ -153,6 +156,11 @@ export default function ReviewScreen({
     };
   }, []);
 
+  // An already-made draft that still has words to change: say so once when it opens.
+  useEffect(() => {
+    if (story?.scenes && remindOnOpen(story?.storyNotes?.safety)) popup.notifyUnsafe({ where: story.storyNotes.safety.where });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Runs once per mount (the parent remounts this screen for each story) and once per retry.
   useEffect(() => {
     if (draft) return undefined;
@@ -167,6 +175,10 @@ export default function ReviewScreen({
           preset,
         });
         if (!cancelled) {
+          if (result.storyNotes?.safety?.flagged) {
+            setSafety(result.storyNotes.safety);
+            popup.notifyUnsafe({ where: result.storyNotes.safety.where });
+          }
           setDraft({
             transcript: result.transcript,
             transcriptData: result.transcriptData,
@@ -245,6 +257,13 @@ export default function ReviewScreen({
     if (mounted.current) setPictures((prev) => ({ ...prev, [sceneId]: entry }));
   };
 
+  // Severe words: one kind popup, and the scene card says it needs a change.
+  const showUnsafe = (flag) => {
+    if (!mounted.current) return;
+    setSafety({ flagged: true, ...flag });
+    popup.notifyUnsafe({ where: flag.where });
+  };
+
   const changeScene = (sceneId, patch) => {
     setError('');
     setDraft((prev) => ({
@@ -263,10 +282,15 @@ export default function ReviewScreen({
       storyRef.current = await onSaveDraft({ story: storyRef.current, transcript: next.transcript, scenes: next.scenes });
       if (!mounted.current) return false;
       setDraft(next);
+      // The server says whether the saved words still need a change.
+      const notes = storyRef.current?.storyNotes;
+      if (notes && 'safety' in notes) setSafety(notes.safety);
       say(message);
       return true;
     } catch (err) {
-      if (mounted.current) say(err?.message || 'Could not save your changes right now. Please try again.', true);
+      const flag = flaggedFrom(err);
+      if (flag) showUnsafe(flag);
+      else if (mounted.current) say(err?.message || 'Could not save your changes right now. Please try again.', true);
       return false;
     } finally {
       if (mounted.current) setIsSaving(false);
@@ -356,7 +380,13 @@ export default function ReviewScreen({
 
   // The change the language model proposes for one scene, put into the draft.
   const reviseInto = async (current, scene, request) => {
-    const revised = await storyUseCases.reviseScene({ story: storyRef.current, scene, request: request.slice(0, 300) });
+    let revised;
+    try {
+      revised = await storyUseCases.reviseScene({ story: storyRef.current, scene, request: request.slice(0, 300) });
+    } catch (err) {
+      if (flaggedFrom(err)) popup.notifyUnsafe({ where: 'request' });
+      throw err;
+    }
     const { visual, characters, setting, time, objects } = revised;
     return {
       ...current,
@@ -437,6 +467,8 @@ export default function ReviewScreen({
         draft: { transcript, transcriptData, scenes: check.scenes },
       });
       storyRef.current = ready;
+      // Approval passed the check, so any old "needs a change" badge goes away.
+      if (mounted.current && ready?.storyNotes && 'safety' in ready.storyNotes) setSafety(ready.storyNotes.safety);
       if (previous?.generationId && previous.status !== COLORING_PAGE_STATUS.FAILED) {
         // The parent asked for another one.
         storyUseCases
@@ -446,6 +478,12 @@ export default function ReviewScreen({
       const page = await storyUseCases.makeScenePicture({ story: ready, sceneId: scene.id, cast });
       setEntry(scene.id, page.status === COLORING_PAGE_STATUS.FAILED ? { state: 'failed' } : { state: 'ready', page });
     } catch (err) {
+      const flag = flaggedFrom(err);
+      if (flag) {
+        setEntry(scene.id, previous ? { state: previous.status === COLORING_PAGE_STATUS.ACCEPTED ? 'accepted' : 'ready', page: previous } : EMPTY_PICTURE);
+        showUnsafe(flag);
+        return;
+      }
       setEntry(scene.id, { state: 'failed', error: err?.message });
     } finally {
       if (mounted.current) setBusySceneId(null);
@@ -495,7 +533,9 @@ export default function ReviewScreen({
         pages,
       });
     } catch (err) {
-      if (mounted.current) say(err?.message || 'Could not save your draft right now. Please try again.', true);
+      const flag = flaggedFrom(err);
+      if (flag) showUnsafe(flag);
+      else if (mounted.current) say(err?.message || 'Could not save your draft right now. Please try again.', true);
     } finally {
       if (mounted.current) setIsSaving(false);
     }
@@ -572,7 +612,13 @@ export default function ReviewScreen({
         />
       </div>
 
-      <Storyboard scenes={draft?.scenes} pictures={pictures} onOpenScene={setOpenSceneId} isLocked={isEditingScenes} />
+      <Storyboard
+        scenes={draft?.scenes}
+        pictures={pictures}
+        onOpenScene={setOpenSceneId}
+        isLocked={isEditingScenes}
+        flaggedId={flaggedSceneId({ safety, scenes: draft?.scenes })}
+      />
 
       {openScene && (
         <ScenePopup

@@ -105,7 +105,7 @@ test('rules: questions for the parent are short, not repeated, and at most 6', (
   assert.ok(story.notes.fixes.some((f) => /listener/.test(f)));
 });
 
-test('rules: Toto asks only picture questions, with answer choices, at most 3', () => {
+test('rules: Toto asks only picture questions, with answer choices, at most 5', () => {
   const story = build({
     sentences: ['Si Tatae ay mangingisda.', 'Tumawa si Tatae.'],
     people: [person('p1', { role: 'father' }), person('p2', { role: 'child', then: 'child' })],
@@ -117,12 +117,14 @@ test('rules: Toto asks only picture questions, with answer choices, at most 3', 
     planned: ['go to Batangas next summer'],
   });
   const { asks, questions } = story.notes;
-  assert.ok(asks.length <= 3);
+  assert.ok(asks.length <= 5);
+  // Man or woman comes before misheard words: it changes who is drawn.
+  assert.deepEqual(asks.map((a) => a.kind), ['gender', 'gender', 'word', 'place', 'objects']);
   assert.deepEqual(
-    { kind: asks[0].kind, text: asks[0].text, word: asks[0].word, maybe: asks[0].maybe },
+    { kind: asks[2].kind, text: asks[2].text, word: asks[2].word, maybe: asks[2].maybe },
     { kind: 'word', text: 'I heard "Tatae". Did you mean "Tatay"?', word: 'Tatae', maybe: 'Tatay' },
   );
-  assert.deepEqual(asks[0].choices.map((c) => c.value), ['yes', 'no']);
+  assert.deepEqual(asks[2].choices.map((c) => c.value), ['yes', 'no']);
   assert.ok(!asks.some((a) => a.word === 'Tumawa'), 'a word that does not change the picture is not asked');
   assert.ok(!asks.some((a) => /happened yet|before or after/.test(a.text)));
 
@@ -175,4 +177,23 @@ test('rules: a person listed twice in one scene is one person doing both things'
   const q = story.notes.questions;
   assert.ok(q.includes('Is the child a boy or a girl?'), 'children are asked about as a boy or a girl');
   assert.ok(q.includes('How old were the father and the mother at that time? (We drew them as grown-ups.)'));
+});
+
+test('rules: with many questions, every man-or-woman question is kept before misheard words', () => {
+  const story = build({
+    sentences: ['Si Tatae at si Ambu ay naglaro kasama ang kaibigan.'],
+    people: [
+      person('p1', { role: 'friend' }),
+      person('p2', { role: 'neighbor' }),
+      person('p3', { role: 'cousin', then: 'child' }),
+    ],
+    unclear: [
+      { sentence: 1, word: 'Tatae', maybe: 'Tatay', changes_picture: true },
+      { sentence: 1, word: 'Ambu', maybe: 'Ambo', changes_picture: true },
+    ],
+    scenes: [{ facts: { place: fact('', 'none', 0), objects: [] } }],
+  });
+  const { asks, questions } = story.notes;
+  assert.deepEqual(asks.map((a) => a.id), ['gender:char_001', 'gender:char_002', 'gender:char_003', 'word:tatay', 'word:ambo']);
+  assert.match(questions[0], /man or a woman/);
 });

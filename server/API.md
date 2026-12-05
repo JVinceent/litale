@@ -54,6 +54,24 @@ All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**.
 |---|---|---|
 | `POST /api/stories/:id/scenes/:sceneId/revise` | `{ scene, request }` (`scene`: the reviewer's current draft of that scene, with `characters`, `setting`, `time`, `objects`; `request`: what should change, 1–300 characters, e.g. "Lolo should be driving the jeep") | `200` the scene with revised `visual`, `characters`, `setting`, `time`, `objects`. `text` is never changed and **nothing is saved**; the reviewer sends it back later with the story. Returns **`400`** for an empty or long request or a scene without picture details, **`404`** for an unknown scene, **`502`** when the model fails (try again) |
 
+## Content Safety (Severe Words Only)
+
+Text with clearly harmful words (a threat to kill or stab a person, sexual words, hate slurs; Tagalog and English) is refused with **`422`** `CONTENT_FLAGGED`:
+
+```json
+{ "error": "This part has words that are not okay for young readers. Please change it.", "code": "CONTENT_FLAGGED", "details": { "category": "violence | sexual | hate", "where": "scene:2 | title | transcript | request | caption:<sceneId>" } }
+```
+
+| Where | When it is refused |
+|---|---|
+| `POST /api/stories/:id/process` | Never refused: the draft is saved and `storyNotes.safety` is `{ flagged, category, where }` (or `null`) |
+| `POST /api/stories/:id/approve-story` | A scene or the title has severe words |
+| `PUT /api/stories/:id` | Approving it, a new title, or an edited scene of an approved story with severe words. A draft (not approved) always saves and updates `storyNotes.safety`. A flagged `illustrations[sceneId].caption` keeps its last saved words, the rest is saved, then `422` with the saved story in `details.story`. Approving clears `storyNotes.safety`; a recording-only note is checked again when the transcript changes |
+| `POST /api/stories/:id/scenes/:sceneId/coloring-pages` | The scene or the title has severe words (demo preset scenes are never checked) |
+| `POST /api/stories/:id/scenes/:sceneId/revise` | The request has severe words |
+
+The word list always runs. With `OPENAI_MODERATION_KEY`, OpenAI's free moderation model also checks, at severe scores only. If OpenAI fails or is slow (5 s), the word list's answer stands, so the check never blocks a story because it is down. Only words that changed are checked (saving coloring makes no check). Logs carry the category and place, never the words.
+
 ## Coloring Pages (Per Scene — Never Overwrites)
 
 | Method & Path | Request | Response |

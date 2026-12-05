@@ -1,9 +1,9 @@
-// "The Wishing Garden": everything AmbientScenery draws, as plain data.
+// Meadow scenery: everything MeadowScenery draws, as plain data.
 //
 // A deterministic port of the prototype's generator (seed 2026). The random calls
 // happen in exactly the prototype's order: the shared garden, dots and grasses,
 // then the day scene, then the night scene. So the garden looks the same as the
-// approved prototype, and on every visit. Computed once; AmbientScenery only maps it to JSX.
+// approved prototype, and on every visit. Computed once; MeadowScenery only maps it to JSX.
 
 export const DAY_COLORS = ['#FCE89B', '#FFFDF8', '#F2B3AD', '#D5C9EA', '#E9C4B4', '#B8D9E6'];
 export const NIGHT_COLORS = ['#D5C480', '#B9CCBE', '#C1A5A9', '#9FAAC9', '#C4B9D3', '#E4D5A4'];
