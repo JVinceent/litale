@@ -2,13 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import ToastStack from '../../components/ui/ToastStack';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { DEFAULT_TOAST_DURATIONS, enqueueToast } from '../../domain/popups';
-import { unsafeCopy } from '../../domain/contentSafety';
 
 const FALLBACK_POPUP = {
   notify: () => {},
   notifySuccess: () => {},
   notifyError: () => {},
-  notifyUnsafe: async () => {},
   notifyWarning: () => {},
   notifyInfo: () => {},
   dismiss: () => {},
@@ -115,9 +113,6 @@ export function PopupProvider({ children }) {
       notifyInfo: (message, title = '') => notify({ type: 'info', title, message }),
       dismiss,
       confirm,
-      // The safety popup: one button, kind words (see src/domain/contentSafety.js).
-      notifyUnsafe: ({ where, audience } = {}) =>
-        confirm({ ...unsafeCopy({ where, audience }), cancelLabel: null }).then(() => undefined),
     }),
     [notify, dismiss, confirm],
   );

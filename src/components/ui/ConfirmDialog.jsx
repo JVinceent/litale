@@ -51,12 +51,9 @@ export default function ConfirmDialog({ request, onResolve }) {
         </p>
       )}
       <div className="mt-6 flex flex-wrap justify-end gap-3">
-        {/* `cancelLabel: null` makes a one-button notice (for example the safety popup). */}
-        {cancelLabel !== null && (
-          <PillButton type="button" variant="secondary" size="sm" onClick={() => onResolve(false)}>
-            {cancelLabel}
-          </PillButton>
-        )}
+        <PillButton type="button" variant="secondary" size="sm" onClick={() => onResolve(false)}>
+          {cancelLabel}
+        </PillButton>
         <PillButton
           type="button"
           variant={tone === 'danger' ? 'stop' : 'primary'}
