@@ -11,10 +11,11 @@ function mapMemberRow(row) {
   return {
     id: row.id,
     familyId: row.family_id,
-    userId: row.user_id,
+    userId: row.user_id ?? null,
     displayName: row.display_name,
     role: row.role,
     voiceId: row.voice_id ?? null,
+    avatarColor: row.avatar_color ?? null,
     createdAt: row.created_at,
   };
 }
@@ -94,16 +95,18 @@ export function createSupabaseFamilyRepository(supabase) {
       return (data ?? []).map(mapMemberRow);
     },
 
-    async addFamilyMember({ familyId, userId, displayName, role, voiceId = null }) {
+    async addFamilyMember({ familyId, userId = null, displayName, role, voiceId = null, avatarColor = null }) {
+      const payload = {
+        family_id: familyId,
+        user_id: userId,
+        display_name: displayName,
+        role,
+        voice_id: voiceId,
+        ...(avatarColor ? { avatar_color: avatarColor } : {}),
+      };
       const { data, error } = await supabase
         .from('family_members')
-        .insert({
-          family_id: familyId,
-          user_id: userId,
-          display_name: displayName,
-          role,
-          voice_id: voiceId,
-        })
+        .insert(payload)
         .select('*')
         .single();
       if (error) throw new Error(`Supabase addFamilyMember failed: ${error.message}`);
@@ -115,6 +118,7 @@ export function createSupabaseFamilyRepository(supabase) {
       if (patch.displayName !== undefined) rowPatch.display_name = patch.displayName;
       if (patch.role !== undefined) rowPatch.role = patch.role;
       if (patch.voiceId !== undefined) rowPatch.voice_id = patch.voiceId;
+      if (patch.avatarColor !== undefined) rowPatch.avatar_color = patch.avatarColor;
 
       const { data, error } = await supabase
         .from('family_members')

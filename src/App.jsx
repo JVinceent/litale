@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import TopNav from './components/layout/TopNav';
+import SettingsDialog from './components/layout/SettingsDialog';
 import AmbientScenery from './components/layout/AmbientScenery';
 import LandingPage from './screens/LandingPage';
 import AuthScreen from './screens/AuthScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
+import ProfileSelectScreen from './screens/ProfileSelectScreen';
 import TutorialWalkthrough from './components/onboarding/TutorialWalkthrough';
 import RecordScreen from './screens/RecordScreen';
 import ReviewScreen from './screens/ReviewScreen';
@@ -18,6 +20,24 @@ import { useAppServices } from './adapters/inbound/AppServicesContext';
 import { usePopup } from './adapters/inbound/PopupContext';
 
 const DEFAULT_STORYTELLER = { id: 'local-lola', familyId: 'local-family', name: 'Lola', voiceId: null };
+const ACTIVE_PROFILE_KEY = 'litale.active.profileId';
+
+function readSavedProfileId() {
+  try {
+    return globalThis?.sessionStorage?.getItem(ACTIVE_PROFILE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedProfileId(id) {
+  try {
+    if (id) globalThis?.sessionStorage?.setItem(ACTIVE_PROFILE_KEY, id);
+    else globalThis?.sessionStorage?.removeItem(ACTIVE_PROFILE_KEY);
+  } catch {
+    // Ignore storage restrictions.
+  }
+}
 
 /**
  * App-level UI orchestration:
@@ -37,6 +57,11 @@ export default function App() {
   const [hasStoredSession, setHasStoredSession] = useState(false);
   const [showAuthScreen, setShowAuthScreen] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [familyInfo, setFamilyInfo] = useState(null);
+  const [familyMembers, setFamilyMembers] = useState([]);
+  const [activeProfile, setActiveProfile] = useState(null);
+  const [needsProfilePick, setNeedsProfilePick] = useState(false);
   const [firstEntry] = useState(currentEntry);
   const [currentStep, setCurrentStep] = useState(firstEntry.step);
   const [stories, setStories] = useState([]);
@@ -78,6 +103,31 @@ export default function App() {
       });
   }, [storyUseCases, popup]);
 
+  const loadFamilyProfiles = useCallback(async () => {
+    try {
+      const data = await familyUseCases.getMyFamily();
+      const fam = data?.family ?? null;
+      const list = Array.isArray(data?.members) ? data.members : [];
+      setFamilyInfo(fam);
+      setFamilyMembers(list);
+      return { family: fam, members: list };
+    } catch {
+      return { family: null, members: [] };
+    }
+  }, [familyUseCases]);
+
+  const applyProfile = useCallback((member, fallbackUser = null) => {
+    if (!member) return;
+    setActiveProfile(member);
+    setCurrentUser((prev) => ({
+      ...(fallbackUser ?? prev),
+      familyId: member.familyId || fallbackUser?.familyId || prev.familyId,
+      name: member.displayName || fallbackUser?.name || prev.name,
+      role: member.role || 'storyteller',
+      voiceId: member.voiceId ?? null,
+    }));
+  }, []);
+
   useEffect(() => {
     let active = true;
     const bootstrap = async () => {
@@ -85,11 +135,13 @@ export default function App() {
         const session = await authUseCases.restoreSession();
         if (!active) return;
 
-        setHasStoredSession(Boolean(session.hasStoredSession));
+        const remembered = Boolean(session.hasStoredSession);
+        setHasStoredSession(remembered);
         if (session.user?.name) setCurrentUser(session.user);
 
         if (session.status === 'unauthenticated') {
           setAuthStatus('unauthenticated');
+          setNeedsProfilePick(false);
           setStories([]);
           setStoriesLoaded(true);
           return;
@@ -97,12 +149,31 @@ export default function App() {
 
         if (session.status === 'needs_onboarding') {
           setAuthStatus('needs_onboarding');
+          setNeedsProfilePick(false);
           setStories([]);
           setStoriesLoaded(true);
           return;
         }
 
         setAuthStatus('authenticated');
+        const { members } = await loadFamilyProfiles();
+        if (!active) return;
+
+        const savedProfileId = readSavedProfileId();
+        const matched = savedProfileId ? members.find((m) => m.id === savedProfileId) : null;
+
+        if (matched) {
+          applyProfile(matched, session.user);
+          setNeedsProfilePick(false);
+        } else if (remembered && members.length > 0) {
+          // Remembered parent sign-in on a fresh visit/tab → show "Select your profile".
+          setActiveProfile(null);
+          setNeedsProfilePick(true);
+        } else if (members.length > 0) {
+          applyProfile(members[0], session.user);
+          setNeedsProfilePick(false);
+        }
+
         await loadStories();
       } catch {
         if (!active) return;
@@ -117,7 +188,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [authUseCases, loadStories]);
+  }, [authUseCases, loadFamilyProfiles, applyProfile, loadStories]);
 
   const handleAuthSuccess = useCallback(
     async (result, { isSignUp = false } = {}) => {
@@ -125,14 +196,23 @@ export default function App() {
       if (result?.user?.name) setCurrentUser(result.user);
       setHasStoredSession(true);
       setShowAuthScreen(false);
+      writeSavedProfileId(null);
       if (result?.needsOnboarding) {
         setAuthStatus('needs_onboarding');
+        setNeedsProfilePick(false);
         setStories([]);
         setStoriesLoaded(true);
         popup.notifySuccess('Account created! Set up your family to begin.');
       } else {
         setAuthStatus('authenticated');
+        const { members } = await loadFamilyProfiles();
         await loadStories();
+        if (members.length > 0) {
+          setActiveProfile(null);
+          setNeedsProfilePick(true);
+        } else {
+          setNeedsProfilePick(false);
+        }
         popup.notifySuccess(
           isSignUp
             ? `Welcome to Litale, ${result?.user?.name || 'Storyteller'}!`
@@ -141,7 +221,7 @@ export default function App() {
       }
       return result;
     },
-    [loadStories, popup],
+    [loadFamilyProfiles, loadStories, popup],
   );
 
   const handleSignIn = useCallback(
@@ -171,11 +251,17 @@ export default function App() {
     if (!ok) return;
 
     await authUseCases.signOut();
+    writeSavedProfileId(null);
     hasUnsavedWorkRef.current = false;
     setHasStoredSession(false);
     setAuthStatus('unauthenticated');
     setShowAuthScreen(false);
     setShowTutorial(false);
+    setShowSettings(false);
+    setFamilyInfo(null);
+    setFamilyMembers([]);
+    setActiveProfile(null);
+    setNeedsProfilePick(false);
     setStories([]);
     setActiveStoryId(null);
     setStoriesLoaded(true);
@@ -221,17 +307,91 @@ export default function App() {
 
   const handleOnboardingComplete = useCallback(
     async ({ family, member, startRecording }) => {
-      setCurrentUser((prev) => ({
-        ...prev,
-        familyId: family.id,
-        name: member?.displayName || prev.name,
-        voiceId: member?.voiceId ?? prev.voiceId ?? null,
-      }));
+      setFamilyInfo(family);
+      const { members } = await loadFamilyProfiles();
+      const chosen = members.find((m) => m.id === member?.id) ?? member ?? members[0] ?? null;
+      if (chosen) {
+        writeSavedProfileId(chosen.id);
+        applyProfile(chosen);
+      } else {
+        setCurrentUser((prev) => ({
+          ...prev,
+          familyId: family.id,
+          name: member?.displayName || prev.name,
+          voiceId: member?.voiceId ?? prev.voiceId ?? null,
+        }));
+      }
+      setNeedsProfilePick(false);
       setAuthStatus('authenticated');
       await loadStories();
       goToStep(startRecording ? 'record' : HOME);
     },
-    [loadStories, goToStep],
+    [loadFamilyProfiles, applyProfile, loadStories, goToStep],
+  );
+
+  const handleSelectProfile = useCallback(
+    (member) => {
+      writeSavedProfileId(member.id);
+      applyProfile(member);
+      setNeedsProfilePick(false);
+      popup.notifySuccess(`Hi, ${member.displayName}!`);
+    },
+    [applyProfile, popup],
+  );
+
+  const handleSwitchProfile = useCallback(async () => {
+    if (!(await confirmLeaveIfDirty())) return;
+    writeSavedProfileId(null);
+    await loadFamilyProfiles();
+    setShowTutorial(false);
+    setShowAuthScreen(false);
+    setNeedsProfilePick(true);
+  }, [confirmLeaveIfDirty, loadFamilyProfiles]);
+
+  const handleAddProfile = useCallback(
+    async (payload) => {
+      const created = await familyUseCases.addProfile(payload);
+      setFamilyMembers((prev) => [...prev, created]);
+      popup.notifySuccess(`Added "${created.displayName}"!`);
+      return created;
+    },
+    [familyUseCases, popup],
+  );
+
+  const handleUpdateProfile = useCallback(
+    async (payload) => {
+      const updated = await familyUseCases.updateProfile(payload);
+      setFamilyMembers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+      if (activeProfile?.id === updated.id) applyProfile(updated);
+      popup.notifySuccess(`Updated "${updated.displayName}".`);
+      return updated;
+    },
+    [familyUseCases, activeProfile?.id, applyProfile, popup],
+  );
+
+  const handleRemoveProfile = useCallback(
+    async (member) => {
+      const ok = await popup.confirm({
+        title: `Remove "${member.displayName}"?`,
+        message: 'This profile will be removed from your family list. Stories already saved will stay in the Family Story Tree.',
+        confirmLabel: 'Remove profile',
+        cancelLabel: 'Keep profile',
+        tone: 'danger',
+      });
+      if (!ok) return;
+      try {
+        await familyUseCases.removeProfile({ memberId: member.id });
+        setFamilyMembers((prev) => prev.filter((m) => m.id !== member.id));
+        if (activeProfile?.id === member.id) {
+          writeSavedProfileId(null);
+          setActiveProfile(null);
+        }
+        popup.notifySuccess(`Removed "${member.displayName}".`);
+      } catch (err) {
+        popup.notifyError(err?.message || "Couldn't remove that profile right now.");
+      }
+    },
+    [familyUseCases, activeProfile?.id, popup],
   );
 
   // The browser's Back and Forward buttons.
@@ -443,10 +603,13 @@ export default function App() {
     authStatus === 'loading' ||
     authStatus === 'unauthenticated' ||
     authStatus === 'needs_onboarding' ||
+    needsProfilePick ||
     showAuthScreen ||
     showTutorial ||
     currentStep === HOME;
   const sceneryMotion = isWelcomeView ? 'magic' : 'calm';
+  const hideTopNavLinks =
+    authStatus !== 'authenticated' || showAuthScreen || needsProfilePick;
 
   const renderStep = () => {
     if (authStatus === 'loading') {
@@ -475,6 +638,20 @@ export default function App() {
           onJoinFamily={handleJoinFamily}
           onComplete={handleOnboardingComplete}
           onSignOut={handleSignOut}
+        />
+      );
+    }
+
+    if (needsProfilePick) {
+      return (
+        <ProfileSelectScreen
+          family={familyInfo}
+          members={familyMembers}
+          onSelectProfile={handleSelectProfile}
+          onAddProfile={handleAddProfile}
+          onUpdateProfile={handleUpdateProfile}
+          onRemoveProfile={handleRemoveProfile}
+          onOpenSettings={() => setShowSettings(true)}
         />
       );
     }
@@ -579,10 +756,11 @@ export default function App() {
           onToggleTheme={toggleTheme}
           authUser={currentUser}
           isSignedIn={hasStoredSession}
+          hideNav={hideTopNavLinks}
           onOpenAuth={authStatus === 'authenticated' && !hasStoredSession ? () => setShowAuthScreen(true) : null}
-          onSignOut={hasStoredSession ? handleSignOut : null}
+          onOpenSettings={authStatus === 'authenticated' ? () => setShowSettings(true) : null}
           onOpenTutorial={
-            authStatus === 'authenticated'
+            authStatus === 'authenticated' && !needsProfilePick
               ? () => {
                   setShowAuthScreen(false);
                   setShowTutorial((open) => !open);
@@ -597,10 +775,28 @@ export default function App() {
           className="mx-auto max-w-7xl px-5 py-8 focus:outline-none focus-visible:ring-0 sm:px-8 sm:py-10"
         >
           {/* Keyed by step so each screen fades in gently when it appears. */}
-          <div key={currentStep} className="animate-fade-in">
+          <div key={needsProfilePick ? 'profiles' : currentStep} className="animate-fade-in">
             {renderStep()}
           </div>
         </main>
+        <SettingsDialog
+          open={showSettings}
+          onClose={() => setShowSettings(false)}
+          activeProfile={activeProfile ?? currentUser}
+          family={familyInfo}
+          isSignedIn={hasStoredSession}
+          onSwitchProfile={!needsProfilePick ? handleSwitchProfile : null}
+          onOpenTutorial={
+            !needsProfilePick
+              ? () => {
+                  setShowAuthScreen(false);
+                  setShowTutorial(true);
+                }
+              : null
+          }
+          onOpenAuth={!hasStoredSession ? () => setShowAuthScreen(true) : null}
+          onSignOut={hasStoredSession ? handleSignOut : null}
+        />
       </div>
     </div>
   );

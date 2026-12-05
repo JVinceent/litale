@@ -67,7 +67,23 @@ test('Phase 1 HTTP CRUD: invite codes, join by code, family rename, member edit/
     assert.equal(renameRes.status, 200);
     assert.equal((await renameRes.json()).name, 'Santos-Cruz Family');
 
-    // 4. Update member + remove member + guard last member
+    // 4. Add local device profile (no userId needed), update member + remove member + guard last member
+    const localProfileRes = await fetch(`${base}/api/families/members`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dev-user-id': USER_OWNER },
+      body: JSON.stringify({ displayName: 'Ambo', role: 'child', avatarColor: '#2F6F9F' }),
+    });
+    assert.equal(localProfileRes.status, 201);
+    const localProfile = await localProfileRes.json();
+    assert.equal(localProfile.userId, null);
+    assert.equal(localProfile.avatarColor, '#2F6F9F');
+
+    const delLocalRes = await fetch(`${base}/api/families/members/${localProfile.id}`, {
+      method: 'DELETE',
+      headers: { 'x-dev-user-id': USER_OWNER },
+    });
+    assert.equal(delLocalRes.status, 200);
+
     const patchMemRes = await fetch(`${base}/api/families/members/${joined.member.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', 'x-dev-user-id': USER_OWNER },

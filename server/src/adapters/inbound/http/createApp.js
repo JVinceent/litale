@@ -176,10 +176,11 @@ export function createApp({
     asyncRoute(async (req, res) => {
       const member = await familyService.addMember({
         familyId: req.user.familyId,
-        userId: req.body?.userId,
+        userId: req.body?.userId ?? null,
         displayName: req.body?.displayName,
         role: req.body?.role || 'storyteller',
         voiceId: req.body?.voiceId ?? null,
+        avatarColor: req.body?.avatarColor ?? null,
       });
       res.status(201).json(member);
     }),
@@ -194,6 +195,7 @@ export function createApp({
         displayName: req.body?.displayName,
         role: req.body?.role,
         voiceId: req.body?.voiceId,
+        avatarColor: req.body?.avatarColor,
       });
       res.json(updated);
     }),
