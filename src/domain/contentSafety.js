@@ -53,3 +53,11 @@ export function flaggedSceneId({ safety, scenes = [] } = {}) {
   const scene = scenes.find((s) => s.position === n) ?? (scenes[n - 1]?.position == null ? scenes[n - 1] : null);
   return scene?.id ?? null;
 }
+
+/** True the first time a scene's caption text is flagged; records it so autosave asks once. */
+export function shouldWarnCaption(warned, sceneId, caption) {
+  const key = `${sceneId}\u0000${String(caption ?? '').trim()}`;
+  if (warned.has(key)) return false;
+  warned.add(key);
+  return true;
+}
