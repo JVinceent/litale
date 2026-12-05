@@ -2,6 +2,7 @@ import { PencilIcon } from '../icons';
 import SceneArtwork from '../assets/SceneArtwork';
 import StoryBookCover from '../assets/StoryBookCover';
 import { coverStyleFor, getSticker } from '../../constants/covers';
+import { isDemoStory } from '../../domain/story';
 
 /** A die-cut sticker stuck on a cover (the artwork carries its own white edge). */
 export function CoverSticker({ stickerId, className = 'h-9 w-9' }) {
@@ -27,7 +28,10 @@ function coverProps(story) {
     author: story.narratorName ?? 'Lola',
     coverColor: cover.bg,
     textColor: cover.text,
-    illustration: firstScene ? (
+    // Demo books show their own first page (a light <img>, not the full coloring board).
+    illustration: story.demoPages?.[firstScene?.id] ? (
+      <img src={story.demoPages[firstScene.id]} alt="" draggable="false" className="h-full w-full bg-white object-contain" />
+    ) : firstScene ? (
       <SceneArtwork
         sceneId={firstScene.id}
         title={firstScene.title}
@@ -42,6 +46,10 @@ function coverProps(story) {
     badge: !story.scenes?.length ? (
       <span className="inline-block -rotate-3 rounded-sm border border-[#1B2E20] bg-[#FCE89B] px-1.5 text-xs font-bold text-[#1B2E20]">
         Draft
+      </span>
+    ) : isDemoStory(story) ? (
+      <span className="inline-block -rotate-3 rounded-sm border border-[#1B2E20] bg-white px-1.5 text-xs font-bold text-[#1B2E20]">
+        Demo
       </span>
     ) : null,
   };
@@ -62,8 +70,8 @@ export default function BookCover({ story, isReading, onOpen, onRename }) {
       {...coverProps(story)}
       isSelected={isReading}
       onSelect={onOpen}
-      onEditTitle={onRename}
-      ariaLabel={`${story.title}, told by ${narrator}${isReading ? ', now reading' : ''}${needsReview ? ', needs review' : ''}`}
+      onEditTitle={isDemoStory(story) ? null : onRename}
+      ariaLabel={`${story.title}, told by ${narrator}${isDemoStory(story) ? ', demo book' : ''}${isReading ? ', now reading' : ''}${needsReview ? ', needs review' : ''}`}
     />
   );
 }

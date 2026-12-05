@@ -1,5 +1,6 @@
 import { ClearIcon, PlusIcon } from '../icons';
 import BookCover from './BookCover';
+import { isDemoStory } from '../../domain/story';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 /** Bookend at the end of the shelf for starting a new tale (back to Step 1). */
@@ -39,7 +40,13 @@ export default function FamilyBookshelf({
   const isXL = useMediaQuery('(min-width: 1024px)');
   const perShelf = isXL ? 5 : isWide ? 4 : 2;
 
-  const items = [...stories.map((story) => ({ type: 'book', story })), { type: 'add' }];
+  // The family's books, then the "Add a new tale" bookend, then the built-in demo books.
+  const book = (story) => ({ type: 'book', story });
+  const items = [
+    ...stories.filter((s) => !isDemoStory(s)).map(book),
+    { type: 'add' },
+    ...stories.filter(isDemoStory).map(book),
+  ];
   const shelves = chunk(items, perShelf);
 
   return (
@@ -69,7 +76,7 @@ export default function FamilyBookshelf({
                         onOpen={(event) => onSelectStory(item.story, event)}
                         onRename={() => onRenameStory(item.story)}
                       />
-                      {onDeleteStory && (
+                      {onDeleteStory && !isDemoStory(item.story) && (
                         <button
                           type="button"
                           onClick={(e) => {

@@ -66,6 +66,7 @@ const entryFromHistory = (history = []) => {
  * Props
  *  - story: the active story (null if the user jumped here from the nav)
  *  - userName: storyteller's name ("Lola")
+ *  - preset: demo story id when started with "Try a demo story" (no recording to process)
  *  - onSaveDraft({ story, transcript, scenes }) => Promise<Story>
  *      Called by "Save Transcript" / "Save Changes" so later steps see the edits.
  *  - onPrepareForPictures({ story, draft }) => Promise<Story>
@@ -77,6 +78,7 @@ const entryFromHistory = (history = []) => {
  */
 export default function ReviewScreen({
   story,
+  preset = null,
   userName,
   onSaveDraft,
   onPrepareForPictures,
@@ -162,6 +164,7 @@ export default function ReviewScreen({
           storyId: story?.id ?? null,
           audioUrl: story?.audioUrl ?? null,
           narratorName: userName,
+          preset,
         });
         if (!cancelled) {
           setDraft({

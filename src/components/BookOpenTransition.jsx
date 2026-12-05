@@ -317,11 +317,15 @@ export default function BookOpenTransition({ book, sourceRect, targetRect, langu
               </span>
               {firstScene && (
                 <span className="relative mx-auto block aspect-[4/3] max-h-[55%] min-h-0 w-full overflow-hidden rounded-md border-2 border-[#1E2923]/15 bg-white">
-                  <SceneArtwork
-                    sceneId={firstScene.id}
-                    title={firstScene.title}
-                    customDrawingData={book.illustrations?.[firstScene.id]}
-                  />
+                  {book.demoPages?.[firstScene.id] ? (
+                    <img src={book.demoPages[firstScene.id]} alt="" draggable="false" className="h-full w-full object-contain" />
+                  ) : (
+                    <SceneArtwork
+                      sceneId={firstScene.id}
+                      title={firstScene.title}
+                      customDrawingData={book.illustrations?.[firstScene.id]}
+                    />
+                  )}
                 </span>
               )}
               <span className="font-medium" style={{ fontSize: 'clamp(0.75rem, 4.5cqw, 1.35rem)' }}>

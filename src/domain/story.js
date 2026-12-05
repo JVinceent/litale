@@ -225,6 +225,11 @@ export function isReadableStory(story) {
   return Boolean(story?.scenes?.length);
 }
 
+/** A built-in demo book (src/constants/demoBooks.js): read and colored, never saved. */
+export function isDemoStory(story) {
+  return Boolean(story?.isDemo);
+}
+
 export function isStoryApproved(story) {
   return Boolean(
     story?.storyApproved ||

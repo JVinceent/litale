@@ -1,4 +1,5 @@
 import { MANGO_TREE_STORY } from '../../../constants/sampleStories.js';
+import { findPreset, getPreset } from '../../../constants/demoPresets.js';
 
 const wait = (ms) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
 const clone = (value) =>
@@ -40,9 +41,11 @@ const SAMPLE_SCENE_VISUALS = [
 /** 1 · SpeechToText fake adapter (DRAFT shape: { text, words: [{ word, start, end }] }) */
 export function createFakeSpeechToText({ delayMs = 600 } = {}) {
   return {
-    async transcribe() {
+    async transcribe({ preset = null } = {}) {
       await wait(delayMs);
-      const text = MANGO_TREE_STORY.transcript.join('\n\n');
+      // "Try a demo story": the premade story's Tagalog lines stand in for a recording.
+      const demo = getPreset(preset);
+      const text = demo ? demo.scenes.map((s) => s.tl).join('\n\n') : MANGO_TREE_STORY.transcript.join('\n\n');
       return {
         text,
         words: buildFakeWordTimings(text),
@@ -65,11 +68,32 @@ const FAKE_ASKS = [
   { id: 'place:1', kind: 'place', scene: 1, text: FAKE_QUESTIONS[1], choices: [{ label: 'Yes', value: 'yes' }] },
 ];
 
+const NO_NOTES = { questions: [], asks: [], unclearWords: [], planned: [], fixes: [], warnings: [] };
+
+// The premade demo story, shaped like the server's answer: no questions, so Toto stays quiet.
+const presetDivision = (preset) => ({
+  title: preset.title,
+  scenes: preset.scenes.map((scene, index) => ({
+    id: `${preset.id}-${index + 1}`,
+    title: scene.title,
+    position: index + 1,
+    text: scene.en,
+    textTl: scene.tl,
+    visual: scene.visual,
+    characters: [],
+    details: { preset: { id: preset.id, page: index + 1 }, textTl: scene.tl },
+  })),
+  storyCharacters: [],
+  storyNotes: { ...NO_NOTES },
+});
+
 /** 2 · SceneDivider fake adapter (DRAFT shape: { title, scenes: [4 scenes, positions 1–4] }) */
 export function createFakeSceneDivider({ delayMs = 600 } = {}) {
   return {
-    async divideIntoScenes({ transcript } = {}) {
+    async divideIntoScenes({ transcript, preset = null } = {}) {
       await wait(delayMs);
+      const demo = getPreset(preset) ?? findPreset(transcript?.text);
+      if (demo) return presetDivision(demo);
       const hasTimestamps = Boolean(transcript?.words?.length);
       const scenes = MANGO_TREE_STORY.scenes.map((scene, index) => {
         const position = index + 1;
