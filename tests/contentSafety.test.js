@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { flaggedFrom, flaggedSceneId, unsafeCopy } from '../src/domain/contentSafety.js';
+import { flaggedFrom, flaggedSceneId, shouldWarnCaption, unsafeCopy } from '../src/domain/contentSafety.js';
 import { ApiError } from '../src/adapters/outbound/http/httpClient.js';
 
 test('flaggedFrom: reads the server 422, a plain error with the same code, and nothing else', () => {
@@ -47,4 +47,12 @@ test('flaggedSceneId: the scene a flag points at, by position', () => {
   assert.equal(flaggedSceneId({ safety: { flagged: true, where: 'transcript' }, scenes }), null);
   assert.equal(flaggedSceneId({ safety: null, scenes }), null);
   assert.equal(flaggedSceneId({ safety: { flagged: true, where: 'scene:9' }, scenes }), null);
+});
+
+test('shouldWarnCaption: once per caption text, again when the kid types something new', () => {
+  const warned = new Set();
+  assert.equal(shouldWarnCaption(warned, 's1', 'bad words'), true);
+  assert.equal(shouldWarnCaption(warned, 's1', 'bad words'), false);
+  assert.equal(shouldWarnCaption(warned, 's1', 'other bad words'), true);
+  assert.equal(shouldWarnCaption(warned, 's2', 'bad words'), true, 'another scene is a new caption');
 });
