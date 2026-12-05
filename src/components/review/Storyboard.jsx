@@ -7,15 +7,14 @@ import { getSceneIcon } from '../../constants/sceneIcons';
 const PLACEHOLDER_SCENES = [1, 2, 3, 4].map((n) => ({ id: `placeholder-${n}`, title: '' }));
 
 const BADGES = {
-  flagged: { text: 'Needs a change', className: 'bg-litale-butter text-litale-ink' },
   ready: { text: 'Check me', className: 'bg-litale-butter text-litale-ink' },
   accepted: { text: 'Accepted', className: 'bg-litale-mint text-litale-mint-ink', icon: CheckIcon },
 };
 
-function TileFace({ scene, index, entry, isLoaded, isFlagged = false }) {
+function TileFace({ scene, index, entry, isLoaded }) {
   const Icon = getSceneIcon(scene.id);
   const pageUrl = (entry?.state === 'ready' || entry?.state === 'accepted') && entry.page?.pageUrl;
-  const badge = isFlagged ? BADGES.flagged : BADGES[entry?.state];
+  const badge = BADGES[entry?.state];
 
   return (
     <>
@@ -60,9 +59,8 @@ function TileFace({ scene, index, entry, isLoaded, isFlagged = false }) {
  *  - pictures: { [sceneId]: { state, page? } }
  *  - onOpenScene(sceneId)
  *  - isLocked: the story is being edited in the draft card, so scenes cannot be opened
- *  - flaggedId: the scene with words that are not okay for young readers (marked "Needs a change")
  */
-export default function Storyboard({ scenes, pictures = {}, onOpenScene, isLocked = false, flaggedId = null }) {
+export default function Storyboard({ scenes, pictures = {}, onOpenScene, isLocked = false }) {
   const items = scenes ?? PLACEHOLDER_SCENES;
   const tileClass =
     'flex min-h-[200px] w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-litale-sage bg-litale-wash p-5 text-center';
@@ -87,10 +85,10 @@ export default function Storyboard({ scenes, pictures = {}, onOpenScene, isLocke
                 type="button"
                 onClick={() => onOpenScene(scene.id)}
                 disabled={isLocked}
-                aria-label={`Open scene ${index + 1}${scene.id === flaggedId ? ', needs a change' : ''}`}
-                className={`${tileClass} ${scene.id === flaggedId ? '!border-solid !border-litale-stop' : ''} transition-colors duration-200 hover:border-litale-forest hover:bg-litale-mint focus-visible:border-litale-forest disabled:cursor-not-allowed disabled:opacity-60`}
+                aria-label={`Open scene ${index + 1}`}
+                className={`${tileClass} transition-colors duration-200 hover:border-litale-forest hover:bg-litale-mint focus-visible:border-litale-forest disabled:cursor-not-allowed disabled:opacity-60`}
               >
-                <TileFace scene={scene} index={index} entry={pictures[scene.id]} isLoaded isFlagged={scene.id === flaggedId} />
+                <TileFace scene={scene} index={index} entry={pictures[scene.id]} isLoaded />
               </button>
             ) : (
               <div className={tileClass}>

@@ -15,7 +15,6 @@
  *   - scenePromptBuilder:    build(scene, storyCharacters, cast) -> { prompt, references, characters, notes, styleSet? }
  *   - stylePages:            load('people' | 'animals') -> Uint8Array[] (the user's own style pages)
  *   - demoPages:             load(presetId, page) -> Uint8Array (a demo preset's saved coloring page)
- *   - contentSafety:         check({ parts: [{ where, text }] }) -> { flagged, category?, where? } (severe words only)
  *   - builtinCharacterFaces: load(design, lifeStage) -> Uint8Array (PNG face reference)
  *   - sceneReviser:          revise({ scene, storyCharacters, request }) -> picture details
  *                            ({ visual, characters, setting, time, objects })
@@ -62,7 +61,6 @@ export const PORT_METHODS = Object.freeze({
   sceneReviser: ['revise'],
   stylePages: ['load'],
   demoPages: ['load'],
-  contentSafety: ['check'],
   voiceNarrator: ['synthesize'],
 });
 

@@ -27,7 +27,6 @@ const DEFAULT_SIGNED_URL_TTL_SECONDS = 3600;
 const MAX_REVISION_REQUEST_LENGTH = 300;
 
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
-const FLAGGED_MESSAGE = 'This part has words that are not okay for young readers. Please change it.';
 
 /**
  * Backend Hexagon Application Service.
@@ -47,13 +46,11 @@ export function createStoryService({
   sceneReviser,
   stylePages = null, // the user's own style pages, sent as reference images when the prompt asks
   demoPages = null, // saved coloring pages of the demo presets (server/assets/demo)
-  contentSafety = null, // severe words check; without it nothing is checked
   sendBuiltinFaces = false,
   signedUrlTtlSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS,
 }) {
   if (stylePages) assertPort('stylePages', stylePages);
   if (demoPages) assertPort('demoPages', demoPages);
-  if (contentSafety) assertPort('contentSafety', contentSafety);
   assertPort('storyRepository', storyRepository);
   assertPort('fileStorage', fileStorage);
   assertPort('speechToText', speechToText);
@@ -63,31 +60,6 @@ export function createStoryService({
   assertPort('scenePromptBuilder', scenePromptBuilder);
   assertPort('builtinCharacterFaces', builtinCharacterFaces);
   assertPort('sceneReviser', sceneReviser);
-
-  /* ── Content safety: severe words stop pictures until the part is changed ── */
-  const sceneParts = (scenes = []) =>
-    scenes.map((s, i) => ({ where: `scene:${s.position ?? i + 1}`, text: [s.text, s.textTl].filter(Boolean).join('\n') }));
-  const titlePart = (title) => [{ where: 'title', text: title ?? '' }];
-  const sceneWords = (scene) => `${scene?.text ?? ''}\n${scene?.textTl ?? ''}`;
-
-  // A broken check counts as safe: the safety check never stops a story because it is down.
-  const checkParts = async (parts) => {
-    if (!contentSafety || !parts.length) return { flagged: false };
-    try {
-      return await contentSafety.check({ parts });
-    } catch {
-      console.warn('[safety] check failed, allowed');
-      return { flagged: false };
-    }
-  };
-  const flaggedError = ({ category, where }, extra = {}) => {
-    console.warn('[safety] flagged', category, where); // never the words themselves
-    return appError(422, 'CONTENT_FLAGGED', FLAGGED_MESSAGE, { category, where, ...extra });
-  };
-  const requireSafe = async (parts) => {
-    const verdict = await checkParts(parts);
-    if (verdict.flagged) throw flaggedError(verdict);
-  };
 
   const hydrateStory = async (story) => {
     if (!story) return null;
@@ -303,54 +275,7 @@ export function createStoryService({
       };
       delete next.audioUrl;
 
-      // Only words that changed are checked, so saving coloring makes no check at all.
-      if (contentSafety) {
-        const titleChanged = next.title !== existing.title;
-        const oldScenes = new Map((existing.scenes ?? []).map((s) => [s.id, s]));
-        const changedScenes = (next.scenes ?? []).filter((s) => sceneWords(s) !== sceneWords(oldScenes.get(s.id)));
-        const oldNote = existing.storyNotes?.safety;
-        const transcriptChanged = JSON.stringify(next.transcript ?? null) !== JSON.stringify(existing.transcript ?? null);
-        const recheckRecording = oldNote?.flagged && oldNote.where === 'transcript' && transcriptChanged;
-        if (!isStoryApproved(existing) && isStoryApproved(next)) {
-          await requireSafe([...titlePart(next.title), ...sceneParts(next.scenes)]);
-          if (next.storyNotes?.safety) next.storyNotes = { ...next.storyNotes, safety: null };
-        } else {
-          if (titleChanged) await requireSafe(titlePart(next.title));
-          if (changedScenes.length && isStoryApproved(next)) {
-            await requireSafe(sceneParts(next.scenes).filter((_, i) => changedScenes.includes(next.scenes[i])));
-          } else if (changedScenes.length || recheckRecording) {
-            // A draft always saves, so edits are never lost; the note says what still needs a change.
-            let verdict = await checkParts(sceneParts(next.scenes));
-            if (!verdict.flagged && oldNote?.flagged && oldNote.where === 'transcript') {
-              verdict = recheckRecording
-                ? await checkParts([{ where: 'transcript', text: [].concat(next.transcript ?? []).join('\n\n') }])
-                : oldNote;
-            }
-            next.storyNotes = { ...(next.storyNotes ?? {}), safety: verdict.flagged ? verdict : null };
-          }
-        }
-      }
-
-      // A kid's flagged caption keeps its last saved words; the rest of the coloring is saved.
-      let captionFlag = null;
-      if (contentSafety && next.illustrations && typeof next.illustrations === 'object') {
-        const oldCaption = (id) => existing.illustrations?.[id]?.caption ?? '';
-        let pending = Object.entries(next.illustrations)
-          .filter(([id, art]) => typeof art?.caption === 'string' && art.caption.trim() && art.caption.trim() !== oldCaption(id).trim())
-          .map(([id, art]) => ({ where: `caption:${id}`, text: art.caption }));
-        while (pending.length) {
-          const verdict = await checkParts(pending);
-          if (!verdict.flagged) break;
-          captionFlag ??= verdict;
-          const id = verdict.where.slice('caption:'.length);
-          next.illustrations = { ...next.illustrations, [id]: { ...next.illustrations[id], caption: oldCaption(id) } };
-          pending = pending.filter((p) => p.where !== verdict.where);
-        }
-      }
-
       const saved = await storyRepository.saveStory(next);
-      // The saved story rides along, so the app keeps the coloring that was saved.
-      if (captionFlag) throw flaggedError(captionFlag, { story: await hydrateStory(saved) });
       return hydrateStory(saved);
     },
 
@@ -395,8 +320,6 @@ export function createStoryService({
 
       // A demo story (the button, or the storyteller said "Goldilocks") skips the story model.
       const premade = presetDraft(preset ?? findPreset(transcriptData.text)?.id);
-      // Checked while the story model works, so the safety check adds no wait.
-      const heardCheck = premade || !contentSafety ? null : checkParts([{ where: 'transcript', text: transcriptData.text }]);
       let divided;
       let notes;
       try {
@@ -408,21 +331,12 @@ export function createStoryService({
       }
       const { title, characters, scenes } = divided;
       const keepTitle = !premade && story.title && story.title !== 'Untitled Tale';
-      const finalTitle = keepTitle ? story.title : title;
-
-      // Only a flagged recording checks the scenes too, to point the parent at the right one.
-      let safety = null;
-      const heardVerdict = heardCheck ? await heardCheck : { flagged: false };
-      if (heardVerdict.flagged) {
-        const inScenes = await checkParts([...titlePart(finalTitle), ...sceneParts(scenes)]);
-        safety = inScenes.flagged ? inScenes : heardVerdict;
-      }
 
       const saved = await storyRepository.saveStory({
         ...heard,
-        title: finalTitle,
+        title: keepTitle ? story.title : title,
         storyCharacters: characters,
-        storyNotes: contentSafety ? { ...(notes ?? {}), safety } : notes,
+        storyNotes: notes,
         scenes,
         updatedAt: new Date().toISOString(),
       });
@@ -438,11 +352,8 @@ export function createStoryService({
         characters: characters ?? story.storyCharacters,
         scenes,
       });
-      await requireSafe([...titlePart(validated.title), ...sceneParts(validated.scenes)]);
       const saved = await storyRepository.saveStory({
         ...story,
-        // Passed the check: an old note (say, from the recording) no longer applies.
-        ...(story.storyNotes?.safety ? { storyNotes: { ...story.storyNotes, safety: null } } : {}),
         title: validated.title,
         storyCharacters: validated.characters,
         scenes: validated.scenes,
@@ -470,7 +381,6 @@ export function createStoryService({
       if (!wish || wish.length > MAX_REVISION_REQUEST_LENGTH) {
         throw badRequest(`Say what should change, in 1 to ${MAX_REVISION_REQUEST_LENGTH} characters.`);
       }
-      await requireSafe([{ where: 'request', text: wish }]);
       const base = scene && typeof scene === 'object' ? scene : stored;
       if (typeof base.setting !== 'string' || !Array.isArray(base.characters)) {
         throw badRequest('This scene has no picture details to change.');
@@ -533,7 +443,6 @@ export function createStoryService({
       // A demo preset scene already has its page: save it like a generated one, no image model.
       const presetPage = scene.details?.preset;
       if (presetPage && demoPages) return saveDemoPage({ familyId, storyId, sceneId, presetPage });
-      await requireSafe([...titlePart(story.title), ...sceneParts([scene])]);
 
       const plan = planScenePrompt({ familyId, story, scene, characters, referencePaths, cast });
 
