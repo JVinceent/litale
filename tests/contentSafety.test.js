@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { flaggedFrom, unsafeCopy } from '../src/domain/contentSafety.js';
+import { flaggedFrom, flaggedSceneId, unsafeCopy } from '../src/domain/contentSafety.js';
 import { ApiError } from '../src/adapters/outbound/http/httpClient.js';
 
 test('flaggedFrom: reads the server 422, a plain error with the same code, and nothing else', () => {
@@ -38,4 +38,13 @@ test('unsafeCopy: simpler words for kids', () => {
   const kid = { title: "Let's use kind words", message: 'Try different words for your story.', confirmLabel: 'Okay' };
   assert.deepEqual(unsafeCopy({ where: 'caption:s1', audience: 'kid' }), kid);
   assert.deepEqual(unsafeCopy({ where: 'caption:s1' }), kid, 'a caption is always a kid');
+});
+
+test('flaggedSceneId: the scene a flag points at, by position', () => {
+  const scenes = [{ id: 'a', position: 1 }, { id: 'b', position: 2 }, { id: 'c' }];
+  assert.equal(flaggedSceneId({ safety: { flagged: true, where: 'scene:2' }, scenes }), 'b');
+  assert.equal(flaggedSceneId({ safety: { flagged: true, where: 'scene:3' }, scenes }), 'c', 'falls back to the order');
+  assert.equal(flaggedSceneId({ safety: { flagged: true, where: 'transcript' }, scenes }), null);
+  assert.equal(flaggedSceneId({ safety: null, scenes }), null);
+  assert.equal(flaggedSceneId({ safety: { flagged: true, where: 'scene:9' }, scenes }), null);
 });
