@@ -22,7 +22,7 @@ const app = createApp({
 });
 
 app.listen(config.port, () => {
-  console.log(`Litale backend listening on http://localhost:${config.port} (storage=${config.storageMode}, auth=${config.authMode}, pictures=${config.pictures}, tts=${config.ttsMode})`);
+  console.log(`Litale backend listening on http://localhost:${config.port} (storage=${config.storageMode}, auth=${config.authMode}, pictures=${config.pictures}, speech=${config.speech}, story=${config.storyModel}, tts=${config.ttsMode})`);
   if (config.authMode === 'dev') {
     console.warn('AUTH_MODE=dev: no login, every request uses the test family. For local development only.');
   }

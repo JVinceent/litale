@@ -74,6 +74,8 @@ export async function errorMessage(res) {
 export function createGroqSceneDivider({
   apiKey,
   model = SCENE_DIVIDER_MODEL,
+  url = GROQ_URL, // another OpenAI-style chat endpoint (Cloudflare) when used as a backup
+  maxTokens = 4200, // per request; Cloudflare's copy of the model needs more room
   fetchImpl = fetch,
   wait = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000)),
 } = {}) {
@@ -82,7 +84,7 @@ export function createGroqSceneDivider({
   // POST, waiting up to twice if Groq says "too many requests" (HTTP 429).
   async function post(body) {
     for (let attempt = 1; ; attempt++) {
-      const res = await fetchImpl(GROQ_URL, {
+      const res = await fetchImpl(url, {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -97,7 +99,7 @@ export function createGroqSceneDivider({
     const res = await post({
       model,
       temperature: 0.2,
-      max_completion_tokens: 4200, // the answer and the model's reasoning both count
+      max_completion_tokens: maxTokens, // the answer and the model's reasoning both count
       reasoning_effort: 'medium',
       response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } },
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
