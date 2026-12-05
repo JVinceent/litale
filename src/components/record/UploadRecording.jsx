@@ -111,13 +111,10 @@ export default function UploadRecording({ disabled, isSaving, onUse }) {
           isDragging ? 'border-litale-forest bg-litale-mint' : 'border-litale-sage hover:bg-litale-wash'
         } ${disabled ? 'pointer-events-none opacity-60' : ''}`}
       >
-        <Upload aria-hidden="true" className="h-5 w-5 shrink-0 text-litale-forest" strokeWidth={2.25} />
-        <span className="flex flex-col">
-          <span className="text-base">
-            Have a recording already?{' '}
-            <span className="font-semibold text-litale-forest underline underline-offset-4">Upload an audio file</span>
-          </span>
-          <span className="text-sm text-litale-forest-muted">MP3, M4A, WAV, OGG, WEBM or FLAC · up to 25 MB</span>
+        <Upload aria-hidden="true" className="h-6 w-6 shrink-0 text-litale-forest" strokeWidth={2.25} />
+        <span className="text-lg">
+          Have a recording already?{' '}
+          <span className="font-semibold text-litale-forest underline underline-offset-4">Upload it</span>
         </span>
       </label>
       <input

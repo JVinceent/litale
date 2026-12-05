@@ -14,6 +14,13 @@ import { useRecorder } from '../hooks/useRecorder';
 import { usePopup } from '../adapters/inbound/PopupContext';
 import { MASCOT_MESSAGES, allRecordMessages, getPrompt } from '../constants/mascotMessages';
 import { restartTale } from '../utils/restartTale';
+import { takeToSave } from '../utils/recordingTake';
+
+// "Failed to fetch" means nothing to a parent: say what happened and what to do.
+const saveErrorMessage = (err, userName) =>
+  /failed to fetch|network/i.test(err?.message ?? '')
+    ? "Couldn't reach Litale. Check your internet connection, then tap Try saving again."
+    : err?.message || `Couldn't save that recording right now, ${userName}. Please try again.`;
 
 /**
  * STEP 1 · RECORD
@@ -29,8 +36,10 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
   const [selectedPromptId, setSelectedPromptId] = useState(null);
   const [mascotMessage, setMascotMessage] = useState(MASCOT_MESSAGES.idle(userName));
   const [isSaving, setIsSaving] = useState(false);
-  // A tale is under way (recording, or paused with something captured).
-  const isActive = recorder.isRecording || recorder.hasRecording;
+  // The audio of a save that failed, kept so it can be sent again: { durationSeconds, audioBlob }.
+  const [unsaved, setUnsaved] = useState(null);
+  // A tale is under way (recording, paused with something captured, or waiting to be saved again).
+  const isActive = recorder.isRecording || recorder.hasRecording || Boolean(unsaved);
 
   useEffect(() => {
     onDirtyChange?.(isActive && !isSaving);
@@ -83,7 +92,9 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
       confirm: popup.confirm,
       start: recorder.start,
     });
-    if (result) setMascotMessage(startedMessage(result));
+    if (!result) return;
+    setUnsaved(null);
+    setMascotMessage(startedMessage(result));
   };
 
   const handleSelectPrompt = (promptId) => {
@@ -92,19 +103,22 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
   };
 
   const handleStopAndSave = async () => {
-    if (!recorder.hasRecording) {
+    if (!recorder.hasRecording && !unsaved) {
       setMascotMessage(MASCOT_MESSAGES.nothingToSave(userName));
       return;
     }
     setIsSaving(true);
     setMascotMessage(MASCOT_MESSAGES.saving(userName));
+    let take = null;
     try {
-      const { durationSeconds, audioBlob } = await recorder.finish();
-      await onSaveRecording({ durationSeconds, audioBlob, promptId: selectedPromptId });
+      take = await takeToSave({ unsaved, finish: recorder.finish });
+      await onSaveRecording({ ...take, promptId: selectedPromptId });
+      setUnsaved(null);
     } catch (err) {
-      const msg = err?.message || `Couldn't save that recording right now, ${userName}. Please try again.`;
-      setMascotMessage(`Hmm, I couldn't save that right now, ${userName}. Please try again.`);
-      popup.notifyError(msg, 'Save failed');
+      // Keep the audio, so "Try saving again" sends the same recording.
+      if (take) setUnsaved(take);
+      setMascotMessage(MASCOT_MESSAGES.saveFailed(userName));
+      popup.notifyError(saveErrorMessage(err, userName), 'Not saved yet');
     } finally {
       setIsSaving(false);
     }
@@ -139,11 +153,15 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
             isRecording={recorder.isRecording}
             hasRecording={recorder.hasRecording}
             onToggle={handleMicToggle}
-            disabled={isSaving}
+            // A take waiting to be saved again is finished: Restart is the way to record a new one.
+            disabled={isSaving || Boolean(unsaved)}
           />
           <div className="flex w-full flex-col items-center gap-4">
             <Waveform active={recorder.isRecording} getLevel={recorder.getLevel} />
-            <RecordingStatus status={recorder.status} elapsedSeconds={recorder.elapsedSeconds} />
+            <RecordingStatus
+              status={unsaved && !isSaving ? 'unsaved' : recorder.status}
+              elapsedSeconds={unsaved?.durationSeconds ?? recorder.elapsedSeconds}
+            />
           </div>
         </div>
 
@@ -153,14 +171,15 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
         {isActive ? (
           <div className="flex animate-fade-in flex-col items-center gap-2">
             <PillButton
-              variant={recorder.isRecording ? 'stop' : 'primary'}
+              // After a failed save it stays the red-orange "stop" colour: green would read as done.
+              variant={recorder.isRecording || unsaved ? 'stop' : 'primary'}
               icon={recorder.isRecording ? Square : SaveIcon}
               id="stop-save"
               onClick={handleStopAndSave}
               busy={isSaving}
               className="w-full"
             >
-              {isSaving ? 'Saving…' : 'Stop & Save'}
+              {isSaving ? 'Saving…' : unsaved ? 'Try saving again' : 'Stop & Save'}
             </PillButton>
             <button
               type="button"
