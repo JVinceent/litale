@@ -10,11 +10,11 @@ const ACCEPT = ['audio/*', ...AUDIO_UPLOAD_EXTENSIONS.map((ext) => `.${ext}`)].j
 const formatSize = (bytes) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 /**
- * "Or upload a recording": drop an audio file here or choose one, listen to it, then use it
- * instead of recording with the microphone.
+ * "Have a recording already? Upload an audio file": a quiet row under Start New Tale. Drop an
+ * audio file on it or tap to choose one, listen to it, then use it instead of the microphone.
  *
  * Props
- *  - disabled: true while recording or saving
+ *  - disabled: true while saving
  *  - isSaving: true while the chosen file is being saved
  *  - onUse({ file, durationSeconds }) => Promise
  */
@@ -107,14 +107,14 @@ export default function UploadRecording({ disabled, isSaving, onUse }) {
           e.preventDefault();
           if (!disabled) choose(e.dataTransfer.files?.[0]);
         }}
-        className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center transition-colors duration-200 ${
-          isDragging ? 'border-litale-forest bg-litale-mint' : 'border-litale-sage bg-litale-wash hover:bg-litale-mint'
+        className={`flex min-h-[56px] cursor-pointer items-center justify-center gap-3 rounded-2xl border border-dashed px-4 py-3 text-center transition-colors duration-200 ${
+          isDragging ? 'border-litale-forest bg-litale-mint' : 'border-litale-sage hover:bg-litale-wash'
         } ${disabled ? 'pointer-events-none opacity-60' : ''}`}
       >
-        <Upload aria-hidden="true" className="h-8 w-8 text-litale-forest" strokeWidth={2} />
-        <span className="text-lg font-semibold">Or upload a recording</span>
-        <span className="text-base text-litale-forest-muted">
-          Drop an audio file here, or tap to choose one. MP3, M4A, WAV, OGG, WEBM or FLAC, up to 25 MB.
+        <Upload aria-hidden="true" className="h-6 w-6 shrink-0 text-litale-forest" strokeWidth={2.25} />
+        <span className="text-lg">
+          Have a recording already?{' '}
+          <span className="font-semibold text-litale-forest underline underline-offset-4">Upload it</span>
         </span>
       </label>
       <input
@@ -126,7 +126,7 @@ export default function UploadRecording({ disabled, isSaving, onUse }) {
         onChange={(e) => choose(e.target.files?.[0])}
         className="sr-only"
       />
-      <p role="alert" className="text-base font-medium empty:hidden">
+      <p role="alert" className="text-center text-base font-medium empty:hidden">
         {error}
       </p>
     </div>
