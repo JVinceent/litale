@@ -208,6 +208,12 @@
     animation-delay: var(--delay, 0s);
   }
 
+  /* Night flowers and grass only stir in a soft breeze. */
+  .ambient-scenery .night-scene .sway {
+    animation-name: scenery-night-sway;
+    animation-duration: 7s;
+  }
+
   .ambient-scenery .canopy {
     animation: scenery-canopy 9s ease-in-out infinite alternate;
     animation-delay: var(--delay, 0s);
@@ -270,12 +276,14 @@
     animation-delay: var(--delay, 0s);
   }
 
-  /* Calm mode (Steps 1–4): fewer, slower accents so nothing competes with the story. */
+  /* Calm mode (Steps 1–4): fewer, slower accents so nothing competes with the story.
+     These come after the night sway rule, which has the same specificity, so calm wins. */
   .ambient-scenery[data-motion='calm'] .extra {
     display: none;
   }
 
   .ambient-scenery[data-motion='calm'] .sway {
+    animation-name: scenery-calm-sway;
     animation-duration: 9s;
   }
 
@@ -294,9 +302,17 @@
     animation-delay: var(--calm-delay, 0s);
   }
 
-  /* Reduced motion: the base layer already stops every animation and transition;
-     hide what would freeze mid-flight and leave the glows softly lit. */
+  /* Reduced motion: stop everything, hide what would freeze mid-flight, and leave
+     the glows softly lit. */
   @media (prefers-reduced-motion: reduce) {
+    .ambient-scenery,
+    .ambient-scenery *,
+    .ambient-scenery *::before,
+    .ambient-scenery *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+
     .ambient-scenery .drift,
     .ambient-scenery .meteor {
       opacity: 0 !important;
@@ -311,10 +327,28 @@
 
 @keyframes scenery-sway {
   from {
-    transform: rotate(-5deg);
+    transform: rotate(-6deg);
   }
   to {
-    transform: rotate(7deg);
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes scenery-night-sway {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes scenery-calm-sway {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(3deg);
   }
 }
 
@@ -440,11 +474,11 @@
     opacity: 0.95;
   }
   13.33% {
-    transform: translate(220px, 120px);
+    transform: translate(278px, 156px);
     opacity: 0;
   }
   100% {
-    transform: translate(220px, 120px);
+    transform: translate(278px, 156px);
     opacity: 0;
   }
 }
