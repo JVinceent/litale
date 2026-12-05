@@ -111,7 +111,8 @@ export default function TotoHelper({
           e.preventDefault();
           onOpenChange(false);
         }}
-        className="relative m-0 w-[min(92vw,26rem)] rounded-3xl border-2 border-b-4 border-litale-card-line bg-litale-card p-5 text-litale-ink shadow-2xl"
+        // theme-invert: dark on a light page, light on a dark page, like Toto's button.
+        className="theme-invert relative m-0 w-[min(92vw,26rem)] rounded-3xl border-2 border-b-4 border-litale-card-line bg-litale-card p-5 text-litale-ink shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="toto-heading" className="text-lg font-bold text-litale-forest">
