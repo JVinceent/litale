@@ -1,6 +1,7 @@
 import { CircleHelp, LogIn, LogOut, Moon, Sun } from 'lucide-react';
 import { CheckIcon, TreeIcon } from '../icons';
 import { HOME, STEPS } from '../../constants/steps';
+import SceneryPicker from './SceneryPicker';
 
 const STEP_STYLES = {
   // Where you are: solid forest + "1. Record"
@@ -67,8 +68,9 @@ const ICON_BUTTON =
   'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-litale-forest bg-litale-card text-litale-forest transition-colors duration-200 hover:bg-litale-mint';
 
 // Far-right account action: Honey Yellow pill with charcoal ink so it outranks the outlined buttons.
+// On phones its words are screen-reader only, so the header row still fits.
 const ACCOUNT_BUTTON =
-  'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-2 border-[#1E2923] bg-[#FCE89B] px-5 py-2.5 text-base font-bold text-[#1E2923] shadow-sm transition hover:-translate-y-0.5 hover:brightness-95 dark:border-[#FCE89B] dark:bg-[#5C501E] dark:text-[#FFFDF8]';
+  'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-2 border-[#1E2923] bg-[#FCE89B] px-3 py-2.5 sm:px-5 text-base font-bold text-[#1E2923] shadow-sm transition hover:-translate-y-0.5 hover:brightness-95 dark:border-[#FCE89B] dark:bg-[#5C501E] dark:text-[#FFFDF8]';
 
 export default function TopNav({
   currentStep,
@@ -76,6 +78,8 @@ export default function TopNav({
   onOpenStoryTree,
   theme,
   onToggleTheme,
+  scenery = 'meadow',
+  onSceneryChange = null,
   authUser = null,
   isSignedIn = false,
   onOpenAuth = null,
@@ -89,9 +93,11 @@ export default function TopNav({
   const showStepper = currentIndex !== -1;
 
   return (
-    <header className="border-b border-litale-card-line bg-litale-bg/70 backdrop-blur-sm">
-      <div className="mx-auto max-w-7xl px-5 py-4 sm:px-8">
-        <div className="flex flex-nowrap items-center justify-between gap-4 whitespace-nowrap xl:gap-6">
+    <header className="relative z-30 border-b border-litale-card-line bg-litale-bg/70 backdrop-blur-sm">
+      {/* relative z-30: the blur makes the header its own stacking context, so it must sit above
+          the page content for the scenery menu to open over it. Dialogs and toasts are z-40+. */}
+      <div className="mx-auto max-w-7xl px-4 py-4 sm:px-8">
+        <div className="flex flex-nowrap items-center justify-between gap-3 whitespace-nowrap sm:gap-4 xl:gap-6">
           {/* Wordmark — back to the landing page */}
           <button
             type="button"
@@ -107,7 +113,7 @@ export default function TopNav({
             <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="hidden xl:block" />
           )}
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Quick tutorial / how-it-works tour */}
             {onOpenTutorial && (
               <button
@@ -119,6 +125,16 @@ export default function TopNav({
               >
                 <CircleHelp aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
               </button>
+            )}
+
+            {/* Scenery picker, beside the theme switch. Its label only shows where the row has room
+                (at xl the step pills share this row, so it stays icon-only there). */}
+            {onSceneryChange && (
+              <SceneryPicker
+                value={scenery}
+                onChange={onSceneryChange}
+                labelClassName={showStepper ? 'hidden lg:inline xl:hidden' : 'hidden lg:inline'}
+              />
             )}
 
             {/* Light / dark switch */}
@@ -142,7 +158,7 @@ export default function TopNav({
               type="button"
               onClick={onOpenStoryTree}
               aria-label="Family Story Tree"
-              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#1E2923]/30 bg-litale-card px-4 py-2 text-base font-semibold text-litale-forest transition-colors duration-200 hover:bg-litale-mint dark:border-litale-line"
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#1E2923]/30 bg-litale-card px-3 py-2 sm:px-4 text-base font-semibold text-litale-forest transition-colors duration-200 hover:bg-litale-mint dark:border-litale-line"
             >
               <TreeIcon aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.25} />
               <span className="hidden sm:inline">Family Story Tree</span>
@@ -157,12 +173,12 @@ export default function TopNav({
                 className={ACCOUNT_BUTTON}
               >
                 <LogOut aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.5} />
-                <span>Sign out</span>
+                <span className="sr-only sm:not-sr-only">Sign out</span>
               </button>
             ) : onOpenAuth ? (
               <button type="button" onClick={onOpenAuth} className={ACCOUNT_BUTTON}>
                 <LogIn aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.5} />
-                <span>Sign in</span>
+                <span className="sr-only sm:not-sr-only">Sign in</span>
               </button>
             ) : null}
           </div>
