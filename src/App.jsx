@@ -15,7 +15,7 @@ import { HOME } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
 import { applyIllustrations, isDemoStory, isReadableStory, upsertStoryInList } from './domain/story';
 import { withDemoBooks } from './constants/demoBooks';
-import { flaggedFrom, shouldWarnCaption } from './domain/contentSafety';
+import { captionSceneId, flaggedFrom, shouldWarnCaption } from './domain/contentSafety';
 import { DEMO_PRESET_ID } from './constants/demoPresets';
 import { currentEntry, replaceEntry, useBrowserHistory } from './hooks/useBrowserHistory';
 import { useTheme } from './hooks/useTheme';
@@ -562,7 +562,11 @@ export default function App() {
       } catch (err) {
         // A kid's caption with words that aren't okay: stay on Illustrate so it can be changed.
         const flag = flaggedFrom(err);
-        if (flag) popup.notifyUnsafe({ where: flag.where, audience: 'kid' });
+        if (flag) {
+          // The rest of the coloring was saved; keep the app in step with it.
+          if (flag.story) upsertStory(flag.story);
+          popup.notifyUnsafe({ where: flag.where, audience: 'kid' });
+        }
         throw err;
       }
       upsertStory(saved);
@@ -586,9 +590,11 @@ export default function App() {
         if (saved) upsertStory(saved);
       } catch (err) {
         const flag = flaggedFrom(err);
-        if (!flag) throw err;
+        const sceneId = captionSceneId(flag);
+        // Only a kid's caption is handled here; any other refusal goes on as an error.
+        if (sceneId == null) throw err;
         // The server saved the coloring and kept the caption's last okay words. Ask once per caption.
-        const sceneId = flag.where?.startsWith('caption:') ? flag.where.slice('caption:'.length) : '';
+        if (flag.story) upsertStory(flag.story);
         if (shouldWarnCaption(warnedCaptions.current, sceneId, illustrations?.[sceneId]?.caption)) {
           popup.notifyUnsafe({ where: flag.where, audience: 'kid' });
         }

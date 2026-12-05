@@ -20,7 +20,7 @@ import {
   validateScenes,
 } from '../domain/story';
 import { describeDraftFailure } from '../domain/draftFailure';
-import { flaggedFrom, flaggedSceneId } from '../domain/contentSafety';
+import { flaggedFrom, flaggedSceneId, remindOnOpen } from '../domain/contentSafety';
 import { useAppServices } from '../adapters/inbound/AppServicesContext';
 import { usePopup } from '../adapters/inbound/PopupContext';
 
@@ -158,7 +158,7 @@ export default function ReviewScreen({
 
   // An already-made draft that still has words to change: say so once when it opens.
   useEffect(() => {
-    if (story?.scenes && story?.storyNotes?.safety?.flagged) popup.notifyUnsafe({ where: story.storyNotes.safety.where });
+    if (story?.scenes && remindOnOpen(story?.storyNotes?.safety)) popup.notifyUnsafe({ where: story.storyNotes.safety.where });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Runs once per mount (the parent remounts this screen for each story) and once per retry.
@@ -467,6 +467,8 @@ export default function ReviewScreen({
         draft: { transcript, transcriptData, scenes: check.scenes },
       });
       storyRef.current = ready;
+      // Approval passed the check, so any old "needs a change" badge goes away.
+      if (mounted.current && ready?.storyNotes && 'safety' in ready.storyNotes) setSafety(ready.storyNotes.safety);
       if (previous?.generationId && previous.status !== COLORING_PAGE_STATUS.FAILED) {
         // The parent asked for another one.
         storyUseCases

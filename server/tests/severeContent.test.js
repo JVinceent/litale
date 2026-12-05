@@ -32,6 +32,22 @@ const MUST_NOT_FLAG = [
   'Maraming pukyutan sa puno.',
   'Tanga ka talaga, sabi ni Ate.',
   'Gusto ko nang mamatay sa hiya, sabi ni Lola habang tumatawa.',
+  // Found in review: kill + weapon in normal family stories, idioms, games and English words.
+  'Si Lolo ay pinatay ang ahas gamit ang itak.',
+  'Pinatay ni Tatay ang manok gamit ang kutsilyo para sa handaan at si Lola ang nagluto',
+  'Pinatay ni Kuya ang ilaw, kumuha ka ng kutsilyo para sa cake',
+  'Naglaro kami ng baril-barilan, pinatay ko siya sa laro.',
+  'The prince will kill the dragon with his sword to save her.',
+  'Dad used a knife to kill the chicken for her soup.',
+  "I'm going to kill the creeper with my sword",
+  'papatayin ko si lamok',
+  'Papatayin ko si Muning kapag kinain niya ulit ang isda!',
+  'Papatayin kita sa kiliti',
+  'The baby will puke in the car.',
+  'I felt like I would puke.',
+  'a chink of light came through the window',
+  'We cleaned with Spic and Span.',
+  'What sex is the puppy?',
 ];
 
 for (const [text, category] of MUST_FLAG) {
