@@ -1,7 +1,8 @@
 import { createFakeSceneDivider, createFakeSpeechToText } from '../fake/fakeAiAdapters.js';
 
-// Long enough for the server to wait out the scene model's "too many requests" replies.
-const PROCESS_TIMEOUT_MS = 120_000;
+// Long enough for the server to wait out the scene model's "too many requests" replies, and for
+// the slower Cloudflare backups when Groq is down (about 2.5 minutes on the jeep test story).
+const PROCESS_TIMEOUT_MS = 300_000;
 
 /**
  * HTTP adapters for SpeechToText + SceneDivider backed by `POST /api/stories/:id/process`.
