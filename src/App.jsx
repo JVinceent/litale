@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import TopNav from './components/layout/TopNav';
 import SettingsDialog from './components/layout/SettingsDialog';
 import AmbientScenery from './components/layout/AmbientScenery';
@@ -19,6 +19,7 @@ import { captionSceneId, flaggedFrom, shouldWarnCaption } from './domain/content
 import { DEMO_PRESET_ID } from './constants/demoPresets';
 import { currentEntry, replaceEntry, useBrowserHistory } from './hooks/useBrowserHistory';
 import { useTheme } from './hooks/useTheme';
+import { useScenery } from './hooks/useScenery';
 import { useAppServices } from './adapters/inbound/AppServicesContext';
 import { usePopup } from './adapters/inbound/PopupContext';
 
@@ -82,6 +83,10 @@ export default function App() {
   const mainRef = useRef(null);
   const hasUnsavedWorkRef = useRef(false);
   const { theme, toggleTheme } = useTheme();
+  // Which background the family picked (saved in localStorage as 'litale-scenery').
+  const { scenery, setScenery } = useScenery();
+  // A transition keeps the current scenery on screen while a newly picked one loads.
+  const changeScenery = useCallback((id) => startTransition(() => setScenery(id)), [setScenery]);
 
   const handleDirtyChange = useCallback((isDirty) => {
     hasUnsavedWorkRef.current = Boolean(isDirty);
@@ -800,9 +805,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      {/* The Wishing Garden behind every screen (z-0, above the body's background):
+      {/* The chosen scenery behind every screen (z-0, above the body's background):
           follows the TopNav theme toggle, and stays calm while a story is being made or read. */}
-      <AmbientScenery theme={theme} motionMode={sceneryMotion} />
+      <AmbientScenery scenery={scenery} theme={theme === 'dark' ? 'night' : 'day'} motionMode={sceneryMotion} />
       {/* Foreground UI layer, in front of the scenery. Toasts, dialogs and the book-opening
           overlay render outside it at z-40 and above, so they stay on top. */}
       <div className="relative z-10">
@@ -822,6 +827,8 @@ export default function App() {
           }}
           theme={theme}
           onToggleTheme={toggleTheme}
+          scenery={scenery}
+          onSceneryChange={changeScenery}
           authUser={currentUser}
           isSignedIn={hasStoredSession}
           hideNav={hideTopNavLinks}

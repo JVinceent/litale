@@ -1,6 +1,7 @@
 import { CircleHelp, Menu, Moon, Sun } from 'lucide-react';
 import { CheckIcon, TreeIcon } from '../icons';
 import { HOME, STEPS } from '../../constants/steps';
+import SceneryPicker from './SceneryPicker';
 
 const STEP_STYLES = {
   // Where you are: solid forest + "1. Record"
@@ -72,6 +73,8 @@ export default function TopNav({
   onOpenStoryTree,
   theme,
   onToggleTheme,
+  scenery = 'meadow',
+  onSceneryChange = null,
   authUser = null,
   isSignedIn = false,
   hideNav = false,
@@ -81,10 +84,14 @@ export default function TopNav({
   const isDark = theme === 'dark';
   // -1 on the landing page.
   const currentIndex = STEPS.findIndex((step) => step.id === currentStep);
+  // The landing page already shows the four steps in "How it works", so the stepper waits for Steps 1–4.
+  const showStepper = !hideNav && currentIndex !== -1;
 
   return (
-    <header className="border-b border-litale-card-line bg-litale-bg/70 backdrop-blur-sm">
-      <div className="mx-auto max-w-7xl px-5 py-4 sm:px-8">
+    <header className="relative z-30 border-b border-litale-card-line bg-litale-bg/70 backdrop-blur-sm">
+      {/* relative z-30: the blur makes the header its own stacking context, so it must sit above
+          the page content for the scenery menu to open over it. Dialogs and toasts are z-40+. */}
+      <div className="mx-auto max-w-7xl px-4 py-4 sm:px-8">
         <div className="flex flex-nowrap items-center justify-between gap-4 whitespace-nowrap xl:gap-8">
           {/* Wordmark — back to the landing page */}
           <button
@@ -96,12 +103,12 @@ export default function TopNav({
             Litale
           </button>
 
-          {/* Stepper in the centre on wide screens, on every screen (all upcoming on the landing page) */}
-          {!hideNav && (
+          {/* Stepper in the centre on wide screens, on Steps 1–4 */}
+          {showStepper && (
             <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="hidden xl:block" />
           )}
 
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {/* Quick tutorial / how-it-works tour */}
             {!hideNav && onOpenTutorial && (
               <button
@@ -113,6 +120,16 @@ export default function TopNav({
               >
                 <CircleHelp aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
               </button>
+            )}
+
+            {/* Scenery picker, beside the theme switch. Its label only shows where the row has room
+                (at xl the step pills share this row, so it stays icon-only there). */}
+            {onSceneryChange && (
+              <SceneryPicker
+                value={scenery}
+                onChange={onSceneryChange}
+                labelClassName={showStepper ? 'hidden lg:inline xl:hidden' : 'hidden lg:inline'}
+              />
             )}
 
             {/* Light / dark switch */}
@@ -160,7 +177,7 @@ export default function TopNav({
         </div>
 
         {/* Below xl there isn't room for everything on one line, so the stepper gets its own row */}
-        {!hideNav && (
+        {showStepper && (
           <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="mt-4 xl:hidden" />
         )}
       </div>
