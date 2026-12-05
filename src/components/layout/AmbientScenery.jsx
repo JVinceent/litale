@@ -39,7 +39,7 @@ function Defs() {
           <stop offset=".35" stopColor="#FCE89B" stopOpacity=".2" />
           <stop offset="1" stopColor="#FCE89B" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id="scenery-tail" gradientUnits="userSpaceOnUse" x1="-90" y1="-49" x2="0" y2="0">
+        <linearGradient id="scenery-tail" gradientUnits="userSpaceOnUse" x1="-130" y1="-73" x2="0" y2="0">
           <stop stopColor="#FCE89B" stopOpacity="0" />
           <stop offset=".6" stopColor="#FCE89B" stopOpacity=".35" />
           <stop offset="1" stopColor="#FFFDF8" stopOpacity=".9" />
@@ -101,14 +101,15 @@ function Defs() {
         <path id="scenery-petal" d="M0 0Q8-13 19-3Q13 11 0 0Z" fill="currentColor" />
         <path id="scenery-sparkle" d="M0-12Q2-2 12 0Q2 2 0 12Q-2 2-12 0Q-2-2 0-12Z" fill="currentColor" />
         <g id="scenery-light">
-          <circle r="19" fill="url(#scenery-goldGlow)" />
-          <circle r="2.4" fill="#FCE89B" />
+          <circle r="22" fill="url(#scenery-goldGlow)" />
+          <circle r="2.7" fill="#FCE89B" />
         </g>
         <g id="scenery-meteor">
-          <path d="M-90-49L0 0" stroke="url(#scenery-tail)" strokeWidth="3" fill="none" strokeLinecap="round" />
-          <circle r="10" fill="url(#scenery-goldGlow)" />
-          <circle r="2.3" fill="#FCE89B" />
-          <circle r="1" fill="#FFFDF8" />
+          <path d="M-130-73L0 0" stroke="url(#scenery-tail)" strokeWidth="4.2" fill="none" strokeLinecap="round" />
+          <path d="M-48-27L0 0" fill="none" stroke="#FFFDF8" strokeWidth="1.7" strokeLinecap="round" opacity=".56" />
+          <circle r="14" fill="url(#scenery-goldGlow)" />
+          <circle r="3.1" fill="#FCE89B" />
+          <circle r="1.2" fill="#FFFDF8" />
         </g>
         <g id="scenery-butterflyWings">
           <path d="M0 0C-8-23-29-20-24-5Q-20 7-6 5C-19 17-6 24 0 9ZM0 0C8-23 29-20 24-5Q20 7 6 5C19 17 6 24 0 9Z" fill="currentColor" />
@@ -142,10 +143,11 @@ const NIGHT_SPARKLES = [
   [1300, 225],
   [1375, 70],
 ];
+// [x, y, scale, delay, calm delay]
 const METEORS = [
-  [155, 65, 0, 0],
-  [620, 45, -10, -40],
-  [1190, 45, -5, -20],
+  [160, 85, 1.18, 0, 0],
+  [520, 70, 1.12, -10, -40],
+  [1010, 35, 1.18, -5, -20],
 ];
 const CLOUDS = [
   [120, 115, 1.6, 45],
@@ -218,8 +220,8 @@ function Scene({ night }) {
               </g>
             </g>
           ))}
-          {METEORS.map(([x, y, delay, calmDelay], i) => (
-            <g key={`meteor-${i}`} transform={at(x, y, 0.85)}>
+          {METEORS.map(([x, y, s, delay, calmDelay], i) => (
+            <g key={`meteor-${i}`} transform={at(x, y, s)}>
               <g className="meteor" style={{ '--delay': `${delay}s`, '--calm-delay': `${calmDelay}s` }}>
                 <use href={ref('meteor')} />
               </g>
@@ -267,20 +269,24 @@ function Scene({ night }) {
         </g>
       ))}
 
-      {dots.map((dot, i) => (
-        <ellipse
-          key={`dot-${i}`}
-          cx={dot.x}
-          cy={dot.y}
-          rx={dot.r}
-          ry={dot.r * 0.57}
-          fill={palette[dot.c]}
-          opacity={night ? 0.45 : 0.65}
-        />
-      ))}
+      {/* Night thins the meadow: half the dots, fewer back flowers, front flowers only at the edges. */}
+      {dots
+        .filter((_, i) => !night || i % 2 === 0)
+        .map((dot, i) => (
+          <ellipse
+            key={`dot-${i}`}
+            cx={dot.x}
+            cy={dot.y}
+            rx={dot.r}
+            ry={dot.r * 0.57}
+            fill={palette[dot.c]}
+            opacity={night ? 0.45 : 0.65}
+          />
+        ))}
 
       {garden
         .filter((f) => !f.front)
+        .filter((_, i) => !night || i % 9 < 4)
         .map((f, i) => (
           <Flower key={`back-${i}`} f={f} night={night} />
         ))}
@@ -303,6 +309,7 @@ function Scene({ night }) {
 
       {garden
         .filter((f) => f.front)
+        .filter((f) => !night || f.x < 190 || f.x > 1250)
         .map((f, i) => (
           <Flower key={`front-${i}`} f={f} night={night} />
         ))}
