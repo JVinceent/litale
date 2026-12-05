@@ -225,6 +225,11 @@ export function isReadableStory(story) {
   return Boolean(story?.scenes?.length);
 }
 
+/** A built-in demo book (src/constants/demoBooks.js): read and colored, never saved. */
+export function isDemoStory(story) {
+  return Boolean(story?.isDemo);
+}
+
 export function isStoryApproved(story) {
   return Boolean(
     story?.storyApproved ||
@@ -358,30 +363,39 @@ const isChosen = (choice) =>
   CHARACTER_DESIGNS.includes(choice?.design) && CHARACTER_LIFE_STAGES.includes(choice?.lifeStage);
 
 /**
- * Why a scene's picture cannot be made with this cast yet, or null when it can.
- * `cast` is { [storyCharacterId]: { design, lifeStage } }.
+ * Two people in a scene who would get the same built-in character (one design per gender), or null.
+ * Only people with a chosen design and age count: someone whose gender is unknown is drawn from the
+ * back, and two backs can't look like twins. A person listed twice in a scene is one person.
  */
-export function sceneCastProblem(scene, cast = {}, people = []) {
-  const ids = (Array.isArray(scene?.characters) ? scene.characters : [])
-    .filter((c) => isPerson(c))
-    .map((c) => c?.character_id)
-    .filter((id) => typeof id === 'string');
-  const label = (id) => people.find((p) => p.id === id)?.label ?? id;
-
-  const missing = ids.find((id) => !isChosen(cast[id]));
-  if (missing) return `Choose who ${label(missing)} is.`;
-
-  // Only one design per gender exists, so two people with the same choice would be twins.
-  const where = scene.position ? ` in scene ${scene.position}` : '';
+export function findLookAlike(scene, cast = {}, people = []) {
+  const ids = [
+    ...new Set(
+      (Array.isArray(scene?.characters) ? scene.characters : [])
+        .filter((c) => isPerson(c, people.find((p) => p.id === c?.character_id)))
+        .map((c) => c?.character_id)
+        .filter((id) => typeof id === 'string'),
+    ),
+  ];
   const seen = new Map();
-  for (const id of ids) {
+  for (const id of ids.filter((x) => isChosen(cast[x]))) {
     const key = `${cast[id].design}/${cast[id].lifeStage}`;
-    if (seen.has(key)) {
-      return `${label(seen.get(key))} and ${label(id)} would look the same${where}. Pick a different age for one of them.`;
-    }
+    if (seen.has(key)) return { firstId: seen.get(key), secondId: id };
     seen.set(key, id);
   }
   return null;
+}
+
+/**
+ * Why a scene's picture cannot be made with this cast yet, or null when it can.
+ * `cast` is { [storyCharacterId]: { design, lifeStage } }. Only look-alikes block a picture:
+ * a person nobody chose yet is drawn from the back.
+ */
+export function sceneCastProblem(scene, cast = {}, people = []) {
+  const same = findLookAlike(scene, cast, people);
+  if (!same) return null;
+  const label = (id) => people.find((p) => p.id === id)?.label ?? id;
+  const where = scene.position ? ` in scene ${scene.position}` : '';
+  return `${label(same.firstId)} and ${label(same.secondId)} would look the same${where}. Pick a different age for one of them.`;
 }
 
 /** True for scenes from the real SceneDivider, which carry the details a picture is drawn from. */
@@ -389,11 +403,18 @@ export function hasPictureDetails(scene) {
   return typeof scene?.setting === 'string' && Array.isArray(scene?.characters);
 }
 
-/** The cast as the backend expects it: [{ storyCharacterId, design, lifeStage }]. */
+/**
+ * The cast as the backend expects it: [{ storyCharacterId, design, lifeStage }].
+ * A chosen age is sent even when the gender is unknown (`design: null`, drawn from the back).
+ */
 export function castToList(cast = {}) {
   return Object.entries(cast)
-    .filter(([, choice]) => isChosen(choice))
-    .map(([storyCharacterId, { design, lifeStage }]) => ({ storyCharacterId, design, lifeStage }));
+    .filter(([, choice]) => CHARACTER_LIFE_STAGES.includes(choice?.lifeStage))
+    .map(([storyCharacterId, { design, lifeStage }]) => ({
+      storyCharacterId,
+      design: CHARACTER_DESIGNS.includes(design) ? design : null,
+      lifeStage,
+    }));
 }
 
 /** A coloring page as stored on the story: paths only, never short-lived signed URLs. */

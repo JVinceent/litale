@@ -4,6 +4,7 @@ const STATUS_COPY = {
   idle: 'Toto is ready to listen…',
   recording: 'Toto is listening…',
   paused: 'Toto is waiting for you…',
+  unsaved: 'Not saved yet.',
 };
 
 export default function RecordingStatus({ status, elapsedSeconds }) {

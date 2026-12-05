@@ -159,6 +159,8 @@ export function validateAndPrepareScenes(divided) {
       position,
       title: raw.title ?? `Scene ${position}`,
       text,
+      // The Tagalog version, when there is one (demo presets; bilingual drafts).
+      ...(typeof raw.textTl === 'string' && raw.textTl.trim() ? { textTl: raw.textTl.trim() } : {}),
       visual: (raw.visual ?? text).trim(),
       audio_start: raw.audio_start ?? null,
       audio_end: raw.audio_end ?? null,

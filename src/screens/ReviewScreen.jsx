@@ -7,9 +7,10 @@ import DraftFailed from '../components/review/DraftFailed';
 import DraftStatusPill from '../components/review/DraftStatusPill';
 import TranscriptCard from '../components/review/TranscriptCard';
 import DraftCard from '../components/review/DraftCard';
-import FamilyQuestions from '../components/review/FamilyQuestions';
 import Storyboard from '../components/review/Storyboard';
 import ScenePopup from '../components/review/ScenePopup';
+import TotoHelper from '../components/review/TotoHelper';
+import { applyChoice, openAsks, scenesForAsk, typedPlace } from '../domain/totoAsks';
 import { DEFAULT_LANGUAGE } from '../constants/languages';
 import {
   COLORING_PAGE_STATUS,
@@ -19,6 +20,7 @@ import {
   validateScenes,
 } from '../domain/story';
 import { describeDraftFailure } from '../domain/draftFailure';
+import { flaggedFrom, flaggedSceneId, remindOnOpen } from '../domain/contentSafety';
 import { useAppServices } from '../adapters/inbound/AppServicesContext';
 import { usePopup } from '../adapters/inbound/PopupContext';
 
@@ -65,6 +67,7 @@ const entryFromHistory = (history = []) => {
  * Props
  *  - story: the active story (null if the user jumped here from the nav)
  *  - userName: storyteller's name ("Lola")
+ *  - preset: demo story id when started with "Try a demo story" (no recording to process)
  *  - onSaveDraft({ story, transcript, scenes }) => Promise<Story>
  *      Called by "Save Transcript" / "Save Changes" so later steps see the edits.
  *  - onPrepareForPictures({ story, draft }) => Promise<Story>
@@ -76,6 +79,7 @@ const entryFromHistory = (history = []) => {
  */
 export default function ReviewScreen({
   story,
+  preset = null,
   userName,
   onSaveDraft,
   onPrepareForPictures,
@@ -85,6 +89,8 @@ export default function ReviewScreen({
 }) {
   const { storyUseCases } = useAppServices();
   const popup = usePopup();
+  // { flagged, category, where } when the story has words that are not okay for young readers.
+  const [safety, setSafety] = useState(() => story?.storyNotes?.safety ?? null);
 
   // A previously approved draft is shown straight away; otherwise ask the AI.
   const [draft, setDraft] = useState(() =>
@@ -123,6 +129,15 @@ export default function ReviewScreen({
   const [pictures, setPictures] = useState({});
   const [busySceneId, setBusySceneId] = useState(null);
 
+  // Toto's questions: ids answered or skipped, his panel, and the nudge before the first picture.
+  const [handled, setHandled] = useState(() => new Set());
+  const [totoOpen, setTotoOpen] = useState(false);
+  const [ignored, setIgnored] = useState(false); // a question or the nudge was skipped: Toto is sad
+  const [nudgeDone, setNudgeDone] = useState(false); // the nudge shows once per visit
+  const [nudgeSceneId, setNudgeSceneId] = useState(null);
+  const [drawSceneId, setDrawSceneId] = useState(null); // "Draw scene N now" after answering
+  const [pendingDrawId, setPendingDrawId] = useState(null);
+
   // Latest values for async handlers.
   const storyRef = useRef(story);
   const draftRef = useRef(draft);
@@ -141,6 +156,11 @@ export default function ReviewScreen({
     };
   }, []);
 
+  // An already-made draft that still has words to change: say so once when it opens.
+  useEffect(() => {
+    if (story?.scenes && remindOnOpen(story?.storyNotes?.safety)) popup.notifyUnsafe({ where: story.storyNotes.safety.where });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Runs once per mount (the parent remounts this screen for each story) and once per retry.
   useEffect(() => {
     if (draft) return undefined;
@@ -152,8 +172,13 @@ export default function ReviewScreen({
           storyId: story?.id ?? null,
           audioUrl: story?.audioUrl ?? null,
           narratorName: userName,
+          preset,
         });
         if (!cancelled) {
+          if (result.storyNotes?.safety?.flagged) {
+            setSafety(result.storyNotes.safety);
+            popup.notifyUnsafe({ where: result.storyNotes.safety.where });
+          }
           setDraft({
             transcript: result.transcript,
             transcriptData: result.transcriptData,
@@ -232,6 +257,13 @@ export default function ReviewScreen({
     if (mounted.current) setPictures((prev) => ({ ...prev, [sceneId]: entry }));
   };
 
+  // Severe words: one kind popup, and the scene card says it needs a change.
+  const showUnsafe = (flag) => {
+    if (!mounted.current) return;
+    setSafety({ flagged: true, ...flag });
+    popup.notifyUnsafe({ where: flag.where });
+  };
+
   const changeScene = (sceneId, patch) => {
     setError('');
     setDraft((prev) => ({
@@ -250,10 +282,15 @@ export default function ReviewScreen({
       storyRef.current = await onSaveDraft({ story: storyRef.current, transcript: next.transcript, scenes: next.scenes });
       if (!mounted.current) return false;
       setDraft(next);
+      // The server says whether the saved words still need a change.
+      const notes = storyRef.current?.storyNotes;
+      if (notes && 'safety' in notes) setSafety(notes.safety);
       say(message);
       return true;
     } catch (err) {
-      if (mounted.current) say(err?.message || 'Could not save your changes right now. Please try again.', true);
+      const flag = flaggedFrom(err);
+      if (flag) showUnsafe(flag);
+      else if (mounted.current) say(err?.message || 'Could not save your changes right now. Please try again.', true);
       return false;
     } finally {
       if (mounted.current) setIsSaving(false);
@@ -314,10 +351,104 @@ export default function ReviewScreen({
     if (scenes && (await persist({ ...draft, scenes }, 'Story changes saved.'))) setScenesBeforeEdit(null);
   };
 
-  const handleCastChange = (personId, change) =>
-    setCast((prev) => ({ ...prev, [personId]: { ...prev[personId], ...change } }));
+  /* ── Toto's questions ───────────────────────────────── */
+  const asks = useMemo(
+    () => (draft ? openAsks({ asks: draft.storyNotes?.asks, scenes: draft.scenes, cast, people, handled }) : []),
+    [draft, cast, people, handled],
+  );
+  const totoMood = asks.length === 0 ? 'welcome' : ignored ? 'sad' : 'asking';
+  const markHandled = (ask) => setHandled((prev) => new Set(prev).add(ask.id));
 
-  const handleAsk = (scene, request) => storyUseCases.reviseScene({ story: storyRef.current, scene, request });
+  // A changed draft is shown at once and saved, so later steps see the answer.
+  const saveAnswer = (next) => {
+    setDraft(next);
+    draftRef.current = next;
+    return persist(next, 'Saved.');
+  };
+
+  const handleChoose = (ask, value) => {
+    const out = applyChoice({ ask, value, draft: draftRef.current, cast });
+    setCast(out.cast);
+    if (out.draft !== draftRef.current) saveAnswer(out.draft);
+    markHandled(ask);
+  };
+
+  const handleSkip = (ask) => {
+    markHandled(ask);
+    setIgnored(true);
+  };
+
+  // The change the language model proposes for one scene, put into the draft.
+  const reviseInto = async (current, scene, request) => {
+    let revised;
+    try {
+      revised = await storyUseCases.reviseScene({ story: storyRef.current, scene, request: request.slice(0, 300) });
+    } catch (err) {
+      if (flaggedFrom(err)) popup.notifyUnsafe({ where: 'request' });
+      throw err;
+    }
+    const { visual, characters, setting, time, objects } = revised;
+    return {
+      ...current,
+      scenes: current.scenes.map((s) => (s.id === scene.id ? { ...s, visual, characters, setting, time, objects } : s)),
+    };
+  };
+
+  // A typed answer: a place is used as typed; anything else goes to the scene assistant. Throws on failure.
+  const handleType = async (ask, text) => {
+    let next = draftRef.current;
+    if (ask.kind === 'place') {
+      next = typedPlace(next, ask.scene, text);
+    } else {
+      for (const scene of scenesForAsk(ask, next.scenes)) {
+        next = await reviseInto(next, scene, `${ask.text} Answer: ${text}`);
+      }
+    }
+    if (!(await saveAnswer(next))) throw new Error('Not saved');
+    markHandled(ask);
+  };
+
+  const handleAskChange = async (sceneNumber, text) => {
+    const scene = draftRef.current.scenes.find((s) => s.position === sceneNumber) ?? draftRef.current.scenes[sceneNumber - 1];
+    const next = await reviseInto(draftRef.current, scene, text);
+    if (!(await saveAnswer(next))) throw new Error('Not saved');
+  };
+
+  // Generate asks once first while Toto still has questions.
+  const requestGenerate = (scene) => {
+    if (asks.length && !nudgeDone) {
+      setNudgeSceneId(scene.id);
+      return;
+    }
+    handleGenerate(scene);
+  };
+
+  const answerNudge = () => {
+    setNudgeDone(true);
+    setNudgeSceneId(null);
+    setDrawSceneId(openSceneId);
+    setOpenSceneId(null);
+    setTotoOpen(true);
+  };
+
+  const skipNudge = (scene) => {
+    setNudgeDone(true);
+    setNudgeSceneId(null);
+    setIgnored(true);
+    handleGenerate(scene);
+  };
+
+  const askToto = () => {
+    setOpenSceneId(null);
+    setTotoOpen(true);
+  };
+
+  const drawNow = () => {
+    setTotoOpen(false);
+    setOpenSceneId(drawSceneId);
+    setPendingDrawId(drawSceneId);
+    setDrawSceneId(null);
+  };
 
   // Generate approves first: the current draft is saved as the approved story, then drawn.
   const handleGenerate = async (scene) => {
@@ -336,6 +467,8 @@ export default function ReviewScreen({
         draft: { transcript, transcriptData, scenes: check.scenes },
       });
       storyRef.current = ready;
+      // Approval passed the check, so any old "needs a change" badge goes away.
+      if (mounted.current && ready?.storyNotes && 'safety' in ready.storyNotes) setSafety(ready.storyNotes.safety);
       if (previous?.generationId && previous.status !== COLORING_PAGE_STATUS.FAILED) {
         // The parent asked for another one.
         storyUseCases
@@ -345,6 +478,12 @@ export default function ReviewScreen({
       const page = await storyUseCases.makeScenePicture({ story: ready, sceneId: scene.id, cast });
       setEntry(scene.id, page.status === COLORING_PAGE_STATUS.FAILED ? { state: 'failed' } : { state: 'ready', page });
     } catch (err) {
+      const flag = flaggedFrom(err);
+      if (flag) {
+        setEntry(scene.id, previous ? { state: previous.status === COLORING_PAGE_STATUS.ACCEPTED ? 'accepted' : 'ready', page: previous } : EMPTY_PICTURE);
+        showUnsafe(flag);
+        return;
+      }
       setEntry(scene.id, { state: 'failed', error: err?.message });
     } finally {
       if (mounted.current) setBusySceneId(null);
@@ -394,7 +533,9 @@ export default function ReviewScreen({
         pages,
       });
     } catch (err) {
-      if (mounted.current) say(err?.message || 'Could not save your draft right now. Please try again.', true);
+      const flag = flaggedFrom(err);
+      if (flag) showUnsafe(flag);
+      else if (mounted.current) say(err?.message || 'Could not save your draft right now. Please try again.', true);
     } finally {
       if (mounted.current) setIsSaving(false);
     }
@@ -407,9 +548,13 @@ export default function ReviewScreen({
 
   const openIndex = draft?.scenes.findIndex((s) => s.id === openSceneId) ?? -1;
   const openScene = openIndex >= 0 ? draft.scenes[openIndex] : null;
-  const openScenePeople = openScene
-    ? people.filter((p) => (openScene.characters ?? []).some((c) => c.character_id === p.id))
-    : [];
+
+  // "Draw scene N now": once that scene's popup is open again, start its picture with the new answers.
+  useEffect(() => {
+    if (!pendingDrawId || !openScene || openScene.id !== pendingDrawId) return;
+    setPendingDrawId(null);
+    handleGenerate(openScene);
+  }, [pendingDrawId, openScene]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const header = (status, title) => (
     <div className="flex flex-wrap items-end justify-between gap-4">
@@ -431,7 +576,8 @@ export default function ReviewScreen({
   }
 
   return (
-    <div className="flex flex-col gap-6 lg:gap-8">
+    // Bottom space so Toto, floating bottom-left, never covers the last line.
+    <div className="flex flex-col gap-6 pb-24 lg:gap-8">
       {/* ── Header ───────────────────────────────────────────── */}
       {header(isReady ? 'ready' : 'working', "Here's your story draft")}
 
@@ -466,26 +612,50 @@ export default function ReviewScreen({
         />
       </div>
 
-      <FamilyQuestions questions={draft?.storyNotes?.questions} />
-
-      <Storyboard scenes={draft?.scenes} pictures={pictures} onOpenScene={setOpenSceneId} isLocked={isEditingScenes} />
+      <Storyboard
+        scenes={draft?.scenes}
+        pictures={pictures}
+        onOpenScene={setOpenSceneId}
+        isLocked={isEditingScenes}
+        flaggedId={flaggedSceneId({ safety, scenes: draft?.scenes })}
+      />
 
       {openScene && (
         <ScenePopup
           key={openScene.id}
           scene={openScene}
           number={openIndex + 1}
-          people={openScenePeople}
-          cast={cast}
-          onCastChange={handleCastChange}
           entry={entryOf(openScene.id)}
           problem={sceneCastProblem(openScene, cast, people)}
           busy={Boolean(busySceneId) || isSaving}
+          nudge={nudgeSceneId === openScene.id ? { count: asks.length } : null}
+          onNudgeAnswer={answerNudge}
+          onNudgeSkip={() => skipNudge(openScene)}
+          onAskToto={askToto}
           onChangeScene={(patch) => changeScene(openScene.id, patch)}
-          onAsk={(request) => handleAsk(openScene, request)}
-          onGenerate={() => handleGenerate(openScene)}
+          onGenerate={() => requestGenerate(openScene)}
           onAccept={() => handleAccept(openScene)}
-          onClose={() => setOpenSceneId(null)}
+          onClose={() => {
+            setNudgeSceneId(null);
+            setOpenSceneId(null);
+          }}
+        />
+      )}
+
+      {isReady && (
+        <TotoHelper
+          asks={asks}
+          mood={totoMood}
+          open={totoOpen && !openScene}
+          onOpenChange={setTotoOpen}
+          disabled={isEditingAnything || isDrawing || isSaving}
+          onChoose={handleChoose}
+          onSkip={handleSkip}
+          onType={handleType}
+          onAskChange={handleAskChange}
+          sceneCount={draft.scenes.length}
+          drawSceneNumber={drawSceneId ? draft.scenes.findIndex((s) => s.id === drawSceneId) + 1 : null}
+          onDrawNow={drawNow}
         />
       )}
 

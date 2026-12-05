@@ -1,7 +1,8 @@
 import { createFakeSceneDivider, createFakeSpeechToText } from '../fake/fakeAiAdapters.js';
 
-// Long enough for the server to wait out the scene model's "too many requests" replies.
-const PROCESS_TIMEOUT_MS = 120_000;
+// Long enough for the server to wait out the scene model's "too many requests" replies, and for
+// the slower Cloudflare backups when Groq is down (about 2.5 minutes on the jeep test story).
+const PROCESS_TIMEOUT_MS = 300_000;
 
 /**
  * HTTP adapters for SpeechToText + SceneDivider backed by `POST /api/stories/:id/process`.
@@ -18,14 +19,15 @@ export function createHttpStoryPipelineAdapters(httpClient) {
 
   return {
     speechToText: {
-      async transcribe({ storyId, audioUrl }) {
+      async transcribe({ storyId, audioUrl, preset = null }) {
         if (!storyId) {
           // User navigated straight to Review without recording first
-          return fakeStt.transcribe({ storyId, audioUrl });
+          return fakeStt.transcribe({ storyId, audioUrl, preset });
         }
         const story = await httpClient.postJson(
           `/api/stories/${encodeURIComponent(storyId)}/process`,
-          {},
+          // "Try a demo story": the server skips speech-to-text and the story model.
+          preset ? { preset } : {},
           { signal: AbortSignal.timeout(PROCESS_TIMEOUT_MS) },
         );
         processedCache.set(storyId, story);
@@ -42,9 +44,9 @@ export function createHttpStoryPipelineAdapters(httpClient) {
     },
 
     sceneDivider: {
-      async divideIntoScenes({ storyId, transcript, narratorName }) {
+      async divideIntoScenes({ storyId, transcript, narratorName, preset = null }) {
         if (!storyId || !processedCache.has(storyId)) {
-          return fakeDivider.divideIntoScenes({ storyId, transcript, narratorName });
+          return fakeDivider.divideIntoScenes({ storyId, transcript, narratorName, preset });
         }
         const story = processedCache.get(storyId);
         processedCache.delete(storyId);

@@ -97,4 +97,24 @@ test('familyUseCases (mock): signup -> join by LITALE code updates auth session 
   const session = await authUseCases.restoreSession();
   assert.equal(session.status, 'authenticated');
   assert.equal(session.user.familyId, joined.family.id);
+
+  // Add, update, and remove local shared-device profiles
+  const added = await familyUseCases.addProfile({
+    displayName: 'Ambo',
+    role: 'child',
+    avatarColor: '#2F6F9F',
+  });
+  assert.equal(added.displayName, 'Ambo');
+  assert.equal(added.avatarColor, '#2F6F9F');
+
+  const updated = await familyUseCases.updateProfile({
+    memberId: added.id,
+    displayName: 'Kuya Ambo',
+    role: 'child',
+  });
+  assert.equal(updated.displayName, 'Kuya Ambo');
+
+  await familyUseCases.removeProfile({ memberId: added.id });
+  const myFam = await familyUseCases.getMyFamily();
+  assert.equal(myFam.members.some((m) => m.id === added.id), false);
 });

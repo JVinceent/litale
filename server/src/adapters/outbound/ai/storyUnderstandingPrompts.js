@@ -50,6 +50,7 @@ PEOPLE: everyone drawn in any scene, people, animals or plants, once each, ids p
 UNCLEAR: words that are not real Tagalog or English words, or do not fit. Real Filipino words such as chinita, kalesa, palosebo, harana are fine. Skip accents, apostrophes and joined words. "changes_picture": only if it changes what we draw.
 
 FOR EACH SCENE
+- A figure of speech is drawn as what it means, never word for word. "Lumabas ang tunay mong kulay" (true colors) is a person showing who they really are, with a hurt or sad face: never colors coming out of a person. "Nahulog ang loob" is falling in love, not falling down.
 - "when": "memory" or "today".
 - "people": who is in it and what each one does, as "said" or "guess", with the sentence number.
   - "where": where that person is in the place, such as "in the driver seat", "on the bench behind the driver", "on the stage", "on the ground below the stage". Two people in one scene must have a clear place next to each other.
@@ -63,7 +64,9 @@ FOR EACH SCENE
 export const WORDS_PROMPT = `You check a speech-to-text transcript in Tagalog, English or both for words that were heard wrongly. Sentences are numbered. Speech-to-text often swaps, drops or adds one or two sounds, which makes a word that does not exist or does not fit.
 
 Read each sentence slowly. For every word ask: is it a real Tagalog or English word or name, spelled almost right? Does it make sense with the words around it and with the time of the story? For example, "nahilig" and "nahulog" sound alike but only one fits a love story, and a computer word does not fit a story before computers.
-- List only words that fail. "maybe" is the word that sounds most alike and fits. If you are not sure, still list it.
+- List only words that fail. If you are not sure, still list it.
+- "maybe" is a common, real Tagalog or English word, only one or two sounds away from the heard word, that fits the sentence AND the whole story. Read the whole story first: a boat, a net and fish point to "dagat". Never suggest a shorter piece of the heard word when a whole common word fits.
+- Common slips in Tagalog speech-to-text: a dropped or joined "n" ("ng niyog" heard as "ng iyong"), d and g swapped ("dagat" heard as "Gagat"), an added "n" ("maghagis" heard as "maghangis"), an added "ng" at the end ("tumalon" heard as "tumalong").
 - "matters": true if it changes who, what, where, an object or a feeling.
 - Do not list real words, names, places, slang, Taglish, joined words, accents, apostrophes, or the storyteller's own corrections.`;
 

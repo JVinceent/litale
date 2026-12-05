@@ -5,7 +5,7 @@ import { SCENERIES, getScenery } from '../../constants/sceneries';
 const ICONS = { meadow: Sprout, campfire: Flame, blossom: Flower2, waterfall: Waves };
 
 const TRIGGER =
-  'inline-flex h-10 min-h-[40px] w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#C8DEC0] bg-[#FFFFFF] text-base md:w-auto md:px-3 font-semibold text-litale-ink transition-colors duration-200 hover:bg-[#EFF7EC] dark:border-[#2C3E32] dark:bg-[#18221B] dark:hover:bg-[#233328]';
+  'inline-flex h-11 min-h-[44px] w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border-[1.5px] border-litale-forest bg-litale-card text-base md:w-auto md:px-3 font-semibold text-litale-forest transition-colors duration-200 hover:bg-litale-mint';
 
 // Phones: a round icon button like its neighbours. md: adds the chevron. lg: adds the label.
 /**

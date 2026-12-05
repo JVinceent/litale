@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LogIn, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, LogIn, UserPlus } from 'lucide-react';
 import Card from '../components/ui/Card';
 import PillButton from '../components/ui/PillButton';
 
@@ -12,6 +12,7 @@ export default function AuthScreen({ onSignIn, onSignUp, onCancel = null }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -144,18 +145,34 @@ export default function AuthScreen({ onSignIn, onSignUp, onCancel = null }) {
             <label htmlFor="auth-password" className="block text-base font-semibold text-litale-ink">
               Password
             </label>
-            <input
-              id="auth-password"
-              type="password"
-              required
-              minLength={6}
-              autoComplete={isSignUp ? 'new-password' : 'current-password'}
-              placeholder={isSignUp ? 'At least 6 characters' : 'Enter your password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={busy}
-              className="mt-1.5 w-full rounded-2xl border-[1.5px] border-litale-line bg-litale-bg px-4 py-3.5 text-lg text-litale-ink focus:border-litale-forest focus:outline-none"
-            />
+            <div className="relative mt-1.5">
+              <input
+                id="auth-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={6}
+                autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                placeholder={isSignUp ? 'At least 6 characters' : 'Enter your password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={busy}
+                className="w-full rounded-2xl border-[1.5px] border-litale-line bg-litale-bg py-3.5 pl-4 pr-14 text-lg text-litale-ink focus:border-litale-forest focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                disabled={busy}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-xl text-litale-muted transition-colors hover:bg-litale-mint hover:text-litale-forest"
+              >
+                {showPassword ? (
+                  <EyeOff aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+                ) : (
+                  <Eye aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">

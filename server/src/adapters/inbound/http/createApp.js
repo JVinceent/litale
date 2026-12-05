@@ -20,6 +20,7 @@ export function createApp({
   storyService,
   familyService,
   authService = null,
+  narrationService = null,
   authVerifier,
   signedFileReader = null,
   corsOrigin = '*',
@@ -176,10 +177,11 @@ export function createApp({
     asyncRoute(async (req, res) => {
       const member = await familyService.addMember({
         familyId: req.user.familyId,
-        userId: req.body?.userId,
+        userId: req.body?.userId ?? null,
         displayName: req.body?.displayName,
         role: req.body?.role || 'storyteller',
         voiceId: req.body?.voiceId ?? null,
+        avatarColor: req.body?.avatarColor ?? null,
       });
       res.status(201).json(member);
     }),
@@ -194,6 +196,7 @@ export function createApp({
         displayName: req.body?.displayName,
         role: req.body?.role,
         voiceId: req.body?.voiceId,
+        avatarColor: req.body?.avatarColor,
       });
       res.json(updated);
     }),
@@ -277,6 +280,7 @@ export function createApp({
       const story = await storyService.transcribeAndDivideStory({
         familyId: req.user.familyId,
         storyId: req.params.id,
+        preset: req.body?.preset ?? null, // "Try a demo story": a premade story, no AI models
       });
       res.json(story);
     }),
@@ -392,6 +396,21 @@ export function createApp({
       res.json(items);
     }),
   );
+
+  // ── Voice Narration (Edge Neural TTS) ───────────────────────────────────────
+  if (narrationService) {
+    app.post(
+      '/api/narrate',
+      asyncRoute(async (req, res) => {
+        const result = await narrationService.narrate({
+          text: req.body?.text,
+          language: req.body?.language || 'en',
+          voiceId: req.body?.voiceId ?? req.user?.voiceId ?? null,
+        });
+        res.json(result);
+      }),
+    );
+  }
 
   // ── Private File Storage (short-lived signed URLs) ──────────────────────────
   app.post(

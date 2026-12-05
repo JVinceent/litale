@@ -101,7 +101,8 @@ export default function StoryBookCover({
           {sticker && <span className="absolute right-1.5 top-[34%]">{sticker}</span>}
         </span>
 
-        {badge && <span className="absolute left-[16%] top-1">{badge}</span>}
+        {/* straddles the top edge, so it never covers the title */}
+        {badge && <span className="absolute -top-3 left-[16%] z-10">{badge}</span>}
 
         {/* ribbon bookmark on the open book */}
         {isSelected && (

@@ -3,8 +3,10 @@
 @tailwind utilities;
 
 @layer base {
-  /* Colour tokens as "R G B" so Tailwind can add opacity. */
-  :root {
+  /* Colour tokens as "R G B" so Tailwind can add opacity.
+     `.theme-invert` takes the other mode's colours (Toto's panel: dark on a light page, light on a dark one). */
+  :root,
+  .dark .theme-invert {
     --litale-bg: 243 248 240;
     --litale-card: 255 255 255;
     --litale-border: 226 236 224;
@@ -49,7 +51,8 @@
   }
 
   /* Dark mode: deep forest night — soft contrast, no pure black or white. */
-  .dark {
+  .dark,
+  :root:not(.dark) .theme-invert {
     --litale-bg: 15 23 18;
     --litale-card: 24 34 27;
     --litale-border: 46 61 50;
