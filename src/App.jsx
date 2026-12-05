@@ -781,7 +781,6 @@ export default function App() {
           authUser={currentUser}
           isSignedIn={hasStoredSession}
           hideNav={hideTopNavLinks}
-          onOpenAuth={authStatus === 'authenticated' && !hasStoredSession ? () => setShowAuthScreen(true) : null}
           onOpenSettings={authStatus === 'authenticated' ? () => setShowSettings(true) : null}
           onOpenTutorial={
             authStatus === 'authenticated' && !needsProfilePick
