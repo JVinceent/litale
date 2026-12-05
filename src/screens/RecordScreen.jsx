@@ -85,16 +85,19 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
     setMascotMessage(startedMessage(await recorder.start()));
   };
 
-  // Starting over throws away the current recording, so a popup asks first.
+  // Starting over throws away the current recording, so a popup asks first. Then the screen
+  // goes back to "Start New Tale", ready for a fresh start.
   const handleRestart = async () => {
-    const result = await restartTale({
+    const restarted = await restartTale({
       elapsedSeconds: recorder.elapsedSeconds,
       confirm: popup.confirm,
-      start: recorder.start,
+      reset: recorder.reset,
     });
-    if (!result) return;
+    if (!restarted) return;
     setUnsaved(null);
-    setMascotMessage(startedMessage(result));
+    setMascotMessage(MASCOT_MESSAGES.idle(userName));
+    // The Restart link is gone now: put keyboard focus on the button that replaced it.
+    requestAnimationFrame(() => document.getElementById('start-new-tale')?.focus());
   };
 
   const handleSelectPrompt = (promptId) => {
@@ -193,7 +196,7 @@ export default function RecordScreen({ userName, onSaveRecording, onDirtyChange 
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <PillButton variant="primary" icon={SparkleIcon} onClick={handleStartNewTale} className="w-full">
+            <PillButton id="start-new-tale" variant="primary" icon={SparkleIcon} onClick={handleStartNewTale} className="w-full">
               Start New Tale
             </PillButton>
             {/* The other way in: quiet, so it never competes with recording. Hidden while a tale is under way. */}

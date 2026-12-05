@@ -14,34 +14,32 @@ test('restartWarning: names the time that would be lost', () => {
 
 test('restartTale: asks first, and keeps the recording when the parent says no', async () => {
   const asked = [];
-  let started = 0;
-  const result = await restartTale({
+  let resets = 0;
+  const restarted = await restartTale({
     elapsedSeconds: 12,
     confirm: async (request) => {
       asked.push(request);
       return false;
     },
-    start: async () => {
-      started += 1;
-      return { ok: true };
+    reset: () => {
+      resets += 1;
     },
   });
   assert.equal(asked.length, 1);
   assert.match(asked[0].message, /00:12/);
-  assert.equal(started, 0);
-  assert.equal(result, null);
+  assert.equal(resets, 0);
+  assert.equal(restarted, false);
 });
 
-test('restartTale: starts again only after the parent confirms', async () => {
-  let started = 0;
-  const result = await restartTale({
+test('restartTale: after the parent confirms, clears the recording without starting a new one', async () => {
+  let resets = 0;
+  const restarted = await restartTale({
     elapsedSeconds: 5,
     confirm: async () => true,
-    start: async () => {
-      started += 1;
-      return { fallbackReason: null };
+    reset: () => {
+      resets += 1;
     },
   });
-  assert.equal(started, 1);
-  assert.deepEqual(result, { fallbackReason: null });
+  assert.equal(resets, 1);
+  assert.equal(restarted, true);
 });

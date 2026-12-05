@@ -12,11 +12,13 @@ export function restartWarning(elapsedSeconds) {
 }
 
 /**
- * Asks before starting a new tale over the current one.
- * Returns what `start()` returned, or null when the parent keeps the recording.
+ * Asks before throwing the current recording away. On "Start over" the recording is cleared and
+ * the screen goes back to "Start New Tale"; a new recording only begins when that is pressed.
+ * Returns true when the recording was cleared.
  */
-export async function restartTale({ elapsedSeconds, confirm, start }) {
+export async function restartTale({ elapsedSeconds, confirm, reset }) {
   const confirmed = await confirm(restartWarning(elapsedSeconds));
-  if (!confirmed) return null;
-  return start();
+  if (!confirmed) return false;
+  reset();
+  return true;
 }
