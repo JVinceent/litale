@@ -66,7 +66,7 @@ Text with clearly harmful words (a threat to kill or stab a person, sexual words
 |---|---|
 | `POST /api/stories/:id/process` | Never refused: the draft is saved and `storyNotes.safety` is `{ flagged, category, where }` (or `null`) |
 | `POST /api/stories/:id/approve-story` | A scene or the title has severe words |
-| `PUT /api/stories/:id` | Approving it, a new title, or an edited scene of an approved story with severe words. A draft (not approved) always saves and updates `storyNotes.safety`. A flagged `illustrations[sceneId].caption` keeps its last saved words, the rest is saved, then `422` |
+| `PUT /api/stories/:id` | Approving it, a new title, or an edited scene of an approved story with severe words. A draft (not approved) always saves and updates `storyNotes.safety`. A flagged `illustrations[sceneId].caption` keeps its last saved words, the rest is saved, then `422` with the saved story in `details.story`. Approving clears `storyNotes.safety`; a recording-only note is checked again when the transcript changes |
 | `POST /api/stories/:id/scenes/:sceneId/coloring-pages` | The scene or the title has severe words (demo preset scenes are never checked) |
 | `POST /api/stories/:id/scenes/:sceneId/revise` | The request has severe words |
 

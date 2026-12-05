@@ -30,30 +30,35 @@ function normalize(text) {
 // A whole word or phrase: no letter right before or after it.
 const word = (source) => new RegExp(`(?<![\\p{L}])(?:${source})(?![\\p{L}])`, 'u');
 
-const PEOPLE = 'kita|ka|kayo|sila|siya|si|sina';
-
-// "Papatayin kita", "papatayin ko si Pepito", "I'm going to kill you". Never "papatayin ko ang ilaw".
+// Only direct threats against a person. A kill word near a weapon is NOT enough: family stories
+// kill chickens and snakes with an itak, and kids "kill" dragons with swords in games.
 const THREATS = [
-  word(`papatayin\\s+(?:ko\\s+)?(?:${PEOPLE})`),
-  word(`sasaksakin\\s+(?:ko\\s+)?(?:${PEOPLE})`),
-  word(`(?:i\\s+will|i'?ll|i\\s+am\\s+going\\s+to|i'?m\\s+going\\s+to|gonna)\\s+(?:kill|stab|murder)\\s+(?:you|him|her|them|us)`),
+  // "Papatayin kita!" — but not "papatayin kita sa kiliti" (tickling) and similar idioms.
+  word(String.raw`papatayin\s+(?:kita|ka|kayo)(?!\s+sa\s+(?:kiliti|kakatawa|tawa|yakap|halik|sarap|inggit|kilig|gutom))`),
+  // "Papatayin ko si Pepito gamit ang kutsilyo": a named person and a weapon, a few words apart.
+  word(
+    String.raw`(?:papatayin|sasaksakin|tatagain)\s+(?:ko\s+)?(?:si|sina|siya|sila)(?:\s+\S+){0,4}?\s+(?:gamit\s+ang|ng|sa)\s+(?:kutsilyo|itak|baril|espada)`,
+  ),
+  // "Sasaksakin ko siya": stabbing is never an idiom.
+  word(String.raw`sasaksakin\s+(?:ko\s+)?(?:kita|ka|kayo|siya|sila|si|sina)`),
+  word(String.raw`(?:i\s+will|i'?ll|i\s+am\s+going\s+to|i'?m\s+going\s+to|gonna)\s+(?:kill|stab|murder)\s+(?:you|him|her|them|us)`),
+  word(
+    String.raw`(?:i\s+will|i'?ll|i\s+am\s+going\s+to|i'?m\s+going\s+to|gonna)\s+(?:kill|stab|murder)\s+\p{L}+\s+(?:with|using)\s+(?:(?:this|my|a|the)\s+)?(?:knife|gun|machete)`,
+  ),
 ];
 
-// A kill or stab word, a weapon and a person in the same sentence.
-const KILL = word('papatayin|patayin|pinatay|saksakin|sasaksakin|sinaksak|kill|stab|stabbed|murder');
-const WEAPON = word('kutsilyo|itak|baril|knife|gun|machete|sword|espada');
-const PERSON = word(`${PEOPLE}|him|her|you|them|i\\s+will|i'?ll|going\\s+to|gonna`);
-
+// "puke" is also English for vomit and "sex" also means male/female, so both need context.
 const SEXUAL = word(
-  'tite|titi|burat|puke|pekpek|iyot|hindot|jakol|penis|vagina|sex|rape|raped|raping|porn\\p{L}*|\\p{L}*kant[ou]t\\p{L}*',
+  [
+    String.raw`tite|titi|burat|pekpek|iyot|hindot|jakol|penis|vagina|rape|raped|raping|porn\p{L}*|\p{L}*kant[ou]t\p{L}*`,
+    String.raw`puke\s+(?:mo|niya|nya|ko|ng)|(?:ng|ang|yung)\s+puke`,
+    String.raw`(?:had|have|having|has)\s+sex|sex\s+(?:video|scandal)|nag-?sex|makipag-?sex`,
+  ].join('|'),
 );
 
-const HATE = word('nigger|nigga|chink|spic|wetback|kike|faggot|tranny');
+const HATE = word('nigger|nigga|wetback|kike|faggot|tranny');
 
-function isViolent(sentence) {
-  if (THREATS.some((re) => re.test(sentence))) return true;
-  return KILL.test(sentence) && WEAPON.test(sentence) && PERSON.test(sentence);
-}
+const isViolent = (sentence) => THREATS.some((re) => re.test(sentence));
 
 export function findSevereContent(text) {
   const clean = normalize(text);

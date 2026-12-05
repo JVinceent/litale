@@ -14,7 +14,16 @@ export function flaggedFrom(err) {
   const fromServer = err.body?.code === CODE ? err.body.details : null;
   const plain = err.code === CODE ? err.details : null;
   const details = fromServer ?? plain;
-  return details ? { category: details.category ?? null, where: details.where ?? null } : null;
+  if (!details) return null;
+  const flag = { category: details.category ?? null, where: details.where ?? null };
+  // A refused caption comes with the story as saved (the rest of the coloring).
+  return details.story ? { ...flag, story: details.story } : flag;
+}
+
+/** The scene id of a kid's flagged caption (`caption:<sceneId>`), or null for any other flag. */
+export function captionSceneId(flag) {
+  const where = flag?.where ?? '';
+  return where.startsWith('caption:') ? where.slice('caption:'.length) : null;
 }
 
 const NOT_OKAY = "has words that aren't okay for young readers.";
@@ -30,6 +39,13 @@ function partName(where = '') {
 export function unsafeCopy({ where = '', audience = 'parent' } = {}) {
   if (audience === 'kid' || where.startsWith('caption:')) {
     return { title: "Let's use kind words", message: 'Try different words for your story.', confirmLabel: 'Okay' };
+  }
+  if (where === 'transcript') {
+    return {
+      title: "Let's keep it kind",
+      message: "Some words in the recording aren't okay for young readers. They won't be in the pictures.",
+      confirmLabel: 'Okay',
+    };
   }
   if (where === 'request') {
     return {
@@ -52,6 +68,14 @@ export function flaggedSceneId({ safety, scenes = [] } = {}) {
   const n = Number(match[1]);
   const scene = scenes.find((s) => s.position === n) ?? (scenes[n - 1]?.position == null ? scenes[n - 1] : null);
   return scene?.id ?? null;
+}
+
+/**
+ * True when an opened draft should remind the parent: a scene or the title still needs a change.
+ * Words only in the recording never reach the pictures, so they are told once, not on every open.
+ */
+export function remindOnOpen(safety) {
+  return Boolean(safety?.flagged) && safety.where !== 'transcript';
 }
 
 /** True the first time a scene's caption text is flagged; records it so autosave asks once. */

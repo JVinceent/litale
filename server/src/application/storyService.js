@@ -80,9 +80,9 @@ export function createStoryService({
       return { flagged: false };
     }
   };
-  const flaggedError = ({ category, where }) => {
+  const flaggedError = ({ category, where }, extra = {}) => {
     console.warn('[safety] flagged', category, where); // never the words themselves
-    return appError(422, 'CONTENT_FLAGGED', FLAGGED_MESSAGE, { category, where });
+    return appError(422, 'CONTENT_FLAGGED', FLAGGED_MESSAGE, { category, where, ...extra });
   };
   const requireSafe = async (parts) => {
     const verdict = await checkParts(parts);
@@ -308,15 +308,24 @@ export function createStoryService({
         const titleChanged = next.title !== existing.title;
         const oldScenes = new Map((existing.scenes ?? []).map((s) => [s.id, s]));
         const changedScenes = (next.scenes ?? []).filter((s) => sceneWords(s) !== sceneWords(oldScenes.get(s.id)));
+        const oldNote = existing.storyNotes?.safety;
+        const transcriptChanged = JSON.stringify(next.transcript ?? null) !== JSON.stringify(existing.transcript ?? null);
+        const recheckRecording = oldNote?.flagged && oldNote.where === 'transcript' && transcriptChanged;
         if (!isStoryApproved(existing) && isStoryApproved(next)) {
           await requireSafe([...titlePart(next.title), ...sceneParts(next.scenes)]);
+          if (next.storyNotes?.safety) next.storyNotes = { ...next.storyNotes, safety: null };
         } else {
           if (titleChanged) await requireSafe(titlePart(next.title));
           if (changedScenes.length && isStoryApproved(next)) {
             await requireSafe(sceneParts(next.scenes).filter((_, i) => changedScenes.includes(next.scenes[i])));
-          } else if (changedScenes.length) {
+          } else if (changedScenes.length || recheckRecording) {
             // A draft always saves, so edits are never lost; the note says what still needs a change.
-            const verdict = await checkParts(sceneParts(next.scenes));
+            let verdict = await checkParts(sceneParts(next.scenes));
+            if (!verdict.flagged && oldNote?.flagged && oldNote.where === 'transcript') {
+              verdict = recheckRecording
+                ? await checkParts([{ where: 'transcript', text: [].concat(next.transcript ?? []).join('\n\n') }])
+                : oldNote;
+            }
             next.storyNotes = { ...(next.storyNotes ?? {}), safety: verdict.flagged ? verdict : null };
           }
         }
@@ -340,7 +349,8 @@ export function createStoryService({
       }
 
       const saved = await storyRepository.saveStory(next);
-      if (captionFlag) throw flaggedError(captionFlag);
+      // The saved story rides along, so the app keeps the coloring that was saved.
+      if (captionFlag) throw flaggedError(captionFlag, { story: await hydrateStory(saved) });
       return hydrateStory(saved);
     },
 
@@ -431,6 +441,8 @@ export function createStoryService({
       await requireSafe([...titlePart(validated.title), ...sceneParts(validated.scenes)]);
       const saved = await storyRepository.saveStory({
         ...story,
+        // Passed the check: an old note (say, from the recording) no longer applies.
+        ...(story.storyNotes?.safety ? { storyNotes: { ...story.storyNotes, safety: null } } : {}),
         title: validated.title,
         storyCharacters: validated.characters,
         scenes: validated.scenes,

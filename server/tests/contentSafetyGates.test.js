@@ -178,12 +178,54 @@ test('saveStory: a flagged caption is refused, but the rest of the coloring is s
   await storyService.saveStory({ ...ids, patch: { illustrations: { [a]: { caption: 'Nice tree', fills: {} } } } });
 
   const illustrations = { [a]: { caption: 'BAD caption', fills: { x: 'red' } }, [b]: { caption: 'Sun', fills: {} } };
-  await assert.rejects(storyService.saveStory({ ...ids, patch: { illustrations } }), flagged(`caption:${a}`));
+  await assert.rejects(storyService.saveStory({ ...ids, patch: { illustrations } }), (err) => {
+    assert.equal(err.statusCode, 422);
+    assert.equal(err.details.where, `caption:${a}`);
+    return true;
+  });
 
   const after = await storyService.getStory(ids);
   assert.equal(after.illustrations[a].caption, 'Nice tree');
   assert.deepEqual(after.illustrations[a].fills, { x: 'red' });
   assert.equal(after.illustrations[b].caption, 'Sun');
+});
+
+test('saveStory: a flagged caption sends back the saved story, so the app keeps the coloring', async () => {
+  const { approve, storyService, ids } = await setup();
+  const story = await approve();
+  const [a, b] = story.scenes.map((s) => s.id);
+  const illustrations = { [a]: { caption: 'BAD caption', fills: { x: 'red' } }, [b]: { caption: 'Sun', fills: {} } };
+  const err = await storyService.saveStory({ ...ids, patch: { illustrations } }).catch((e) => e);
+  assert.equal(err.code, 'CONTENT_FLAGGED');
+  assert.equal(err.details.story.id, ids.storyId);
+  assert.equal(err.details.story.illustrations[a].caption, '');
+  assert.deepEqual(err.details.story.illustrations[a].fills, { x: 'red' });
+  assert.equal(err.details.story.illustrations[b].caption, 'Sun');
+});
+
+test('approve: passing approval clears an old safety note', async () => {
+  const { process, storyService, ids } = await setup({ transcript: 'BAD words' });
+  const drafted = await process();
+  assert.equal(drafted.storyNotes.safety.where, 'transcript');
+  const approved = await storyService.approveStoryDraft({ ...ids, scenes: drafted.scenes });
+  assert.equal(approved.storyNotes.safety, null);
+});
+
+test('saveStory: approving through PUT clears an old safety note', async () => {
+  const { process, storyService, ids } = await setup({ transcript: 'BAD words' });
+  const drafted = await process();
+  const approved = await storyService.saveStory({ ...ids, patch: { storyApproved: true, scenes: drafted.scenes } });
+  assert.equal(approved.storyNotes.safety, null);
+});
+
+test('saveStory: a recording-only note is rechecked when the transcript changes', async () => {
+  const { process, storyService, ids } = await setup({ transcript: 'BAD words' });
+  const drafted = await process();
+  const kept = await storyService.saveStory({ ...ids, patch: { transcript: ['still BAD words'] } });
+  assert.equal(kept.storyNotes.safety.where, 'transcript');
+  const fixed = await storyService.saveStory({ ...ids, patch: { transcript: ['kind words'] } });
+  assert.equal(fixed.storyNotes.safety, null);
+  assert.equal(drafted.scenes.length, 4);
 });
 
 test('saveStory: saving coloring with no changed words makes no check', async () => {
