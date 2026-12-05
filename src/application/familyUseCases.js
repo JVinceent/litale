@@ -61,5 +61,36 @@ export function createFamilyUseCases({ family }) {
     async getFamilyStats() {
       return family.getFamilyStats();
     },
+
+    async addProfile({ displayName, role = 'storyteller', voiceId = null, avatarColor = null }) {
+      const cleanDisplay = String(displayName ?? '').trim();
+      if (!cleanDisplay) throw new Error('Please enter a name for this profile.');
+      const validRole = validateRole(role);
+      return family.addMember({
+        displayName: cleanDisplay,
+        role: validRole,
+        voiceId,
+        avatarColor,
+      });
+    },
+
+    async updateProfile({ memberId, displayName, role, voiceId, avatarColor }) {
+      if (!memberId) throw new Error('Profile id is required.');
+      const patch = { memberId };
+      if (displayName !== undefined) {
+        const cleanDisplay = String(displayName).trim();
+        if (!cleanDisplay) throw new Error('Profile name cannot be empty.');
+        patch.displayName = cleanDisplay;
+      }
+      if (role !== undefined) patch.role = validateRole(role);
+      if (voiceId !== undefined) patch.voiceId = voiceId;
+      if (avatarColor !== undefined) patch.avatarColor = avatarColor;
+      return family.updateMember(patch);
+    },
+
+    async removeProfile({ memberId }) {
+      if (!memberId) throw new Error('Profile id is required.');
+      return family.removeMember({ memberId });
+    },
   };
 }

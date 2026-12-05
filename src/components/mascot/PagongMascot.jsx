@@ -17,10 +17,15 @@ export const PAGONG_MOODS = {
   listening: { turle: 'curious', listening: true, still: curiousStill, title: 'Toto listening', glow: true },
   thinking: { turle: 'thinking', still: thinkingStill, title: 'Toto thinking' },
   reading: { turle: 'happy', still: happyStill, title: 'Toto reading along' },
+  // Review: Toto has questions about the pictures.
+  asking: { turle: 'curious', still: curiousStill, title: 'Toto has a question' },
+  // Review: the questions were skipped. There is no sad still yet, so the curious one holds the space.
+  sad: { turle: 'sad', still: curiousStill, title: 'Toto looking a little sad' },
 };
 
 const SIZES = {
   xs: { aura: 'h-14 w-14', art: 'h-14 w-14' },
+  fab: { aura: 'h-20 w-20', art: 'h-16 w-16' },
   sm: { aura: 'h-28 w-28', art: 'h-24 w-24' },
   md: { aura: 'h-44 w-44 sm:h-48 sm:w-48', art: 'h-36 w-36 sm:h-40 sm:w-40' },
   lg: { aura: 'h-56 w-56', art: 'h-48 w-48' },
@@ -92,7 +97,8 @@ function TurleStage({ config, idlePaused, className }) {
  *
  * Props
  *  - mood: 'welcome' (Landing, Record at rest) | 'listening' (recording) |
- *          'thinking' (saving) | 'reading' (Read aloud, Listen panel)
+ *          'thinking' (saving) | 'reading' (Read aloud, Listen panel) |
+ *          'asking' (Review: questions open) | 'sad' (Review: questions skipped)
  *  - isPlaying: for 'reading', Pagong bobs along while the story plays and rests calmly when paused
  *  - speechBubble: optional text in a bubble under Pagong (read out politely)
  *  - bubbleSizeTo: every message the bubble may show, so its height never jumps
@@ -115,7 +121,8 @@ export default function PagongMascot({
 
   const stage = <TurleStage config={config} idlePaused={idlePaused} className={s.art} />;
 
-  if (size === 'xs') {
+  // xs and fab are bare: the 56px audio bar slot, or a floating button that draws its own circle.
+  if (size === 'xs' || size === 'fab') {
     return (
       <div className={`shrink-0 ${s.art} ${className}`} data-mood={mood} {...a11y}>
         {stage}

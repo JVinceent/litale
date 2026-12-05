@@ -65,22 +65,22 @@ export function createFamilyService({ familyRepository }) {
       return familyRepository.getFamilyStats({ familyId });
     },
 
-    async addMember({ familyId, userId, displayName, role = 'storyteller', voiceId = null }) {
-      if (!userId) throw badRequest('userId is required to add a family member.');
+    async addMember({ familyId, userId = null, displayName, role = 'storyteller', voiceId = null, avatarColor = null }) {
       const cleanDisplay = (displayName ?? '').trim();
       if (!cleanDisplay) throw badRequest('displayName is required.');
       const validRole = validateFamilyRole(role);
 
       return familyRepository.addFamilyMember({
         familyId,
-        userId,
+        userId: userId || null,
         displayName: cleanDisplay,
         role: validRole,
         voiceId,
+        avatarColor: avatarColor || null,
       });
     },
 
-    async updateMember({ familyId, memberId, displayName, role, voiceId }) {
+    async updateMember({ familyId, memberId, displayName, role, voiceId, avatarColor }) {
       const patch = {};
       if (displayName !== undefined) {
         const cleanDisplay = String(displayName).trim();
@@ -89,6 +89,7 @@ export function createFamilyService({ familyRepository }) {
       }
       if (role !== undefined) patch.role = validateFamilyRole(role);
       if (voiceId !== undefined) patch.voiceId = voiceId;
+      if (avatarColor !== undefined) patch.avatarColor = avatarColor || null;
 
       if (!Object.keys(patch).length) throw badRequest('No member fields provided to update.');
       const updated = await familyRepository.updateFamilyMember({ familyId, memberId, patch });

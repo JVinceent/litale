@@ -1,6 +1,7 @@
 import { createStoryService } from '../application/storyService.js';
 import { createFamilyService } from '../application/familyService.js';
 import { createAuthService } from '../application/authService.js';
+import { createNarrationService } from '../application/narrationService.js';
 import { createMemoryStoryRepository } from '../adapters/outbound/memory/memoryStoryRepository.js';
 import { createMemoryFamilyRepository } from '../adapters/outbound/memory/memoryFamilyRepository.js';
 import { createMemoryFileStorage } from '../adapters/outbound/memory/memoryFileStorage.js';
@@ -19,7 +20,9 @@ import {
   createFakeSceneDivider,
   createFakeSceneReviser,
   createFakeSpeechToText,
+  createFakeVoiceNarrator,
 } from '../adapters/outbound/fake/fakeAiAdapters.js';
+import { createEdgeVoiceNarrator } from '../adapters/outbound/ai/edgeVoiceNarrator.js';
 import { createGroqSceneReviser } from '../adapters/outbound/ai/groqSceneReviser.js';
 import { createGroqSpeechToText } from '../adapters/outbound/ai/groqSpeechToText.js';
 import { createGroqSceneDivider } from '../adapters/outbound/ai/groqSceneDivider.js';
@@ -31,6 +34,19 @@ import { createOpenAiIllustrationGenerator } from '../adapters/outbound/ai/opena
 import { createFallbackIllustrationGenerator } from '../adapters/outbound/ai/fallbackIllustrationGenerator.js';
 import { createStoryWordsPromptBuilder } from '../adapters/outbound/ai/storyWordsPromptBuilder.js';
 import { createAssetStylePages } from '../adapters/outbound/ai/assetStylePages.js';
+import { createAssetDemoPages } from '../adapters/outbound/ai/assetDemoPages.js';
+import { createCloudflareSpeechToText } from '../adapters/outbound/ai/cloudflareSpeechToText.js';
+import {
+  cloudflareChatUrl,
+  createFallbackSceneDivider,
+  createFallbackSceneReviser,
+  createFallbackSpeechToText,
+} from '../adapters/outbound/ai/aiFallbacks.js';
+
+// gpt-oss-120b on Cloudflare Workers AI: the backup for Groq's copy of the same model.
+const CLOUDFLARE_STORY_MODEL = '@cf/openai/gpt-oss-120b';
+// It reasons longer there than on Groq: at Groq's 4200 tokens 2 of 3 test runs were cut off; at 8000, 3 of 3 finished.
+const CLOUDFLARE_MAX_TOKENS = 8000;
 
 // The approved line thickness of a coloring page, in pixels on a 1024 px wide page.
 const PAGE_LINE_WIDTH = 7;
@@ -41,7 +57,9 @@ const PAGE_LINE_WIDTH = 7;
  * - STORAGE_MODE=memory (default): zero-setup local dev & automated tests.
  * - STORAGE_MODE=supabase: real Supabase Postgres + Auth + private Storage signed URLs.
  * - Pure data/bytes AI adapters are used when their API keys are set
- *   (GROQ_API_KEY for speech, story understanding and scene edits).
+ *   (GROQ_API_KEY for speech, story understanding and scene edits). Groq always goes first; when
+ *   it fails, speech tries Groq's Whisper turbo, and with Cloudflare keys both speech and the
+ *   story model try the same models on Cloudflare Workers AI.
  * - Pictures: OPENAI_API_KEY draws with GPT Image 2.6 from the story's words, the checked facts
  *   and the style pages in server/assets/style. With CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN
  *   as well, FLUX is the backup when GPT Image fails. Without an OpenAI key, FLUX draws every
@@ -114,6 +132,37 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     illustrationGenerator = flux();
   }
 
+  // Speech and story models: Groq always goes first. Backups are asked only when it fails:
+  // Groq's Whisper turbo, then (with Cloudflare keys) the same models on Cloudflare Workers AI.
+  const groqKey = env.GROQ_API_KEY;
+  const cloudflare = { accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN };
+  const cloudflareStory = {
+    apiKey: cloudflare.token,
+    url: cloudflareChatUrl(cloudflare.accountId),
+    model: CLOUDFLARE_STORY_MODEL,
+    maxTokens: CLOUDFLARE_MAX_TOKENS,
+  };
+  const speechChain = groqKey
+    ? [
+        { name: 'groq whisper-large-v3', port: createGroqSpeechToText({ apiKey: groqKey }) },
+        { name: 'groq whisper-large-v3-turbo', port: createGroqSpeechToText({ apiKey: groqKey, model: 'whisper-large-v3-turbo' }) },
+        ...(hasCloudflare ? [{ name: 'cloudflare whisper-large-v3-turbo', port: createCloudflareSpeechToText(cloudflare) }] : []),
+      ]
+    : [];
+  const dividerChain = groqKey
+    ? [
+        { name: 'groq gpt-oss-120b', port: createGroqSceneDivider({ apiKey: groqKey }) },
+        ...(hasCloudflare ? [{ name: 'cloudflare gpt-oss-120b', port: createGroqSceneDivider(cloudflareStory) }] : []),
+      ]
+    : [];
+  const reviserChain = groqKey
+    ? [
+        { name: 'groq gpt-oss-120b', port: createGroqSceneReviser({ apiKey: groqKey }) },
+        ...(hasCloudflare ? [{ name: 'cloudflare gpt-oss-120b', port: createGroqSceneReviser(cloudflareStory) }] : []),
+      ]
+    : [];
+  const chainName = (providers) => providers.map((p) => p.name).join(' > ') || 'fake';
+
   const ports = {
     storyRepository,
     familyRepository,
@@ -122,15 +171,9 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     authProvider,
 
     // AI ports: real adapters when keys are configured, fakes otherwise.
-    speechToText: env.GROQ_API_KEY
-      ? createGroqSpeechToText({ apiKey: env.GROQ_API_KEY })
-      : createFakeSpeechToText(),
-    sceneDivider: env.GROQ_API_KEY
-      ? createGroqSceneDivider({ apiKey: env.GROQ_API_KEY })
-      : createFakeSceneDivider(),
-    sceneReviser: env.GROQ_API_KEY
-      ? createGroqSceneReviser({ apiKey: env.GROQ_API_KEY })
-      : createFakeSceneReviser(),
+    speechToText: groqKey ? createFallbackSpeechToText({ providers: speechChain }) : createFakeSpeechToText(),
+    sceneDivider: groqKey ? createFallbackSceneDivider({ providers: dividerChain }) : createFakeSceneDivider(),
+    sceneReviser: groqKey ? createFallbackSceneReviser({ providers: reviserChain }) : createFakeSceneReviser(),
     illustrationGenerator,
     // No API, but it needs a real image: the fake generator returns placeholder bytes.
     imageCleaner: realPictures ? createSharpImageCleaner({ lineWidth: PAGE_LINE_WIDTH }) : createFakeImageCleaner(),
@@ -138,6 +181,14 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     scenePromptBuilder: useOpenAi ? createStoryWordsPromptBuilder() : createScenePromptBuilder(),
     builtinCharacterFaces: createBuiltinCharacterFaces(), // approved faces shipped in server/assets
     stylePages: createAssetStylePages(), // the family's style pages shipped in server/assets/style
+    demoPages: createAssetDemoPages(), // the demo presets' saved pages in server/assets/demo
+    voiceNarrator:
+      env.TTS_MODE === 'fake'
+        ? createFakeVoiceNarrator()
+        : createEdgeVoiceNarrator({
+            voiceEn: env.EDGE_TTS_VOICE_EN || undefined,
+            voiceTl: env.EDGE_TTS_VOICE_TL || undefined,
+          }),
 
     ...overrides,
   };
@@ -153,6 +204,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     builtinCharacterFaces: ports.builtinCharacterFaces,
     sceneReviser: ports.sceneReviser,
     stylePages: ports.stylePages,
+    demoPages: ports.demoPages,
     // Off by default: the built-in faces are drawn in a different style from the page style.
     sendBuiltinFaces: env.SEND_BUILTIN_FACES === 'true',
     signedUrlTtlSeconds,
@@ -167,11 +219,25 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     familyRepository: ports.familyRepository,
   });
 
+  const narrationService = createNarrationService({
+    voiceNarrator: ports.voiceNarrator,
+  });
+
   return {
-    config: { storageMode, pictures, authMode: storageMode === 'supabase' ? (env.AUTH_MODE === 'dev' ? 'dev' : 'supabase') : 'memory', port, corsOrigin },
+    config: {
+      storageMode,
+      pictures,
+      speech: chainName(speechChain),
+      storyModel: chainName(dividerChain),
+      ttsMode: env.TTS_MODE === 'fake' ? 'fake' : 'edge',
+      authMode: storageMode === 'supabase' ? (env.AUTH_MODE === 'dev' ? 'dev' : 'supabase') : 'memory',
+      port,
+      corsOrigin,
+    },
     storyService,
     familyService,
     authService,
+    narrationService,
     authVerifier: ports.authVerifier,
     // Only memory storage can serve its own signed URLs (local development).
     signedFileReader: typeof ports.fileStorage.readSignedFile === 'function' ? ports.fileStorage : null,

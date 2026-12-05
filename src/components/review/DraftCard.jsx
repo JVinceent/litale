@@ -1,6 +1,5 @@
 import { CheckIcon, CloseIcon, PencilIcon } from '../icons';
 import Card from '../ui/Card';
-import Eyebrow from '../ui/Eyebrow';
 import PillButton from '../ui/PillButton';
 import LanguageToggle from '../ui/LanguageToggle';
 import SkeletonLines from './SkeletonLines';
@@ -29,26 +28,27 @@ export default function DraftCard({
 
   return (
     <Card aria-labelledby="draft-heading" className="flex flex-col">
+      {/* The title is for screen readers only; the language switch and Edit Story share one row. */}
+      <h2 id="draft-heading" className="sr-only">
+        Story draft · Grade 1–3 level
+      </h2>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Eyebrow>
-          <span id="draft-heading">Story draft · Grade 1–3 level</span>
-        </Eyebrow>
+        {isBilingual && (
+          <LanguageToggle value={language} onChange={onChangeLanguage} options={['tl', 'en']} label="Draft language" />
+        )}
         {!isEditing && (
-          <PillButton variant="secondary" size="sm" icon={PencilIcon} onClick={onEdit} disabled={!scenes || disabled}>
+          <PillButton
+            variant="secondary"
+            size="sm"
+            icon={PencilIcon}
+            onClick={onEdit}
+            disabled={!scenes || disabled}
+            className="ml-auto"
+          >
             Edit Story
           </PillButton>
         )}
       </div>
-
-      {isBilingual && (
-        <LanguageToggle
-          value={language}
-          onChange={onChangeLanguage}
-          options={['tl', 'en']}
-          label="Draft language"
-          className="mt-4"
-        />
-      )}
 
       {scenes ? (
         <ol key={lang.id} lang={isBilingual ? lang.htmlLang : 'fil'} className="mt-5 flex animate-fade-in flex-col gap-3">

@@ -126,28 +126,79 @@ function checkScene(scene, facts, people, sentences, fixes) {
   facts.objects = facts.objects.slice(0, 3);
 }
 
-/** Questions for the parent, most useful first, at most 6. */
-function familyQuestions({ people, unclear, scenes, planned }) {
+const AGE_CHOICES = [
+  { label: 'Child', value: 'child' },
+  { label: 'Teen', value: 'teen' },
+  { label: 'Adult', value: 'adult' },
+  { label: 'Middle-aged', value: 'middle_aged' },
+  { label: 'Elderly', value: 'elderly' },
+];
+const YES = { label: 'Yes', value: 'yes' };
+const NO = { label: 'No', value: 'no' };
+const MAX_ASKS = 3;
+
+/**
+ * Questions for the parent, most useful first.
+ * - `questions`: plain sentences, at most 6 (kept for older screens and stored stories).
+ * - `asks`: what Toto asks, at most 3, only what changes the picture, each with answer choices.
+ *   ids: word:<maybe>, gender:char_00x, age:couple, place:<n>, objects:<n>.
+ */
+function familyQuestions({ people, unclear, scenes, planned, ids }) {
   const asked = new Set();
   const questions = [];
-  const ask = (key, q) => { if (!asked.has(key)) { asked.add(key); questions.push(q); } };
-  for (const u of unclear.filter((x) => x.changes_picture)) ask(`word:${normalize(u.maybe)}`, `Did you say "${u.maybe}" instead of "${u.word}"?`);
-  const couple = people.find((p) => p.couple_with);
-  const partner = couple && people.find((p) => p.id === couple.couple_with);
-  if (couple && partner) ask('couple', `How old were the ${couple.role} and the ${partner.role} at that time? (We drew them as grown-ups.)`);
+  const asks = [];
+  const ask = (key, q, toto = null) => {
+    if (asked.has(key)) return;
+    asked.add(key);
+    questions.push(q);
+    if (toto) asks.push({ id: key, text: q, ...toto });
+  };
+  const charId = (id) => ids.get(id) ?? id;
+
+  for (const u of unclear.filter((x) => x.changes_picture)) {
+    ask(`word:${normalize(u.maybe)}`, `I heard "${u.word.trim()}". Did you mean "${u.maybe}"?`, {
+      kind: 'word',
+      word: u.word.trim(),
+      maybe: u.maybe,
+      choices: [{ label: `Yes, "${u.maybe}"`, value: 'yes' }, { label: `No, keep "${u.word.trim()}"`, value: 'no' }],
+    });
+  }
   for (const p of people.filter((x) => x.kind === 'person' && x.gender === 'unknown')) {
     const young = p.then === 'infant' || p.then === 'child';
-    ask(`gender:${p.id}`, young ? `Is the ${p.role} a boy or a girl?` : `Is the ${p.role} a man or a woman? (Drawn from the back.)`);
+    ask(`gender:${charId(p.id)}`, young ? `Is the ${p.role} a boy or a girl?` : `Is the ${p.role} a man or a woman? (Drawn from the back.)`, {
+      kind: 'gender',
+      characterIds: [charId(p.id)],
+      choices: young
+        ? [{ label: 'Girl', value: 'female' }, { label: 'Boy', value: 'male' }]
+        : [{ label: 'Woman', value: 'female' }, { label: 'Man', value: 'male' }],
+    });
+  }
+  const couple = people.find((p) => p.couple_with);
+  const partner = couple && people.find((p) => p.id === couple.couple_with);
+  if (couple && partner) {
+    ask('age:couple', `How old were the ${couple.role} and the ${partner.role} at that time? (We drew them as grown-ups.)`, {
+      kind: 'age',
+      characterIds: [charId(couple.id), charId(partner.id)],
+      choices: AGE_CHOICES,
+    });
   }
   for (const s of scenes) {
-    if (s.facts.place.status === 'none') ask(`place:${s.n}`, `Scene ${s.n}: where did this happen?`);
-    else if (s.facts.place.status === 'guess') ask(`place:${s.n}`, `Scene ${s.n}: was this at ${s.facts.place.value}?`);
+    if (s.facts.place.status === 'none') {
+      ask(`place:${s.n}`, `Scene ${s.n}: where did this happen?`, { kind: 'place', scene: s.n, choices: [] });
+    } else if (s.facts.place.status === 'guess') {
+      ask(`place:${s.n}`, `Scene ${s.n}: was this at ${s.facts.place.value}?`, { kind: 'place', scene: s.n, choices: [YES] });
+    }
     const guessed = s.facts.objects.filter((o) => o.status === 'guess').map((o) => o.thing);
-    if (guessed.length) ask(`objects:${s.n}`, `Scene ${s.n}: is it okay to draw ${guessed.join(' and ')}?`);
+    if (guessed.length) {
+      ask(`objects:${s.n}`, `Scene ${s.n}: is it okay to draw ${guessed.join(' and ')}?`, {
+        kind: 'objects', scene: s.n, things: guessed, choices: [YES, NO],
+      });
+    }
   }
+  // Not for Toto: they do not change the picture.
   if (planned.length) ask('planned', `Has this happened yet: ${planned[0]}?`);
   if (scenes.length < MAX_SCENES) ask('more', 'What happened before or after this?');
-  return questions.slice(0, 6);
+  return { questions: questions.slice(0, 6), asks: asks.slice(0, MAX_ASKS) };
 }
 
 /**
@@ -253,12 +304,14 @@ export function buildStoryUnderstanding({ sentences, scenes, understanding, word
     },
   }));
 
+  const { questions, asks } = familyQuestions({ people: u.people, unclear: u.unclear, scenes: kept, planned, ids });
   return {
     title,
     characters,
     scenes: outScenes,
     notes: {
-      questions: familyQuestions({ people: u.people, unclear: u.unclear, scenes: kept, planned }),
+      questions,
+      asks,
       unclearWords: u.unclear.map((x) => ({ sentence: x.sentence, word: x.word, maybe: x.maybe, matters: x.changes_picture })),
       planned,
       fixes: allFixes,

@@ -108,5 +108,43 @@ export function createMockFamilyAdapter({ onFamilyLinked = null } = {}) {
         memberCount: (membersByFamily.get(activeFamilyId) ?? []).length,
       };
     },
+
+    async addMember({ displayName, role = 'storyteller', voiceId = null, avatarColor = null }) {
+      const list = membersByFamily.get(activeFamilyId) ?? [];
+      const member = {
+        id: `local-mem-${Date.now()}-${Math.round(Math.random() * 1e4)}`,
+        familyId: activeFamilyId,
+        userId: null,
+        displayName: displayName.trim(),
+        role,
+        voiceId,
+        avatarColor,
+        createdAt: new Date().toISOString(),
+      };
+      list.push(member);
+      membersByFamily.set(activeFamilyId, list);
+      return { ...member };
+    },
+
+    async updateMember({ memberId, displayName, role, voiceId, avatarColor }) {
+      const list = membersByFamily.get(activeFamilyId) ?? [];
+      const target = list.find((m) => m.id === memberId);
+      if (!target) throw new Error('Profile not found.');
+      if (displayName !== undefined) target.displayName = displayName.trim();
+      if (role !== undefined) target.role = role;
+      if (voiceId !== undefined) target.voiceId = voiceId;
+      if (avatarColor !== undefined) target.avatarColor = avatarColor;
+      return { ...target };
+    },
+
+    async removeMember({ memberId }) {
+      const list = membersByFamily.get(activeFamilyId) ?? [];
+      if (list.length <= 1) throw new Error('Cannot remove the last member of a family.');
+      membersByFamily.set(
+        activeFamilyId,
+        list.filter((m) => m.id !== memberId),
+      );
+      return { deleted: true, id: memberId };
+    },
   };
 }

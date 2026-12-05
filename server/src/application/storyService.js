@@ -12,6 +12,7 @@ import {
   validateColoringPageReviewStatus,
 } from '../domain/entities.js';
 import { appError } from '../domain/errors.js';
+import { findPreset, isPresetId, presetDraft } from '../domain/demoPresets.js';
 import {
   BUCKETS,
   artworkPath,
@@ -44,10 +45,12 @@ export function createStoryService({
   builtinCharacterFaces,
   sceneReviser,
   stylePages = null, // the user's own style pages, sent as reference images when the prompt asks
+  demoPages = null, // saved coloring pages of the demo presets (server/assets/demo)
   sendBuiltinFaces = false,
   signedUrlTtlSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS,
 }) {
   if (stylePages) assertPort('stylePages', stylePages);
+  if (demoPages) assertPort('demoPages', demoPages);
   assertPort('storyRepository', storyRepository);
   assertPort('fileStorage', fileStorage);
   assertPort('speechToText', speechToText);
@@ -166,6 +169,32 @@ export function createStoryService({
     return appError(502, 'AI_UNAVAILABLE', 'Could not shape the story right now. Please try again.', extra);
   };
 
+  /** Stores a demo preset's saved page as a ready coloring page (same paths and record as a generated one). */
+  const saveDemoPage = async ({ familyId, storyId, sceneId, presetPage }) => {
+    const bytes = await demoPages.load(presetPage.id, presetPage.page);
+    const generationId = makeUuid();
+    const rawPath = sceneRawPath({ familyId, sceneId, generationId });
+    const pagePath = scenePagePath({ familyId, sceneId, generationId });
+    // The saved page is already clean, so the "raw" and the cleaned page are the same picture.
+    for (const path of [rawPath, pagePath]) {
+      await fileStorage.uploadBytes({ bucket: BUCKETS.ILLUSTRATIONS, path, bytes, contentType: 'image/png' });
+    }
+    const record = buildColoringPageRecord({
+      generationId,
+      sceneId,
+      status: COLORING_PAGE_STATUS.READY_FOR_REVIEW,
+      rawPath,
+      pagePath,
+      width: 1024,
+      height: 768,
+      model: 'demo-preset',
+      seed: 0,
+      characters: [],
+    });
+    const saved = await storyRepository.saveColoringPage({ familyId, storyId, page: record });
+    return hydrateColoringPage(saved);
+  };
+
   const requireOwnedStory = async (familyId, storyId) => {
     const story = await storyRepository.getStoryById({ familyId, storyId });
     if (!story || story.familyId !== familyId) {
@@ -256,18 +285,24 @@ export function createStoryService({
      * The transcript of a story without scenes is stored before dividing, so a failure
      * does not lose it.
      */
-    async transcribeAndDivideStory({ familyId, storyId }) {
+    async transcribeAndDivideStory({ familyId, storyId, preset = null }) {
+      if (preset != null && !isPresetId(preset)) throw badRequest(`Unknown demo story "${preset}".`);
       const story = await requireOwnedStory(familyId, storyId);
 
-      const audioBytes = story.audio_path
-        ? await fileStorage.downloadBytes({ bucket: BUCKETS.RECORDINGS, path: story.audio_path })
-        : new Uint8Array();
-
+      // The "Try a demo story" button: the premade story's Tagalog lines stand in for a recording.
       let transcriptData;
-      try {
-        transcriptData = await speechToText.transcribe(audioBytes);
-      } catch (err) {
-        throw draftFailure(err);
+      if (preset) {
+        const text = presetDraft(preset).scenes.map((s) => s.textTl).join('\n\n');
+        transcriptData = { text, words: [] };
+      } else {
+        const audioBytes = story.audio_path
+          ? await fileStorage.downloadBytes({ bucket: BUCKETS.RECORDINGS, path: story.audio_path })
+          : new Uint8Array();
+        try {
+          transcriptData = await speechToText.transcribe(audioBytes);
+        } catch (err) {
+          throw draftFailure(err);
+        }
       }
 
       const heard = {
@@ -283,20 +318,23 @@ export function createStoryService({
         await storyRepository.saveStory({ ...heard, updatedAt: new Date().toISOString() });
       }
 
+      // A demo story (the button, or the storyteller said "Goldilocks") skips the story model.
+      const premade = presetDraft(preset ?? findPreset(transcriptData.text)?.id);
       let divided;
       let notes;
       try {
-        const answer = await sceneDivider.divide(transcriptData);
+        const answer = premade ?? (await sceneDivider.divide(transcriptData));
         notes = answer?.notes ?? null; // questions for the parent, misheard words, plans
         divided = validateAndPrepareScenes(answer);
       } catch (err) {
         throw draftFailure(err, heard.transcript);
       }
       const { title, characters, scenes } = divided;
+      const keepTitle = !premade && story.title && story.title !== 'Untitled Tale';
 
       const saved = await storyRepository.saveStory({
         ...heard,
-        title: story.title && story.title !== 'Untitled Tale' ? story.title : title,
+        title: keepTitle ? story.title : title,
         storyCharacters: characters,
         storyNotes: notes,
         scenes,
@@ -401,6 +439,10 @@ export function createStoryService({
         err.statusCode = 404;
         throw err;
       }
+
+      // A demo preset scene already has its page: save it like a generated one, no image model.
+      const presetPage = scene.details?.preset;
+      if (presetPage && demoPages) return saveDemoPage({ familyId, storyId, sceneId, presetPage });
 
       const plan = planScenePrompt({ familyId, story, scene, characters, referencePaths, cast });
 

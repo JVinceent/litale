@@ -119,7 +119,7 @@ export function createMemoryFamilyRepository({ storyRepository = null } = {}) {
       return clone(members.get(familyId) ?? []);
     },
 
-    async addFamilyMember({ familyId, userId, displayName, role, voiceId = null }) {
+    async addFamilyMember({ familyId, userId = null, displayName, role, voiceId = null, avatarColor = null }) {
       const list = members.get(familyId) ?? [];
       const member = {
         id: makeUuid(),
@@ -128,6 +128,7 @@ export function createMemoryFamilyRepository({ storyRepository = null } = {}) {
         displayName,
         role,
         voiceId,
+        avatarColor,
         createdAt: new Date().toISOString(),
       };
       list.push(member);

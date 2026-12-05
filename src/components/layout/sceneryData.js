@@ -22,6 +22,13 @@ export const BUSHES = [
 
 export const GROUND = 'M0 876C190 846 370 887 562 884C820 878 1050 890 1235 863C1340 852 1400 856 1440 865V900H0Z';
 
+// Night fireflies sit low in the meadow, clear of the reading zone.
+const FIREFLY_POSITIONS = [
+  [55, 700], [120, 755], [185, 810], [250, 860], [110, 848], [300, 780],
+  [1140, 760], [1260, 700], [1345, 810], [1220, 850], [1365, 870], [1180, 805],
+  [430, 840], [520, 870], [920, 860], [1000, 832], [720, 852], [640, 880],
+];
+
 function generate() {
   let seed = 2026;
   const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -38,7 +45,7 @@ function generate() {
       s: range(0.4, 1.05),
       type: pick(['blossom', 'tulip', 'tiny']),
       c: Math.floor(range(0, 6)),
-      dur: range(4.5, 6.5),
+      dur: range(4.2, 5.9),
       delay: range(-6, 0),
       front,
     });
@@ -72,11 +79,12 @@ function generate() {
       const color = pick(night ? ['#46694F', '#88AD90', '#D5C480', '#C1A5A9'] : ['#7DC77B', '#8FD08C', '#FCE89B', '#F2B3AD']);
       drift.push({ x, y, s, dur, delay, color, extra: i >= (night ? 7 : 10), shape: i % 3 === 0 ? 'petal' : 'leaf' });
     }
+    // Pollen drifts anywhere at the edges by day; fireflies keep to fixed spots at night.
     const float = [];
-    for (let i = 0; i < (night ? 18 : 22); i++) {
-      const x = i % 2 ? range(1120, 1390) : range(45, 300);
-      const y = range(580, 850);
-      const s = range(0.4, 0.95);
+    for (let i = 0; i < (night ? FIREFLY_POSITIONS.length : 22); i++) {
+      const x = night ? FIREFLY_POSITIONS[i][0] : i % 2 ? range(1120, 1390) : range(45, 300);
+      const y = night ? FIREFLY_POSITIONS[i][1] : range(580, 850);
+      const s = night ? range(0.72, 1.18) : range(0.4, 0.95);
       const dur = range(5.5, 9);
       const delay = range(-9, 0);
       float.push({ x, y, s, dur, delay, extra: i >= 8, sparkle: night && i % 5 === 0 });

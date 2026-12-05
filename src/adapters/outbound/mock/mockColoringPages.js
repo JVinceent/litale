@@ -1,4 +1,5 @@
 import { COLORING_PAGE_STATUS } from '../../../domain/story.js';
+import { presetPageUrl } from '../../../constants/demoPresets.js';
 
 const wait = (ms) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
 const makeId = () =>
@@ -34,7 +35,8 @@ export function createMockColoringPages({ delayMs = 900 } = {}) {
   };
 
   return {
-    async generate({ storyId, sceneId, cast = [] }) {
+    // `preset` is set on the demo story's scenes: they get their saved page, not a placeholder.
+    async generate({ storyId, sceneId, cast = [], preset = null }) {
       await wait(delayMs);
       const history = pages.get(key(storyId, sceneId)) ?? [];
       const page = {
@@ -43,10 +45,10 @@ export function createMockColoringPages({ delayMs = 900 } = {}) {
         status: COLORING_PAGE_STATUS.READY_FOR_REVIEW,
         raw_path: null,
         page_path: null,
-        pageUrl: placeholderPage(`Sample page · version ${history.length + 1}`),
+        pageUrl: preset ? presetPageUrl(preset) : placeholderPage(`Sample page · version ${history.length + 1}`),
         width: 1024,
         height: 768,
-        model: 'mock',
+        model: preset ? 'demo-preset' : 'mock',
         seed: Math.floor(Math.random() * 1e9),
         characters: cast.map((c) => ({ characterId: `builtin:${c.design}`, lifeStage: c.lifeStage })),
         created_at: new Date().toISOString(),

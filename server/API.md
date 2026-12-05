@@ -62,6 +62,12 @@ All storage buckets (`recordings`, `artworks`, `illustrations`) are **private**.
 | `GET /api/stories/:id/scenes/:sceneId/coloring-pages` | — | `200` `ColoringPage[]` *(version history, newest first)* |
 | `PATCH /api/stories/:id/scenes/:sceneId/coloring-pages/:generationId` | `{ status: "accepted" \| "rejected" }` | `200` `ColoringPage` |
 
+## Voice Narration (Edge Neural TTS)
+
+| Method & Path | Request | Response |
+|---|---|---|
+| `POST /api/narrate` | `{ text, language?: "en" \| "tl", voiceId? }` | `200` `{ audioUrl: "data:audio/mpeg;base64,...", wordTimings: [{ word, startMs, endMs }] }` (`fil-PH-BlessicaNeural` for Tagalog/Taglish, `en-PH-RosaNeural` for English) |
+
 ## Child Artworks & Private Signed URLs
 
 | Method & Path | Request | Response |

@@ -74,7 +74,7 @@ export default function Storyboard({ scenes, pictures = {}, onOpenScene, isLocke
         <p className="mt-2 text-lg">
           {isLocked
             ? 'Save or cancel your story changes first, then tap a scene.'
-            : 'Tap a scene to edit it, ask for a change, or make its coloring page.'}
+            : 'Tap a scene to read it or make its coloring page.'}
         </p>
       )}
       <ol className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">

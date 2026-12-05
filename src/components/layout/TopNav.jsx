@@ -1,4 +1,4 @@
-import { CircleHelp, LogIn, LogOut, Moon, Sun } from 'lucide-react';
+import { CircleHelp, Menu, Moon, Sun } from 'lucide-react';
 import { CheckIcon, TreeIcon } from '../icons';
 import { HOME, STEPS } from '../../constants/steps';
 
@@ -64,11 +64,7 @@ function Stepper({ currentIndex, onStepChange, className = '' }) {
 }
 
 const ICON_BUTTON =
-  'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-litale-forest bg-litale-card text-litale-forest transition-colors duration-200 hover:bg-litale-mint';
-
-// Far-right account action: Honey Yellow pill with charcoal ink so it outranks the outlined buttons.
-const ACCOUNT_BUTTON =
-  'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-2 border-[#1E2923] bg-[#FCE89B] px-5 py-2.5 text-base font-bold text-[#1E2923] shadow-sm transition hover:-translate-y-0.5 hover:brightness-95 dark:border-[#FCE89B] dark:bg-[#5C501E] dark:text-[#FFFDF8]';
+  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[1.5px] border-litale-forest bg-litale-card text-litale-forest transition-colors duration-200 hover:bg-litale-mint';
 
 export default function TopNav({
   currentStep,
@@ -78,24 +74,22 @@ export default function TopNav({
   onToggleTheme,
   authUser = null,
   isSignedIn = false,
-  onOpenAuth = null,
-  onSignOut = null,
+  hideNav = false,
+  onOpenSettings = null,
   onOpenTutorial = null,
 }) {
   const isDark = theme === 'dark';
   // -1 on the landing page.
   const currentIndex = STEPS.findIndex((step) => step.id === currentStep);
-  // The landing page already shows the four steps in "How it works", so the stepper waits for Steps 1–4.
-  const showStepper = currentIndex !== -1;
 
   return (
     <header className="border-b border-litale-card-line bg-litale-bg/70 backdrop-blur-sm">
       <div className="mx-auto max-w-7xl px-5 py-4 sm:px-8">
-        <div className="flex flex-nowrap items-center justify-between gap-4 whitespace-nowrap xl:gap-6">
+        <div className="flex flex-nowrap items-center justify-between gap-4 whitespace-nowrap xl:gap-8">
           {/* Wordmark — back to the landing page */}
           <button
             type="button"
-            onClick={() => onStepChange(HOME)}
+            onClick={() => !hideNav && onStepChange(HOME)}
             aria-label="Litale home"
             className="shrink-0 rounded-lg text-3xl font-bold tracking-tight text-litale-ink"
           >
@@ -103,11 +97,13 @@ export default function TopNav({
           </button>
 
           {/* Stepper in the centre on wide screens, on every screen (all upcoming on the landing page) */}
-          <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="hidden xl:block" />
+          {!hideNav && (
+            <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="hidden xl:block" />
+          )}
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-3">
             {/* Quick tutorial / how-it-works tour */}
-            {onOpenTutorial && (
+            {!hideNav && onOpenTutorial && (
               <button
                 type="button"
                 onClick={onOpenTutorial}
@@ -136,38 +132,37 @@ export default function TopNav({
             </button>
 
             {/* Story archive shortcut */}
-            <button
-              type="button"
-              onClick={onOpenStoryTree}
-              aria-label="Family Story Tree"
-              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#1E2923]/30 bg-litale-card px-4 py-2 text-base font-semibold text-litale-forest transition-colors duration-200 hover:bg-litale-mint dark:border-litale-line"
-            >
-              <TreeIcon aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.25} />
-              <span className="hidden sm:inline">Family Story Tree</span>
-            </button>
-
-            {/* Account action (far right): Sign out when signed in, or Sign in when browsing in dev/guest mode */}
-            {isSignedIn && onSignOut ? (
+            {!hideNav && (
               <button
                 type="button"
-                onClick={onSignOut}
-                title={authUser?.email ? `Signed in as ${authUser.email}` : 'Sign out'}
-                className={ACCOUNT_BUTTON}
+                onClick={onOpenStoryTree}
+                aria-label="Family Story Tree"
+                className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] border-litale-forest bg-litale-card px-3 text-base font-semibold text-litale-forest transition-colors duration-200 hover:bg-litale-mint sm:px-4"
               >
-                <LogOut aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.5} />
-                <span>Sign out</span>
+                <TreeIcon aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+                <span className="hidden sm:inline">Family Story Tree</span>
               </button>
-            ) : onOpenAuth ? (
-              <button type="button" onClick={onOpenAuth} className={ACCOUNT_BUTTON}>
-                <LogIn aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.5} />
-                <span>Sign in</span>
+            )}
+
+            {/* Menu (far right). Sign in lives inside it ("Parent Sign In"), so it can't be tapped by accident. */}
+            {onOpenSettings && (isSignedIn || !hideNav) && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                aria-label="Settings menu"
+                title={isSignedIn && authUser?.name ? `Menu (${authUser.name})` : 'Menu'}
+                className={ICON_BUTTON}
+              >
+                <Menu aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
               </button>
-            ) : null}
+            )}
           </div>
         </div>
 
         {/* Below xl there isn't room for everything on one line, so the stepper gets its own row */}
-        <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="mt-4 xl:hidden" />
+        {!hideNav && (
+          <Stepper currentIndex={currentIndex} onStepChange={onStepChange} className="mt-4 xl:hidden" />
+        )}
       </div>
     </header>
   );
