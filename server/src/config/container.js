@@ -1,6 +1,7 @@
 import { createStoryService } from '../application/storyService.js';
 import { createFamilyService } from '../application/familyService.js';
 import { createAuthService } from '../application/authService.js';
+import { createNarrationService } from '../application/narrationService.js';
 import { createMemoryStoryRepository } from '../adapters/outbound/memory/memoryStoryRepository.js';
 import { createMemoryFamilyRepository } from '../adapters/outbound/memory/memoryFamilyRepository.js';
 import { createMemoryFileStorage } from '../adapters/outbound/memory/memoryFileStorage.js';
@@ -19,7 +20,9 @@ import {
   createFakeSceneDivider,
   createFakeSceneReviser,
   createFakeSpeechToText,
+  createFakeVoiceNarrator,
 } from '../adapters/outbound/fake/fakeAiAdapters.js';
+import { createEdgeVoiceNarrator } from '../adapters/outbound/ai/edgeVoiceNarrator.js';
 import { createGroqSceneReviser } from '../adapters/outbound/ai/groqSceneReviser.js';
 import { createGroqSpeechToText } from '../adapters/outbound/ai/groqSpeechToText.js';
 import { createGroqSceneDivider } from '../adapters/outbound/ai/groqSceneDivider.js';
@@ -138,6 +141,13 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     scenePromptBuilder: useOpenAi ? createStoryWordsPromptBuilder() : createScenePromptBuilder(),
     builtinCharacterFaces: createBuiltinCharacterFaces(), // approved faces shipped in server/assets
     stylePages: createAssetStylePages(), // the family's style pages shipped in server/assets/style
+    voiceNarrator:
+      env.TTS_MODE === 'fake'
+        ? createFakeVoiceNarrator()
+        : createEdgeVoiceNarrator({
+            voiceEn: env.EDGE_TTS_VOICE_EN || undefined,
+            voiceTl: env.EDGE_TTS_VOICE_TL || undefined,
+          }),
 
     ...overrides,
   };
@@ -167,11 +177,23 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     familyRepository: ports.familyRepository,
   });
 
+  const narrationService = createNarrationService({
+    voiceNarrator: ports.voiceNarrator,
+  });
+
   return {
-    config: { storageMode, pictures, authMode: storageMode === 'supabase' ? (env.AUTH_MODE === 'dev' ? 'dev' : 'supabase') : 'memory', port, corsOrigin },
+    config: {
+      storageMode,
+      pictures,
+      ttsMode: env.TTS_MODE === 'fake' ? 'fake' : 'edge',
+      authMode: storageMode === 'supabase' ? (env.AUTH_MODE === 'dev' ? 'dev' : 'supabase') : 'memory',
+      port,
+      corsOrigin,
+    },
     storyService,
     familyService,
     authService,
+    narrationService,
     authVerifier: ports.authVerifier,
     // Only memory storage can serve its own signed URLs (local development).
     signedFileReader: typeof ports.fileStorage.readSignedFile === 'function' ? ports.fileStorage : null,

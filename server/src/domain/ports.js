@@ -59,6 +59,7 @@ export const PORT_METHODS = Object.freeze({
   builtinCharacterFaces: ['load'],
   sceneReviser: ['revise'],
   stylePages: ['load'],
+  voiceNarrator: ['synthesize'],
 });
 
 export function assertPort(portName, adapter, requiredMethods = PORT_METHODS[portName]) {

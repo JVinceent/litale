@@ -11,6 +11,7 @@ import { createHttpStoryRepository } from '../adapters/outbound/http/httpStoryRe
 import { createHttpAuthAdapter } from '../adapters/outbound/http/httpAuthAdapter.js';
 import { createHttpFamilyAdapter } from '../adapters/outbound/http/httpFamilyAdapter.js';
 import { createHttpFileStorage } from '../adapters/outbound/http/httpFileStorage.js';
+import { createHttpVoiceNarrator } from '../adapters/outbound/http/httpVoiceNarrator.js';
 import { createHttpStoryPipelineAdapters } from '../adapters/outbound/http/httpStoryPipelineAdapter.js';
 import { createHttpColoringPages } from '../adapters/outbound/http/httpColoringPages.js';
 import { createMockColoringPages } from '../adapters/outbound/mock/mockColoringPages.js';
@@ -77,7 +78,7 @@ export function createAppServices({
             mockAuth.linkFamily?.({ familyId: family.id, displayName: member.displayName }),
         }),
     fileStorage: useHttp ? createHttpFileStorage(backendHttp) : createMockFileStorage(),
-    voiceNarrator: createMockVoiceNarrator(),
+    voiceNarrator: useHttp ? createHttpVoiceNarrator(backendHttp) : createMockVoiceNarrator(),
     coloringPages: useHttp ? createHttpColoringPages(backendHttp) : createMockColoringPages(),
     sceneAssistant: useHttp ? createHttpSceneAssistant(backendHttp) : createMockSceneAssistant(),
 
