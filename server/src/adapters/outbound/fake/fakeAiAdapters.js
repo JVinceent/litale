@@ -140,3 +140,11 @@ export function createFakeSceneReviser() {
     },
   };
 }
+
+export function createFakeVoiceNarrator() {
+  return {
+    async synthesize() {
+      return { audioBytes: null, mimeType: null, wordTimings: null };
+    },
+  };
+}

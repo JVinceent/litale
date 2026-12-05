@@ -20,6 +20,7 @@ export function createApp({
   storyService,
   familyService,
   authService = null,
+  narrationService = null,
   authVerifier,
   signedFileReader = null,
   corsOrigin = '*',
@@ -392,6 +393,21 @@ export function createApp({
       res.json(items);
     }),
   );
+
+  // ── Voice Narration (Edge Neural TTS) ───────────────────────────────────────
+  if (narrationService) {
+    app.post(
+      '/api/narrate',
+      asyncRoute(async (req, res) => {
+        const result = await narrationService.narrate({
+          text: req.body?.text,
+          language: req.body?.language || 'en',
+          voiceId: req.body?.voiceId ?? req.user?.voiceId ?? null,
+        });
+        res.json(result);
+      }),
+    );
+  }
 
   // ── Private File Storage (short-lived signed URLs) ──────────────────────────
   app.post(
