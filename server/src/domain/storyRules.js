@@ -135,12 +135,13 @@ const AGE_CHOICES = [
 ];
 const YES = { label: 'Yes', value: 'yes' };
 const NO = { label: 'No', value: 'no' };
-const MAX_ASKS = 3;
+const MAX_ASKS = 5;
 
 /**
- * Questions for the parent, most useful first.
+ * Questions for the parent, most useful first: man or woman, then ages, then misheard words,
+ * then places and things.
  * - `questions`: plain sentences, at most 6 (kept for older screens and stored stories).
- * - `asks`: what Toto asks, at most 3, only what changes the picture, each with answer choices.
+ * - `asks`: what Toto asks, at most 5, only what changes the picture, each with answer choices.
  *   ids: word:<maybe>, gender:char_00x, age:couple, place:<n>, objects:<n>.
  */
 function familyQuestions({ people, unclear, scenes, planned, ids }) {
@@ -155,14 +156,7 @@ function familyQuestions({ people, unclear, scenes, planned, ids }) {
   };
   const charId = (id) => ids.get(id) ?? id;
 
-  for (const u of unclear.filter((x) => x.changes_picture)) {
-    ask(`word:${normalize(u.maybe)}`, `I heard "${u.word.trim()}". Did you mean "${u.maybe}"?`, {
-      kind: 'word',
-      word: u.word.trim(),
-      maybe: u.maybe,
-      choices: [{ label: `Yes, "${u.maybe}"`, value: 'yes' }, { label: `No, keep "${u.word.trim()}"`, value: 'no' }],
-    });
-  }
+  // Man or woman first: it changes who is drawn, and the story often doesn't say.
   for (const p of people.filter((x) => x.kind === 'person' && x.gender === 'unknown')) {
     const young = p.then === 'infant' || p.then === 'child';
     ask(`gender:${charId(p.id)}`, young ? `Is the ${p.role} a boy or a girl?` : `Is the ${p.role} a man or a woman? (Drawn from the back.)`, {
@@ -180,6 +174,15 @@ function familyQuestions({ people, unclear, scenes, planned, ids }) {
       kind: 'age',
       characterIds: [charId(couple.id), charId(partner.id)],
       choices: AGE_CHOICES,
+    });
+  }
+  // Misheard words after who is who: a wrong man or woman is the bigger mistake in a picture.
+  for (const u of unclear.filter((x) => x.changes_picture)) {
+    ask(`word:${normalize(u.maybe)}`, `I heard "${u.word.trim()}". Did you mean "${u.maybe}"?`, {
+      kind: 'word',
+      word: u.word.trim(),
+      maybe: u.maybe,
+      choices: [{ label: `Yes, "${u.maybe}"`, value: 'yes' }, { label: `No, keep "${u.word.trim()}"`, value: 'no' }],
     });
   }
   for (const s of scenes) {

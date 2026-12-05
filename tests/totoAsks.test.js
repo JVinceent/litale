@@ -100,3 +100,10 @@ test('scenesForAsk: scenes with the person, or the one scene the ask is about', 
   assert.deepEqual(scenesForAsk({ kind: 'objects', scene: 2 }, scenes).map((s) => s.position), [2]);
   assert.deepEqual(scenesForAsk({ kind: 'word' }, scenes).map((s) => s.position), [1, 2, 3]);
 });
+
+test('openAsks: man-or-woman and age come before misheard words, places and things (old stories too)', () => {
+  const ask = (id, kind) => ({ id, kind, text: id, choices: [] });
+  const asks = [ask('word:tatay', 'word'), ask('place:1', 'place'), ask('gender:char_002', 'gender'), ask('age:couple', 'age')];
+  const open = openAsks({ asks, scenes: [], cast: {}, people: [], handled: new Set() });
+  assert.deepEqual(open.map((a) => a.id), ['gender:char_002', 'age:couple', 'word:tatay', 'place:1']);
+});
