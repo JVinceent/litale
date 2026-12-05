@@ -3,7 +3,7 @@ import { findLookAlike } from './story.js';
 /**
  * Toto's questions on Review: which are open, and what each answer changes.
  *
- * The server sends `storyNotes.asks` (at most 3, only what changes the picture):
+ * The server sends `storyNotes.asks` (at most 5, only what changes the picture):
  *   { id, kind: 'word'|'gender'|'age'|'place'|'objects', text, choices: [{ label, value }],
  *     characterIds?, scene?, word?, maybe?, things? }
  * The app adds look-alikes (two people who would get the same built-in character), which come
@@ -41,11 +41,23 @@ function lookAlikeAsks(scenes, cast, people) {
   return asks;
 }
 
-/** The questions Toto still has, look-alikes first. `handled` holds the ids answered or skipped. */
+// Who is who comes first (man or woman, then age); stories saved before the server ordered them too.
+const KIND_ORDER = ['gender', 'age'];
+const kindRank = (ask) => {
+  const i = KIND_ORDER.indexOf(ask.kind);
+  return i === -1 ? KIND_ORDER.length : i;
+};
+
+/**
+ * The questions Toto still has: look-alikes, then man or woman, then age, then the rest in the
+ * server's order. `handled` holds the ids answered or skipped.
+ */
 export function openAsks({ asks, scenes, cast, people, handled }) {
   const fromServer = (Array.isArray(asks) ? asks : [])
     .filter((ask) => !handled.has(ask.id))
-    .map((ask) => ({ ...ask, skippable: true }));
+    .map((ask, i) => ({ ask: { ...ask, skippable: true }, i }))
+    .sort((a, b) => kindRank(a.ask) - kindRank(b.ask) || a.i - b.i)
+    .map(({ ask }) => ask);
   return [...lookAlikeAsks(scenes, cast, people), ...fromServer];
 }
 
