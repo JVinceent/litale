@@ -13,7 +13,8 @@ import IllustrateScreen from './screens/IllustrateScreen';
 import ReadScreen from './screens/ReadScreen';
 import { HOME } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
-import { isReadableStory, upsertStoryInList } from './domain/story';
+import { applyIllustrations, isDemoStory, isReadableStory, upsertStoryInList } from './domain/story';
+import { withDemoBooks } from './constants/demoBooks';
 import { currentEntry, replaceEntry, useBrowserHistory } from './hooks/useBrowserHistory';
 import { useTheme } from './hooks/useTheme';
 import { useAppServices } from './adapters/inbound/AppServicesContext';
@@ -81,6 +82,8 @@ export default function App() {
   }, []);
 
   const activeStory = stories.find((s) => s.id === activeStoryId) ?? null;
+  // "Lola's Tale #N" counts the family's own books, not the built-in demo books.
+  const familyStoryCount = stories.filter((s) => !isDemoStory(s)).length;
   // The newest copy of the open book, for saves that finish after the screen moved on.
   const activeStoryRef = useRef(activeStory);
   activeStoryRef.current = activeStory;
@@ -97,6 +100,8 @@ export default function App() {
         const msg = "Couldn't open your family library right now. Please check your connection and try again.";
         setStoriesError(msg);
         popup.notifyError(msg, 'Connection issue');
+        // The demo books are built in, so the shelf still has something to read.
+        setStories((prev) => withDemoBooks(prev));
       })
       .finally(() => {
         setStoriesLoaded(true);
@@ -415,6 +420,14 @@ export default function App() {
     goToStep('record');
   }, [awaitingStory, storiesLoaded, goToStep]);
 
+  // A demo book has no draft to review: Review shows it on Read instead.
+  const reviewingDemo = currentStep === 'review' && isDemoStory(activeStory);
+  useEffect(() => {
+    if (!reviewingDemo) return;
+    replaceEntry({ step: 'read', storyId: activeStoryId });
+    goToStep('read');
+  }, [reviewingDemo, activeStoryId, goToStep]);
+
   const openStoryTree = useCallback(() => {
     goToStep('read');
     setScrollToTree(true);
@@ -443,14 +456,14 @@ export default function App() {
         promptId,
         promptLabel: prompt?.label ?? null,
         narratorName: currentUser.name,
-        existingCount: stories.length,
+        existingCount: familyStoryCount,
       });
       upsertStory(story);
       setReviewKey((k) => k + 1);
       popup.notifySuccess('Recording saved! Preparing your story scenes…');
       goToStep('review');
     },
-    [storyUseCases, currentUser.familyId, currentUser.name, stories.length, upsertStory, popup, goToStep],
+    [storyUseCases, currentUser.familyId, currentUser.name, familyStoryCount, upsertStory, popup, goToStep],
   );
 
   // Step 2: "Save Transcript" / "Save Changes" — keep edits in the active story right away.
@@ -462,13 +475,13 @@ export default function App() {
         transcript,
         scenes,
         narratorName: currentUser.name,
-        existingCount: stories.length,
+        existingCount: familyStoryCount,
       });
       upsertStory(saved);
       popup.notifySuccess('Draft changes saved.');
       return saved;
     },
-    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, popup],
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, familyStoryCount, upsertStory, popup],
   );
 
   // Step 2: "Generate" in a scene popup saves and approves the draft first.
@@ -479,12 +492,12 @@ export default function App() {
         familyId: currentUser.familyId,
         draft,
         narratorName: currentUser.name,
-        existingCount: stories.length,
+        existingCount: familyStoryCount,
       });
       upsertStory(saved);
       return saved;
     },
-    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory],
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, familyStoryCount, upsertStory],
   );
 
   // Step 2 → 3 (keeps the coloring pages the parent accepted in the scene popups)
@@ -497,7 +510,7 @@ export default function App() {
         transcriptData,
         scenes,
         narratorName: currentUser.name,
-        existingCount: stories.length,
+        existingCount: familyStoryCount,
       });
       if (Object.keys(pages).length) {
         saved = await storyUseCases.savePictures({ story: saved, pages });
@@ -506,25 +519,32 @@ export default function App() {
       popup.notifySuccess('Story approved! Ready to color together.');
       goToStep('illustrate');
     },
-    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, popup, goToStep],
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, familyStoryCount, upsertStory, popup, goToStep],
   );
 
   // Step 3 → 4
   const handleSaveIllustrations = useCallback(
     async ({ scenes, illustrations }) => {
+      // Demo books are colored for fun: kept on screen until reload, never sent to the backend.
+      if (isDemoStory(activeStory)) {
+        upsertStory(applyIllustrations(activeStory, { scenes, illustrations }));
+        popup.notifySuccess('Great coloring! Demo books are not saved, so try your own story next.');
+        goToStep('read');
+        return;
+      }
       const saved = await storyUseCases.saveIllustrations({
         story: activeStory,
         familyId: currentUser.familyId,
         scenes,
         illustrations,
         narratorName: currentUser.name,
-        existingCount: stories.length,
+        existingCount: familyStoryCount,
       });
       upsertStory(saved);
       popup.notifySuccess('Storybook saved to your Family Story Tree!');
       goToStep('read');
     },
-    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, stories.length, upsertStory, popup, goToStep],
+    [storyUseCases, activeStory, currentUser.familyId, currentUser.name, familyStoryCount, upsertStory, popup, goToStep],
   );
 
   // Step 3, while coloring: keep the child's work saved without finishing the book.
@@ -532,6 +552,10 @@ export default function App() {
     async (illustrations) => {
       const story = activeStoryRef.current;
       if (!story?.id) return;
+      if (isDemoStory(story)) {
+        upsertStory({ ...story, illustrations });
+        return;
+      }
       const saved = await storyUseCases.saveColoringProgress({ story, illustrations });
       if (saved) upsertStory(saved);
     },
@@ -552,7 +576,7 @@ export default function App() {
   const handleUpdateCover = useCallback(
     async (storyId, { title, cover }) => {
       const story = stories.find((s) => s.id === storyId);
-      if (!story) return;
+      if (!story || isDemoStory(story)) return; // demo books keep their covers
       try {
         const saved = await storyUseCases.updateBook({ story, title, cover });
         setStories((prev) => upsertStoryInList(prev, saved));
@@ -568,7 +592,7 @@ export default function App() {
   // Step 4: delete a story from the Family Story Tree (with confirmation dialog).
   const handleDeleteStory = useCallback(
     async (story) => {
-      if (!story?.id) return;
+      if (!story?.id || isDemoStory(story)) return; // demo books stay on every shelf
       const confirmed = await popup.confirm({
         title: `Delete "${story.title}"?`,
         message: 'This permanently removes the story, its recording, and its coloring pages from your family library.',

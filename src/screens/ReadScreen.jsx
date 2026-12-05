@@ -13,7 +13,7 @@ import { CoverSticker } from '../components/read/BookCover';
 import BookOpenTransition, { toDocumentRect } from '../components/BookOpenTransition';
 import { useReadAloud } from '../hooks/useReadAloud';
 import { useScenePages } from '../hooks/useScenePages';
-import { isReadableStory } from '../domain/story';
+import { isDemoStory, isReadableStory } from '../domain/story';
 import { bindingColorFor } from '../constants/covers';
 import { DEFAULT_LANGUAGE, getLanguage, hasTagalog, sceneText } from '../constants/languages';
 
@@ -156,12 +156,16 @@ export default function ReadScreen({
             {story && (
               <div className="mt-4 flex min-w-0 items-center gap-3">
                 {story.cover?.sticker && <CoverSticker stickerId={story.cover.sticker} className="h-11 w-11" />}
-                <EditableTitle
-                  key={story.id}
-                  title={story.title}
-                  onSave={(title) => onUpdateCover(story.id, { title })}
-                  className="min-w-0 flex-1"
-                />
+                {isDemoStory(story) ? (
+                  <h2 className="min-w-0 flex-1 text-3xl font-bold leading-snug tracking-tight sm:text-4xl">{story.title}</h2>
+                ) : (
+                  <EditableTitle
+                    key={story.id}
+                    title={story.title}
+                    onSave={(title) => onUpdateCover(story.id, { title })}
+                    className="min-w-0 flex-1"
+                  />
+                )}
               </div>
             )}
           </div>
@@ -171,14 +175,16 @@ export default function ReadScreen({
               {hasTagalog(story.scenes) && (
                 <LanguageToggle value={language} onChange={setLanguage} size="lg" label="Read in" />
               )}
-              <PillButton
-                variant="secondary"
-                size="md"
-                icon={PaletteIcon}
-                onClick={() => setCustomizing({ storyId: story.id, focusTitle: false })}
-              >
-                Customize Cover
-              </PillButton>
+              {!isDemoStory(story) && (
+                <PillButton
+                  variant="secondary"
+                  size="md"
+                  icon={PaletteIcon}
+                  onClick={() => setCustomizing({ storyId: story.id, focusTitle: false })}
+                >
+                  Customize Cover
+                </PillButton>
+              )}
             </div>
           )}
         </header>

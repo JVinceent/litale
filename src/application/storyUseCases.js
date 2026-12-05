@@ -17,6 +17,7 @@ import {
   transcriptToParagraphs,
   validateScenes,
 } from '../domain/story.js';
+import { withDemoBooks } from '../constants/demoBooks.js';
 
 /**
  * Application layer (Hexagon core use cases).
@@ -102,7 +103,8 @@ export function createStoryUseCases({
 
     async loadStoryTree({ familyId } = {}) {
       const stories = await storyRepository.listStories({ familyId });
-      return sortStoriesNewestFirst(stories);
+      // The family's books first, newest first; the built-in demo books after them.
+      return withDemoBooks(sortStoriesNewestFirst(stories));
     },
 
     async recordStory({
@@ -311,6 +313,8 @@ export function createStoryUseCases({
      */
     async loadScenePages({ story }) {
       if (!story?.id) return {};
+      if (story.demoPages) return { ...story.demoPages }; // demo books ship their pages
+
       const kept = story.coloringPages ?? {};
       // Scenes with a saved choice, plus scenes that may have a page accepted in Review but no
       // saved choice yet (for example books saved before the choice was kept).

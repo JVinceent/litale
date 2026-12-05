@@ -29,5 +29,7 @@ export function useScenePages(story) {
     };
   }, [storyUseCases, storyId, keptIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Demo books ship their pages with the app: no backend call, nothing to wait for.
+  if (story?.demoPages) return { pages: story.demoPages, isLoading: false };
   return state;
 }
