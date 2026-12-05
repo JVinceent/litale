@@ -121,7 +121,8 @@ export default function PagongMascot({
 
   const stage = <TurleStage config={config} idlePaused={idlePaused} className={s.art} />;
 
-  if (size === 'xs') {
+  // xs and fab are bare: the 56px audio bar slot, or a floating button that draws its own circle.
+  if (size === 'xs' || size === 'fab') {
     return (
       <div className={`shrink-0 ${s.art} ${className}`} data-mood={mood} {...a11y}>
         {stage}

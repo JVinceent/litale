@@ -210,13 +210,14 @@ export default function TotoHelper({
         onClick={() => onOpenChange(!open)}
         aria-expanded={open}
         aria-label={asks.length ? `Toto has ${asks.length} question${asks.length === 1 ? '' : 's'}` : 'Talk to Toto'}
-        className="relative rounded-full shadow-lg transition-transform duration-150 hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-litale-forest"
+        // A solid circle that stands out from the page: dark in light mode, white in dark mode.
+        className="relative flex h-20 w-20 items-center justify-center rounded-full bg-[#1E2923] shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-4 ring-litale-butter transition-transform duration-150 hover:scale-105 focus:outline-none focus-visible:ring-litale-forest dark:bg-white"
       >
         <PagongMascot mood={mood} size="fab" />
         {asks.length > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -right-1 -top-1 flex h-8 min-w-8 items-center justify-center rounded-full border-2 border-litale-card bg-litale-stop px-2 text-base font-bold text-litale-on-forest"
+            className="absolute -right-1 -top-1 flex h-8 min-w-8 items-center justify-center rounded-full border-2 border-white bg-litale-stop px-2 text-base font-bold text-white dark:border-[#1E2923]"
           >
             {asks.length}
           </span>
