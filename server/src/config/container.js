@@ -34,6 +34,7 @@ import { createOpenAiIllustrationGenerator } from '../adapters/outbound/ai/opena
 import { createFallbackIllustrationGenerator } from '../adapters/outbound/ai/fallbackIllustrationGenerator.js';
 import { createStoryWordsPromptBuilder } from '../adapters/outbound/ai/storyWordsPromptBuilder.js';
 import { createAssetStylePages } from '../adapters/outbound/ai/assetStylePages.js';
+import { createAssetDemoPages } from '../adapters/outbound/ai/assetDemoPages.js';
 import { createCloudflareSpeechToText } from '../adapters/outbound/ai/cloudflareSpeechToText.js';
 import {
   cloudflareChatUrl,
@@ -180,6 +181,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     scenePromptBuilder: useOpenAi ? createStoryWordsPromptBuilder() : createScenePromptBuilder(),
     builtinCharacterFaces: createBuiltinCharacterFaces(), // approved faces shipped in server/assets
     stylePages: createAssetStylePages(), // the family's style pages shipped in server/assets/style
+    demoPages: createAssetDemoPages(), // the demo presets' saved pages in server/assets/demo
     voiceNarrator:
       env.TTS_MODE === 'fake'
         ? createFakeVoiceNarrator()
@@ -202,6 +204,7 @@ export function createBackendContainer({ env = process.env, overrides = {} } = {
     builtinCharacterFaces: ports.builtinCharacterFaces,
     sceneReviser: ports.sceneReviser,
     stylePages: ports.stylePages,
+    demoPages: ports.demoPages,
     // Off by default: the built-in faces are drawn in a different style from the page style.
     sendBuiltinFaces: env.SEND_BUILTIN_FACES === 'true',
     signedUrlTtlSeconds,

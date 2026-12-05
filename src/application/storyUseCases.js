@@ -74,13 +74,15 @@ export function createStoryUseCases({
     });
   };
 
-  const runPipeline = async ({ familyId, storyId, audioUrl, narratorName }) => {
-    const transcriptData = await speechToText.transcribe({ familyId, storyId, audioUrl });
+  // `preset` ("Try a demo story") asks for the premade demo story instead of a recording.
+  const runPipeline = async ({ familyId, storyId, audioUrl, narratorName, preset = null }) => {
+    const transcriptData = await speechToText.transcribe({ familyId, storyId, audioUrl, preset });
     const divided = await sceneDivider.divideIntoScenes({
       familyId,
       storyId,
       transcript: transcriptData,
       narratorName,
+      preset,
     });
     return {
       title: divided.title,
@@ -133,8 +135,8 @@ export function createStoryUseCases({
      * A recorded story is processed once: leaving Review and coming back (or asking twice
      * while it runs) shares the same run. A failed run is forgotten so it can be retried.
      */
-    async generateDraft({ familyId = null, storyId = null, audioUrl = null, narratorName = 'Lola' }) {
-      const input = { familyId, storyId, audioUrl, narratorName };
+    async generateDraft({ familyId = null, storyId = null, audioUrl = null, narratorName = 'Lola', preset = null }) {
+      const input = { familyId, storyId, audioUrl, narratorName, preset };
       if (!storyId) return runPipeline(input);
       if (!drafts.has(storyId)) {
         const run = runPipeline(input);
@@ -295,7 +297,13 @@ export function createStoryUseCases({
       }
       const problem = sceneCastProblem(scene, cast, listStoryPeople(story));
       if (problem) throw new Error(problem);
-      return coloringPages.generate({ storyId: story.id, sceneId, cast: castToList(cast) });
+      return coloringPages.generate({
+        storyId: story.id,
+        sceneId,
+        cast: castToList(cast),
+        // Demo story scenes: mock mode shows the saved page (the server reads this from the scene).
+        preset: scene.details?.preset ?? null,
+      });
     },
 
     async listScenePictures({ story, sceneId }) {

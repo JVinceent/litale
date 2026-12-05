@@ -1,5 +1,8 @@
-function mapSceneRow(row) {
+/** A scenes row -> a scene. The Tagalog sentence is kept in details.textTl (no column for it). */
+export function mapSceneRow(row) {
+  const textTl = row.details?.textTl;
   return {
+    ...(typeof textTl === 'string' && textTl ? { textTl } : {}),
     id: row.id,
     position: row.position,
     title: row.title ?? `Scene ${row.position}`,
@@ -12,6 +15,27 @@ function mapSceneRow(row) {
     time: row.time_of_day ?? null,
     objects: row.objects ?? [],
     details: row.details ?? {},
+  };
+}
+
+/** A scene -> a scenes row. A Tagalog sentence goes into details.textTl. */
+export function toSceneRow(scene, index, storyId) {
+  const details = { ...(scene.details ?? {}) };
+  if (typeof scene.textTl === 'string' && scene.textTl) details.textTl = scene.textTl;
+  return {
+    id: scene.id,
+    story_id: storyId,
+    position: scene.position ?? index + 1,
+    title: scene.title ?? `Scene ${scene.position ?? index + 1}`,
+    text: scene.text,
+    visual: scene.visual ?? '',
+    audio_start: scene.audio_start ?? null,
+    audio_end: scene.audio_end ?? null,
+    characters: scene.characters ?? [],
+    setting: scene.setting ?? null,
+    time_of_day: scene.time ?? null,
+    objects: scene.objects ?? [],
+    details,
   };
 }
 
@@ -103,21 +127,7 @@ export function createSupabaseStoryRepository(supabase) {
     const { error: removeError } = await removal;
     if (removeError) throw new Error(`Supabase scenes cleanup failed: ${removeError.message}`);
 
-    const rows = scenes.map((scene, index) => ({
-      id: scene.id,
-      story_id: storyId,
-      position: scene.position ?? index + 1,
-      title: scene.title ?? `Scene ${scene.position ?? index + 1}`,
-      text: scene.text,
-      visual: scene.visual ?? '',
-      audio_start: scene.audio_start ?? null,
-      audio_end: scene.audio_end ?? null,
-      characters: scene.characters ?? [],
-      setting: scene.setting ?? null,
-      time_of_day: scene.time ?? null,
-      objects: scene.objects ?? [],
-      details: scene.details ?? {},
-    }));
+    const rows = scenes.map((scene, index) => toSceneRow(scene, index, storyId));
     if (!rows.length) return;
     const { error } = await supabase.from('scenes').upsert(rows, { onConflict: 'story_id,position' });
     if (error) throw new Error(`Supabase scenes upsert failed: ${error.message}`);

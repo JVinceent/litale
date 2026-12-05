@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CircleHelp, Copy, LogIn, LogOut, Users, X } from 'lucide-react';
+import { Check, CircleHelp, Copy, LogIn, LogOut, Sparkles, Users, X } from 'lucide-react';
 import PillButton from '../ui/PillButton';
 import { profileColorFor, profileInitial } from '../../screens/ProfileSelectScreen';
 
 /**
  * Accessible native `<dialog>` Settings menu for switching family profiles,
- * viewing/copying the family invite code, replaying the tutorial, and signing out.
+ * viewing/copying the family invite code, replaying the tutorial, starting the demo story,
+ * and signing out.
  */
 export default function SettingsDialog({
   open,
@@ -15,6 +16,7 @@ export default function SettingsDialog({
   isSignedIn = false,
   onSwitchProfile = null,
   onOpenTutorial = null,
+  onTryDemo = null,
   onOpenAuth = null,
   onSignOut = null,
 }) {
@@ -145,6 +147,23 @@ export default function SettingsDialog({
             }}
           >
             How Litale Works (Tutorial)
+          </PillButton>
+        )}
+
+        {/* For presentations: the premade demo story, so there is something to show if the AI is down. */}
+        {onTryDemo && (
+          <PillButton
+            type="button"
+            variant="tertiary"
+            size="sm"
+            icon={Sparkles}
+            className="w-full"
+            onClick={() => {
+              onClose();
+              onTryDemo();
+            }}
+          >
+            Try a Demo Story
           </PillButton>
         )}
 

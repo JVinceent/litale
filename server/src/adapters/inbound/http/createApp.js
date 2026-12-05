@@ -280,6 +280,7 @@ export function createApp({
       const story = await storyService.transcribeAndDivideStory({
         familyId: req.user.familyId,
         storyId: req.params.id,
+        preset: req.body?.preset ?? null, // "Try a demo story": a premade story, no AI models
       });
       res.json(story);
     }),

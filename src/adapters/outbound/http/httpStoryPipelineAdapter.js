@@ -19,14 +19,15 @@ export function createHttpStoryPipelineAdapters(httpClient) {
 
   return {
     speechToText: {
-      async transcribe({ storyId, audioUrl }) {
+      async transcribe({ storyId, audioUrl, preset = null }) {
         if (!storyId) {
           // User navigated straight to Review without recording first
-          return fakeStt.transcribe({ storyId, audioUrl });
+          return fakeStt.transcribe({ storyId, audioUrl, preset });
         }
         const story = await httpClient.postJson(
           `/api/stories/${encodeURIComponent(storyId)}/process`,
-          {},
+          // "Try a demo story": the server skips speech-to-text and the story model.
+          preset ? { preset } : {},
           { signal: AbortSignal.timeout(PROCESS_TIMEOUT_MS) },
         );
         processedCache.set(storyId, story);
@@ -43,9 +44,9 @@ export function createHttpStoryPipelineAdapters(httpClient) {
     },
 
     sceneDivider: {
-      async divideIntoScenes({ storyId, transcript, narratorName }) {
+      async divideIntoScenes({ storyId, transcript, narratorName, preset = null }) {
         if (!storyId || !processedCache.has(storyId)) {
-          return fakeDivider.divideIntoScenes({ storyId, transcript, narratorName });
+          return fakeDivider.divideIntoScenes({ storyId, transcript, narratorName, preset });
         }
         const story = processedCache.get(storyId);
         processedCache.delete(storyId);

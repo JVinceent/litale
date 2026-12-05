@@ -15,6 +15,7 @@ import { HOME } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
 import { applyIllustrations, isDemoStory, isReadableStory, upsertStoryInList } from './domain/story';
 import { withDemoBooks } from './constants/demoBooks';
+import { DEMO_PRESET_ID } from './constants/demoPresets';
 import { currentEntry, replaceEntry, useBrowserHistory } from './hooks/useBrowserHistory';
 import { useTheme } from './hooks/useTheme';
 import { useAppServices } from './adapters/inbound/AppServicesContext';
@@ -72,6 +73,8 @@ export default function App() {
   // Changes only when another tale is opened, so saving a new draft (which gives it an id)
   // does not reset the Review screen and its open scene popup.
   const [reviewKey, setReviewKey] = useState(0);
+  // storyId -> demo story id, for a story started with "Try a demo story" (this session only).
+  const demoPresetByStory = useRef(new Map());
   const [scrollToTree, setScrollToTree] = useState(false);
   const mainRef = useRef(null);
   const hasUnsavedWorkRef = useRef(false);
@@ -447,7 +450,7 @@ export default function App() {
 
   // Step 1 → 2
   const handleSaveRecording = useCallback(
-    async ({ durationSeconds, audioBlob, promptId }) => {
+    async ({ durationSeconds, audioBlob, promptId, preset = null }) => {
       const prompt = getPrompt(promptId);
       const story = await storyUseCases.recordStory({
         familyId: currentUser.familyId,
@@ -459,12 +462,23 @@ export default function App() {
         existingCount: familyStoryCount,
       });
       upsertStory(story);
+      // "Try a demo story": Review asks for the premade demo story instead of the recording.
+      demoPresetByStory.current.set(story.id, preset);
       setReviewKey((k) => k + 1);
-      popup.notifySuccess('Recording saved! Preparing your story scenes…');
+      popup.notifySuccess(preset ? 'Demo story started! Preparing the scenes…' : 'Recording saved! Preparing your story scenes…');
       goToStep('review');
     },
     [storyUseCases, currentUser.familyId, currentUser.name, familyStoryCount, upsertStory, popup, goToStep],
   );
+
+  // Menu → "Try a Demo Story": starts the premade demo story with no recording.
+  const handleTryDemo = useCallback(async () => {
+    try {
+      await handleSaveRecording({ durationSeconds: 0, audioBlob: null, promptId: null, preset: DEMO_PRESET_ID });
+    } catch (err) {
+      popup.notifyError(err?.message || "Couldn't start the demo story. Please try again.", 'Demo story not started');
+    }
+  }, [handleSaveRecording, popup]);
 
   // Step 2: "Save Transcript" / "Save Changes" — keep edits in the active story right away.
   const handleSaveDraft = useCallback(
@@ -706,6 +720,7 @@ export default function App() {
           <ReviewScreen
             key={reviewKey}
             story={activeStory}
+            preset={demoPresetByStory.current.get(activeStoryId) ?? null}
             userName={currentUser.name}
             onSaveDraft={handleSaveDraft}
             onPrepareForPictures={handlePrepareForPictures}
@@ -817,6 +832,7 @@ export default function App() {
                 }
               : null
           }
+          onTryDemo={!needsProfilePick ? handleTryDemo : null}
           onOpenAuth={!hasStoredSession ? () => setShowAuthScreen(true) : null}
           onSignOut={hasStoredSession ? handleSignOut : null}
         />
