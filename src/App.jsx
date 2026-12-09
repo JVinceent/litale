@@ -18,6 +18,7 @@ import { HOME } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
 import { applyIllustrations, isDemoStory, isReadableStory, upsertStoryInList } from './domain/story';
 import { withDemoBooks } from './constants/demoBooks';
+import { chooseProfile } from './domain/profileChoice';
 import { captionSceneId, flaggedFrom, shouldWarnCaption } from './domain/contentSafety';
 import { DEMO_PRESET_ID } from './constants/demoPresets';
 import { currentEntry, replaceEntry, useBrowserHistory } from './hooks/useBrowserHistory';
@@ -174,24 +175,15 @@ export default function App() {
           return;
         }
 
-        setAuthStatus('authenticated');
+        // Decide the profile first: showing the app before this would flash the landing page.
         const { members } = await loadFamilyProfiles();
         if (!active) return;
 
-        const savedProfileId = readSavedProfileId();
-        const matched = savedProfileId ? members.find((m) => m.id === savedProfileId) : null;
-
-        if (matched) {
-          applyProfile(matched, session.user);
-          setNeedsProfilePick(false);
-        } else if (remembered && members.length > 0) {
-          // Remembered parent sign-in on a fresh visit/tab → show "Select your profile".
-          setActiveProfile(null);
-          setNeedsProfilePick(true);
-        } else if (members.length > 0) {
-          applyProfile(members[0], session.user);
-          setNeedsProfilePick(false);
-        }
+        const choice = chooseProfile({ members, savedProfileId: readSavedProfileId(), remembered });
+        if (choice.profile) applyProfile(choice.profile, session.user);
+        else if (choice.needsPick) setActiveProfile(null);
+        setNeedsProfilePick(choice.needsPick);
+        setAuthStatus('authenticated');
 
         await loadStories();
       } catch {
@@ -223,15 +215,15 @@ export default function App() {
         setStoriesLoaded(true);
         popup.notifySuccess('Account created! Set up your family to begin.');
       } else {
-        setAuthStatus('authenticated');
+        // Keep the loading screen up until we know whether to ask for a profile.
+        setAuthStatus('loading');
+        setStoriesLoaded(false);
         const { members } = await loadFamilyProfiles();
+        const choice = chooseProfile({ members, savedProfileId: null, remembered: true });
+        if (choice.needsPick) setActiveProfile(null);
+        setNeedsProfilePick(choice.needsPick);
+        setAuthStatus('authenticated');
         await loadStories();
-        if (members.length > 0) {
-          setActiveProfile(null);
-          setNeedsProfilePick(true);
-        } else {
-          setNeedsProfilePick(false);
-        }
         popup.notifySuccess(
           isSignUp
             ? `Welcome to Litale, ${result?.user?.name || 'Storyteller'}!`
