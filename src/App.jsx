@@ -3,6 +3,8 @@ import TopNav from './components/layout/TopNav';
 import SettingsDialog from './components/layout/SettingsDialog';
 import AmbientScenery from './components/layout/AmbientScenery';
 import SessionLoading from './components/layout/SessionLoading';
+import NoStoryYet from './components/layout/NoStoryYet';
+import { missingStory } from './domain/stepGate';
 import LandingPage from './screens/LandingPage';
 import AuthScreen from './screens/AuthScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
@@ -746,6 +748,12 @@ export default function App() {
         </p>
       );
     }
+    // No story to work on: say so, instead of filling the screen with a sample.
+    const missing = missingStory({ step: currentStep, story: activeStory });
+    if (missing) {
+      return <NoStoryYet reason={missing} onRecord={handleAddTale} onReview={() => goToStep('review')} />;
+    }
+
     switch (currentStep) {
       case 'review':
         return (

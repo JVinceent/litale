@@ -36,6 +36,7 @@ function coverProps(story) {
         sceneId={firstScene.id}
         title={firstScene.title}
         customDrawingData={story.illustrations?.[firstScene.id]}
+        compact
       />
     ) : (
       <span className="flex h-full w-full items-center justify-center bg-[#F4F9F0] text-[#2B6E38]">

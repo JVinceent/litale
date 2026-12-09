@@ -220,8 +220,18 @@ const ART_BY_ID = {
 };
 const ART_LIST = [sunScene, leavesScene, shareScene, laughScene];
 
-/** Art for a scene; unknown scenes (future custom stories) reuse art by position. */
-export const getSceneArt = (sceneId, index) => ART_BY_ID[sceneId] ?? ART_LIST[index % ART_LIST.length];
+/** A scene whose picture was never made: an empty page, never someone else's drawing. */
+const BLANK_ART = { blank: true, regions: [], decor: [] };
+
+/**
+ * Art for a scene. Only the sample stories have drawings of their own. Other scenes are blank,
+ * unless the child already colored regions there (older books): that coloring stays visible.
+ */
+export const getSceneArt = (sceneId, index = 0, savedFills = null) => {
+  if (ART_BY_ID[sceneId]) return ART_BY_ID[sceneId];
+  if (savedFills && Object.keys(savedFills).length) return ART_LIST[index % ART_LIST.length];
+  return BLANK_ART;
+};
 
 // Gentle finished-book colours, used in the reader when a scene wasn't colored.
 const DEFAULT_FILLS = [
