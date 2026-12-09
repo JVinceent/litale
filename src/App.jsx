@@ -2,6 +2,7 @@ import { startTransition, useCallback, useEffect, useRef, useState } from 'react
 import TopNav from './components/layout/TopNav';
 import SettingsDialog from './components/layout/SettingsDialog';
 import AmbientScenery from './components/layout/AmbientScenery';
+import SessionLoading from './components/layout/SessionLoading';
 import LandingPage from './screens/LandingPage';
 import AuthScreen from './screens/AuthScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
@@ -685,11 +686,8 @@ export default function App() {
 
   const renderStep = () => {
     if (authStatus === 'loading') {
-      return (
-        <p role="status" className="py-16 text-center text-xl font-medium text-litale-ink">
-          Checking your session…
-        </p>
-      );
+      // "Try again" reloads the page, which starts the session check over.
+      return <SessionLoading onRetry={() => window.location.reload()} />;
     }
 
     if (authStatus === 'unauthenticated' || showAuthScreen) {
