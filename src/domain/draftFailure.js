@@ -18,6 +18,9 @@ export function describeDraftFailure(err, name = 'Lola') {
       `A story needs at least ${details.minSentences ?? 4} sentences to fill its pictures. Record it again and tell a bit more, ${name}.`,
     );
   }
+  if (code === 'RATE_LIMITED') {
+    return failure('retry', "Let's take a short break", `${err.body.error} Your recording is saved.`);
+  }
   if (err?.status === 404) {
     return failure('record', "I can't find that recording", `Please record the story again, ${name}.`);
   }
