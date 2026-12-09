@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
 import { assertPort } from '../../../domain/ports.js';
+import { createRateLimits } from './rateLimit.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -24,11 +25,14 @@ export function createApp({
   authVerifier,
   signedFileReader = null,
   corsOrigin = '*',
+  rateLimits = createRateLimits(),
 }) {
   assertPort('authVerifier', authVerifier);
 
   const app = express();
   app.use(cors({ origin: corsOrigin }));
+  // After CORS, so the browser can read a refusal. /health is outside /api and never limited.
+  app.use('/api', rateLimits('general'));
   app.use(express.json({ limit: '5mb' }));
 
   app.get('/health', (_req, res) => {
@@ -39,6 +43,7 @@ export function createApp({
   if (authService) {
     app.post(
       '/api/auth/signup',
+      rateLimits('signup'),
       asyncRoute(async (req, res) => {
         const result = await authService.signUp({
           email: req.body?.email,
@@ -51,6 +56,7 @@ export function createApp({
 
     app.post(
       '/api/auth/login',
+      rateLimits('login'),
       asyncRoute(async (req, res) => {
         const result = await authService.login({
           email: req.body?.email,
@@ -118,6 +124,7 @@ export function createApp({
 
   app.post(
     '/api/families/join',
+    rateLimits('join'),
     asyncRoute(async (req, res) => {
       const user = await authVerifier.verifyUserOnly(req);
       const joined = await familyService.joinFamilyByCode({
@@ -224,6 +231,7 @@ export function createApp({
 
   app.post(
     '/api/stories',
+    rateLimits('upload'),
     upload.single('audio'),
     asyncRoute(async (req, res) => {
       const story = await storyService.createStoryFromRecording({
@@ -276,6 +284,7 @@ export function createApp({
   // ── Story Workflow (SpeechToText → SceneDivider, Approvals) ─────────────────
   app.post(
     '/api/stories/:id/process',
+    rateLimits('draft'),
     asyncRoute(async (req, res) => {
       const story = await storyService.transcribeAndDivideStory({
         familyId: req.user.familyId,
@@ -315,6 +324,7 @@ export function createApp({
   // "Ask": a proposal for one scene's picture details; nothing is saved.
   app.post(
     '/api/stories/:id/scenes/:sceneId/revise',
+    rateLimits('revise'),
     asyncRoute(async (req, res) => {
       const proposal = await storyService.reviseScene({
         familyId: req.user.familyId,
@@ -330,6 +340,7 @@ export function createApp({
   // ── Coloring Pages (per scene, append-only per generationId) ────────────────
   app.post(
     '/api/stories/:id/scenes/:sceneId/coloring-pages',
+    rateLimits('picture'),
     asyncRoute(async (req, res) => {
       const page = await storyService.generateSceneColoringPage({
         familyId: req.user.familyId,
@@ -372,6 +383,7 @@ export function createApp({
   // ── Child Artworks (private "artworks" bucket + signed URLs) ────────────────
   app.post(
     '/api/stories/:id/scenes/:sceneId/artworks',
+    rateLimits('upload'),
     upload.single('file'),
     asyncRoute(async (req, res) => {
       const saved = await storyService.saveSceneArtwork({
@@ -401,6 +413,7 @@ export function createApp({
   if (narrationService) {
     app.post(
       '/api/narrate',
+      rateLimits('narrate'),
       asyncRoute(async (req, res) => {
         const result = await narrationService.narrate({
           text: req.body?.text,
@@ -415,6 +428,7 @@ export function createApp({
   // ── Private File Storage (short-lived signed URLs) ──────────────────────────
   app.post(
     '/api/files',
+    rateLimits('upload'),
     upload.single('file'),
     asyncRoute(async (req, res) => {
       if (!req.file?.buffer) {

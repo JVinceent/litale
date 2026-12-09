@@ -55,3 +55,16 @@ test('processing a recording gives up after a time limit', async () => {
   await createHttpStoryPipelineAdapters(http).speechToText.transcribe({ storyId: 's1' });
   assert.ok(signal instanceof AbortSignal);
 });
+
+test('describeDraftFailure: over the limit says to wait, with the server’s words', () => {
+  const err = Object.assign(new Error('x'), {
+    status: 429,
+    body: { code: 'RATE_LIMITED', error: "That's a lot at once. Please try again in 12 minutes." },
+  });
+  assert.deepEqual(describeDraftFailure(err), {
+    suggest: 'retry',
+    title: "Let's take a short break",
+    message: "That's a lot at once. Please try again in 12 minutes. Your recording is saved.",
+    transcript: [],
+  });
+});
