@@ -93,7 +93,7 @@ export default function ColoringStage({
   };
 
   return (
-    <div className="relative h-full w-full">
+    <div className={`relative h-full w-full ${art.blank ? 'bg-white' : ''}`}>
       <svg
         viewBox={ART_VIEWBOX}
         className="absolute inset-0 h-full w-full"
