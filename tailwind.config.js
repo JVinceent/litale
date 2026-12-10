@@ -62,11 +62,17 @@ export default {
         // Step 4 page turns: a gentle crossfade, content stays anchored in place.
         'page-fade-out': { '0%': { opacity: '1' }, '100%': { opacity: '0' } },
         'page-fade-in': { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+        // Session check: a short bar sliding across, for waits of unknown length.
+        'loading-slide': {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(300%)' },
+        },
       },
       animation: {
         'fade-in': 'fade-in 0.35s ease-out both',
         'page-fade-out': 'page-fade-out 0.2s ease-in-out both',
         'page-fade-in': 'page-fade-in 0.2s ease-in-out both',
+        'loading-slide': 'loading-slide 1.4s ease-in-out infinite',
       },
     },
   },

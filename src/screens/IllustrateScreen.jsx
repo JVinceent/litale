@@ -14,6 +14,7 @@ import ListenPanel from '../components/illustrate/ListenPanel';
 import TypePanel from '../components/illustrate/TypePanel';
 import SceneSwitcher from '../components/illustrate/SceneSwitcher';
 import { getSceneTemplate } from '../components/assets/SceneArtwork';
+import { PageLoading } from '../components/illustrate/PagePlaceholders';
 import InlineSvg, { parseSvg } from '../components/assets/InlineSvg';
 import whiteboardFrameRaw from '../assets/containers/whiteboard-toy-frame.svg?raw';
 import { useScenePages } from '../hooks/useScenePages';
@@ -27,7 +28,6 @@ import {
   ILLUSTRATE_MODES,
   strokeWidthFor,
 } from '../constants/illustrate';
-import { MANGO_TREE_STORY } from '../constants/sampleStories';
 import { flaggedFrom } from '../domain/contentSafety';
 
 const WHITEBOARD_FRAME = parseSvg(whiteboardFrameRaw);
@@ -77,7 +77,7 @@ const AUTOSAVE_LABELS = {
 };
 
 export default function IllustrateScreen({ story, voiceId = null, onDone, onAutosave, onDirtyChange = null }) {
-  const scenes = story?.scenes ?? MANGO_TREE_STORY.scenes;
+  const scenes = story.scenes; // App only opens this screen for a story with scenes
   const popup = usePopup();
 
   const [mode, setMode] = useState(DEFAULT_ILLUSTRATE_MODE);
@@ -114,15 +114,16 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
     if (saveError) popup.notifyError(saveError, 'Save failed');
   }, [saveError, popup]);
 
-  // Accepted coloring pages from Review; scenes without one keep the sample drawing.
-  const { pages } = useScenePages(story);
+  // Accepted coloring pages from Review; a scene without one is a blank page.
+  const { pages, isLoading: pagesLoading } = useScenePages(story);
   const [brokenPages, setBrokenPages] = useState({});
 
   const scene = scenes[sceneIndex];
   const pageUrl = brokenPages[scene.id] ? null : (pages[scene.id] ?? null);
   const sceneNumber = sceneIndex + 1;
-  const sceneArt = getSceneTemplate(scene.id, sceneIndex);
   const art = { ...EMPTY_ART, ...artwork[scene.id] };
+  const sceneArt = getSceneTemplate(scene.id, sceneIndex, art.fills);
+  const hasNoPicture = !pagesLoading && !pageUrl && sceneArt.blank && !story.coloringPages?.[scene.id];
   const stageLabel = ILLUSTRATE_MODES.find((m) => m.id === mode).stageLabel;
   // Canvas modes keep a strict 4:3 board with crayons and a tray;
   // Listen / Type words hide them so kids never see paints they can't use.
@@ -279,7 +280,7 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
       case 'draw':
         return (
           <div className="relative h-full w-full">
-            {showGuide && <TracingGuide art={sceneArt} pageUrl={pageUrl} />}
+            {showGuide && !pagesLoading && <TracingGuide art={sceneArt} pageUrl={pageUrl} />}
             <StrokeCanvas
               key={scene.id}
               strokes={art.drawStrokes}
@@ -294,6 +295,8 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
         );
       case 'color':
       default:
+        // Never offer a stand-in picture to color while the real page is on its way.
+        if (pagesLoading) return <PageLoading />;
         if (pageUrl) {
           return (
             <PageColoringStage
@@ -339,6 +342,12 @@ export default function IllustrateScreen({ story, voiceId = null, onDone, onAuto
       </div>
 
       <ModeSwitcher selectedMode={mode} onSelectMode={setMode} />
+
+      {isCanvasMode && hasNoPicture && (
+        <p role="status" className="text-center text-base font-semibold text-litale-ink">
+          No picture yet. Make it in Review. You can still draw with the crayon.
+        </p>
+      )}
 
       <div
         className={`grid gap-4 lg:gap-6 ${

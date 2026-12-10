@@ -154,7 +154,7 @@ export default function PageColoringStage({
         />
       </div>
 
-      {!page && !readOnly && (
+      {!page && (
         <span className="pointer-events-none absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-litale-card/90 px-4 py-2 text-base font-semibold text-litale-forest">
           <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" strokeWidth={2.25} />
           Getting the page ready…

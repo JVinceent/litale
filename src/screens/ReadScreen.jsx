@@ -42,7 +42,7 @@ function StoryReader({ story, language: chosenLanguage, voiceId, spreadRef, isHi
   // A story with one version only is always read in the storyteller's own words.
   const isBilingual = hasTagalog(story.scenes);
   const language = isBilingual ? chosenLanguage : DEFAULT_LANGUAGE;
-  const { pages } = useScenePages(story);
+  const { pages, isLoading: pagesLoading } = useScenePages(story);
   const scenes = useMemo(
     () => story.scenes.map((scene) => ({ ...scene, text: sceneText(scene, language) })),
     [story.scenes, language],
@@ -65,6 +65,7 @@ function StoryReader({ story, language: chosenLanguage, voiceId, spreadRef, isHi
           activeWord={reader.wordIndex}
           illustrations={story.illustrations ?? {}}
           pages={pages}
+          pagesLoading={pagesLoading}
           htmlLang={isBilingual ? lang.htmlLang : 'fil'}
           binding={bindingColorFor(story)}
           onPrev={() => reader.goToScene(Math.max(reader.sceneIndex - 1, 0))}

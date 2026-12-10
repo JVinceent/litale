@@ -95,6 +95,24 @@ The word list always runs. With `OPENAI_MODERATION_KEY`, OpenAI's free moderatio
 | `POST /api/files` | `multipart/form-data`: `file`, `kind`, `storyId?`, `sceneId?` | `201` `{ bucket, key, path, url }` |
 | `GET /api/files/:encodedKey` | `encodedKey` = `encodeURIComponent("<bucket>/<familyId>/...")` | `200` `{ url }` *(returns **`403`** if path belongs to another family)* |
 
+## Request Limits
+
+Over a limit the answer is `429` with a `Retry-After` header and
+`{ "error": "That's a lot at once. Please try again in 12 minutes.", "code": "RATE_LIMITED", "details": { "retryAfterSeconds": 720 } }`.
+`/health` is never limited. Counts are kept in memory and reset when the server restarts.
+The numbers live in `src/adapters/inbound/http/rateLimit.js`.
+
+| What | Limit | Counted per |
+|---|---|---|
+| Sign in | 10 per 15 min | address |
+| Sign up | 5 per hour | address |
+| Join a family by code | 10 per hour | address |
+| `POST /api/stories/:id/process` | 10 per hour | family |
+| Make a coloring page | 30 per hour | family |
+| Revise a scene; narrate | 60 per hour each | family |
+| New recording, artwork or file upload (shared) | 30 per hour | family |
+| All `/api` requests | 300 per 5 min | address |
+
 ## Common Error Codes
 Error bodies are `{ error }`, with `code` and `details` when the client can act on them.
 

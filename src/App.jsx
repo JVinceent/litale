@@ -2,6 +2,9 @@ import { startTransition, useCallback, useEffect, useRef, useState } from 'react
 import TopNav from './components/layout/TopNav';
 import SettingsDialog from './components/layout/SettingsDialog';
 import AmbientScenery from './components/layout/AmbientScenery';
+import SessionLoading from './components/layout/SessionLoading';
+import NoStoryYet from './components/layout/NoStoryYet';
+import { missingStory } from './domain/stepGate';
 import LandingPage from './screens/LandingPage';
 import AuthScreen from './screens/AuthScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
@@ -15,6 +18,7 @@ import { HOME } from './constants/steps';
 import { getPrompt } from './constants/mascotMessages';
 import { applyIllustrations, isDemoStory, isReadableStory, upsertStoryInList } from './domain/story';
 import { withDemoBooks } from './constants/demoBooks';
+import { chooseProfile } from './domain/profileChoice';
 import { captionSceneId, flaggedFrom, shouldWarnCaption } from './domain/contentSafety';
 import { DEMO_PRESET_ID } from './constants/demoPresets';
 import { currentEntry, replaceEntry, useBrowserHistory } from './hooks/useBrowserHistory';
@@ -171,24 +175,15 @@ export default function App() {
           return;
         }
 
-        setAuthStatus('authenticated');
+        // Decide the profile first: showing the app before this would flash the landing page.
         const { members } = await loadFamilyProfiles();
         if (!active) return;
 
-        const savedProfileId = readSavedProfileId();
-        const matched = savedProfileId ? members.find((m) => m.id === savedProfileId) : null;
-
-        if (matched) {
-          applyProfile(matched, session.user);
-          setNeedsProfilePick(false);
-        } else if (remembered && members.length > 0) {
-          // Remembered parent sign-in on a fresh visit/tab → show "Select your profile".
-          setActiveProfile(null);
-          setNeedsProfilePick(true);
-        } else if (members.length > 0) {
-          applyProfile(members[0], session.user);
-          setNeedsProfilePick(false);
-        }
+        const choice = chooseProfile({ members, savedProfileId: readSavedProfileId(), remembered });
+        if (choice.profile) applyProfile(choice.profile, session.user);
+        else if (choice.needsPick) setActiveProfile(null);
+        setNeedsProfilePick(choice.needsPick);
+        setAuthStatus('authenticated');
 
         await loadStories();
       } catch {
@@ -220,15 +215,15 @@ export default function App() {
         setStoriesLoaded(true);
         popup.notifySuccess('Account created! Set up your family to begin.');
       } else {
-        setAuthStatus('authenticated');
+        // Keep the loading screen up until we know whether to ask for a profile.
+        setAuthStatus('loading');
+        setStoriesLoaded(false);
         const { members } = await loadFamilyProfiles();
+        const choice = chooseProfile({ members, savedProfileId: null, remembered: true });
+        if (choice.needsPick) setActiveProfile(null);
+        setNeedsProfilePick(choice.needsPick);
+        setAuthStatus('authenticated');
         await loadStories();
-        if (members.length > 0) {
-          setActiveProfile(null);
-          setNeedsProfilePick(true);
-        } else {
-          setNeedsProfilePick(false);
-        }
         popup.notifySuccess(
           isSignUp
             ? `Welcome to Litale, ${result?.user?.name || 'Storyteller'}!`
@@ -685,11 +680,8 @@ export default function App() {
 
   const renderStep = () => {
     if (authStatus === 'loading') {
-      return (
-        <p role="status" className="py-16 text-center text-xl font-medium text-litale-ink">
-          Checking your session…
-        </p>
-      );
+      // "Try again" reloads the page, which starts the session check over.
+      return <SessionLoading onRetry={() => window.location.reload()} />;
     }
 
     if (authStatus === 'unauthenticated' || showAuthScreen) {
@@ -748,6 +740,12 @@ export default function App() {
         </p>
       );
     }
+    // No story to work on: say so, instead of filling the screen with a sample.
+    const missing = missingStory({ step: currentStep, story: activeStory });
+    if (missing) {
+      return <NoStoryYet reason={missing} onRecord={handleAddTale} onReview={() => goToStep('review')} />;
+    }
+
     switch (currentStep) {
       case 'review':
         return (

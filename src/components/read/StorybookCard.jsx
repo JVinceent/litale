@@ -39,6 +39,7 @@ export default function StorybookCard({
   activeWord,
   illustrations = {},
   pages = {},
+  pagesLoading = false,
   htmlLang = 'en',
   binding,
   onPrev,
@@ -99,6 +100,7 @@ export default function StorybookCard({
                   title={scene.title}
                   customDrawingData={artwork}
                   pageUrl={pages[scene.id] ?? null}
+                  isLoading={pagesLoading}
                 />
               </div>
             </div>

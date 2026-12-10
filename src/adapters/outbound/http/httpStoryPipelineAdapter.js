@@ -1,8 +1,8 @@
-import { createFakeSceneDivider, createFakeSpeechToText } from '../fake/fakeAiAdapters.js';
-
 // Long enough for the server to wait out the scene model's "too many requests" replies, and for
 // the slower Cloudflare backups when Groq is down (about 2.5 minutes on the jeep test story).
 const PROCESS_TIMEOUT_MS = 300_000;
+
+const NO_STORY = 'Record a story first.';
 
 /**
  * HTTP adapters for SpeechToText + SceneDivider backed by `POST /api/stories/:id/process`.
@@ -14,16 +14,12 @@ const PROCESS_TIMEOUT_MS = 300_000;
  */
 export function createHttpStoryPipelineAdapters(httpClient) {
   const processedCache = new Map();
-  const fakeStt = createFakeSpeechToText({ delayMs: 200 });
-  const fakeDivider = createFakeSceneDivider({ delayMs: 200 });
 
   return {
     speechToText: {
-      async transcribe({ storyId, audioUrl, preset = null }) {
-        if (!storyId) {
-          // User navigated straight to Review without recording first
-          return fakeStt.transcribe({ storyId, audioUrl, preset });
-        }
+      async transcribe({ storyId, preset = null }) {
+        // Never make up a sample story here: it could be saved into the family's library.
+        if (!storyId) throw new Error(NO_STORY);
         const story = await httpClient.postJson(
           `/api/stories/${encodeURIComponent(storyId)}/process`,
           // "Try a demo story": the server skips speech-to-text and the story model.
@@ -44,12 +40,9 @@ export function createHttpStoryPipelineAdapters(httpClient) {
     },
 
     sceneDivider: {
-      async divideIntoScenes({ storyId, transcript, narratorName, preset = null }) {
-        if (!storyId || !processedCache.has(storyId)) {
-          return fakeDivider.divideIntoScenes({ storyId, transcript, narratorName, preset });
-        }
+      async divideIntoScenes({ storyId }) {
         const story = processedCache.get(storyId);
-        processedCache.delete(storyId);
+        if (!story) throw new Error(NO_STORY);
         return {
           title: story.title,
           scenes: story.scenes ?? [],
